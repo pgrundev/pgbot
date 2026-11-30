@@ -6,7 +6,7 @@ PostgreSQL database, with proactive reports, metrics and logs.
 The app contains **no diagnostics**. Every score, finding, metric and log
 line comes from the bundled `pgbot` binary's machine contracts
 (`inspect --json`, `logs --json`, `activity --json`, `ask`, `sql explain`,
-`sql run`, `why`, `diff`, `init`). The Swift side does presentation, scheduling,
+`sql run`, `ai check`, `why`, `diff`, `init`). The Swift side does presentation, scheduling,
 persistence, and security plumbing only.
 
 ## Build and run
@@ -30,9 +30,9 @@ open desktop/macos/build/PGBot.app
 
 ```sh
 cd desktop/macos
-swift run PGBotKitChecks                                   # 54 unit checks
+swift run PGBotKitChecks                                   # 55 unit checks
 PGBOT_TEST_DSN='postgresql://pgbot_ro:…@127.0.0.1:5432/postgres?sslmode=disable' \
-PGBOT_ENGINE_PATH=../../bin/pgbot swift run PGBotKitChecks # + 8 live-engine checks
+PGBOT_ENGINE_PATH=../../bin/pgbot swift run PGBotKitChecks # + 9 live-engine checks
 ```
 
 Command Line Tools ship without XCTest, so the suite is an executable runner
@@ -48,7 +48,8 @@ that exits non-zero on failure. It covers:
 * SQLite persistence, including a check that no password reaches the store file
 * PKCE and the auth lifecycle
 * engine-runner security: argv, environment isolation, stderr scrubbing, timeout, cancellation, concurrency limit
-* AI providers: key-prefix detection (a key is never sent to the wrong vendor), presets, readiness
+* AI providers: key-prefix detection (a key is never sent to the wrong vendor), presets, readiness, and
+  "Test key" (`pgbot ai check --json`: a one-word prompt, no database data)
 * PSQL mode: meta-command translation, pattern quoting, refused commands, the
   `sql run --json` contract
 * a live run against a real database, including PSQL mode's read-only guarantees

@@ -610,6 +610,15 @@ check("AI: settings saved before new providers existed still decode") {
     expectEq(new.provider, .deepseek); expectEq(new.displayName, "deepseek-chat")
 }
 
+check("Test key: `ai check --json` decodes, and each failure gets an actionable line") {
+    let json = #"{"ai_check_schema_version":"1.0.0","ok":false,"provider":"openai","model":"gpt-5","host":"api.openai.com","local":false,"latency_ms":210,"error":{"kind":"auth","message":"api.openai.com error (HTTP 401): Incorrect API key provided: [redacted]"},"future_key":1}"#
+    let r = try JSONDecoder().decode(AICheckResult.self, from: Data(json.utf8))
+    expect(!r.ok && !r.keyAccepted && r.summary.contains("rejected this key"), r.summary)
+    expect(AICheckResult(ok: false, error: .init(kind: "model", message: "")).keyAccepted)
+    expect(AICheckResult(ok: false, error: .init(kind: "quota", message: "")).summary.contains("credit"))
+    expect(AICheckResult(ok: true, model: "claude-haiku-5-5", latencyMS: 640).summary.contains("640 ms"))
+}
+
 // MARK: - Live engine integration
 
 let env = ProcessInfo.processInfo.environment
@@ -624,6 +633,12 @@ if let dsn = env["PGBOT_TEST_DSN"], let enginePath = env["PGBOT_ENGINE_PATH"] {
 
     await checkAsync("engine version is readable") {
         let v = try await engine.version(); expect(!v.isEmpty, v); print("    engine \(v)")
+    }
+    await checkAsync("Test key: the engine reports config and network failures as typed results") {
+        let none = try await engine.checkAI(AIConfiguration(provider: .openaiCompatible), apiKey: "sk-test-123456")
+        expect(!none.ok && none.error?.kind == "config", "\(none)")
+        let down = try await engine.checkAI(AIConfiguration(provider: .ollama, baseURL: "http://127.0.0.1:1/v1"), apiKey: nil)
+        expect(!down.ok && down.error?.kind == "network" && down.local, "\(down)")
     }
     await checkAsync("real inspection decodes and scores like the CLI") {
         let ctx = try await engine.inspect(target)

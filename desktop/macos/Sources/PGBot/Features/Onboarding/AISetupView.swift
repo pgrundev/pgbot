@@ -17,6 +17,47 @@ import SwiftUI
             if provider.needsKey && !draft.isLocal { keyField }
             if provider.editableBaseURL { endpointField }
             modelField
+            testRow
+        }
+        .onChange(of: draft) { _, _ in test = nil; testing?.cancel(); testing = nil }
+        .onChange(of: key) { _, _ in test = nil; testing?.cancel(); testing = nil }
+    }
+
+    // MARK: Test
+
+    @State private var test: AICheckResult?
+    @State private var testing: Task<Void, Never>?
+
+    private var canTest: Bool { AISetupRules.canSave(draft, key: key, hasSavedKey: hasSavedKey) }
+
+    private var testRow: some View {
+        HStack(alignment: .firstTextBaseline, spacing: Space.s) {
+            Button {
+                let d = draft, k = key
+                testing = Task {
+                    let r = await model.testAI(d, key: k)
+                    if !Task.isCancelled { test = r; testing = nil }
+                }
+            } label: {
+                if testing != nil {
+                    HStack(spacing: 6) { ProgressView().controlSize(.small); Text("Testing…") }
+                } else {
+                    Label(provider.needsKey && !draft.isLocal ? "Test key" : "Test connection", systemImage: "bolt.horizontal.circle")
+                }
+            }
+            .disabled(!canTest || testing != nil)
+            .help("Sends a one-word test prompt to \(draft.destinationDescription). No database data is sent.")
+            if let test {
+                Label(test.summary, systemImage: test.ok ? "checkmark.circle.fill" : "xmark.octagon.fill")
+                    .font(Typo.small)
+                    .foregroundStyle(test.ok ? Color.green : (test.keyAccepted ? Color.orange : Color.red))
+                    .fixedSize(horizontal: false, vertical: true)
+                    .textSelection(.enabled)
+                    .accessibilityLabel(test.summary)
+            } else if testing == nil {
+                Text("Optional. Sends only a one-word prompt, no database data.").font(Typo.micro).foregroundStyle(.secondary)
+            }
+            Spacer(minLength: 0)
         }
     }
 

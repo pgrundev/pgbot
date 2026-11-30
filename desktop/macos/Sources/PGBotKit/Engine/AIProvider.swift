@@ -216,3 +216,48 @@ public struct AIConfiguration: Codable, Sendable, Equatable {
         return env
     }
 }
+
+/// `pgbot ai check --json` (ai_check_schema_version 1.x). Additive keys ignored.
+public struct AICheckResult: Codable, Sendable, Equatable {
+    public struct Failure: Codable, Sendable, Equatable {
+        /// config, auth, model, quota, network, provider
+        public var kind: String
+        public var message: String
+        public init(kind: String, message: String) { self.kind = kind; self.message = message }
+    }
+    public var ok: Bool
+    public var provider: String?
+    public var model: String?
+    public var host: String?
+    public var local: Bool
+    public var latencyMS: Int
+    public var note: String?
+    public var error: Failure?
+
+    enum CodingKeys: String, CodingKey {
+        case ok, provider, model, host, local, note, error
+        case latencyMS = "latency_ms"
+    }
+
+    public init(ok: Bool, provider: String? = nil, model: String? = nil, host: String? = nil, local: Bool = false,
+                latencyMS: Int = 0, note: String? = nil, error: Failure? = nil) {
+        self.ok = ok; self.provider = provider; self.model = model; self.host = host; self.local = local
+        self.latencyMS = latencyMS; self.note = note; self.error = error
+    }
+
+    /// One line for the form.
+    public var summary: String {
+        if ok { return "Works: \(model ?? "model") answered in \(latencyMS) ms." }
+        switch error?.kind {
+        case "auth": return "The provider rejected this key. Check it was copied in full and is still active."
+        case "model": return "The key works, but this model isn't available to it. Pick another model."
+        case "quota": return "The key works, but the account is out of credit or rate-limited."
+        case "network": return "Couldn't reach \(host ?? "the provider"). Check the endpoint and your connection."
+        case "config": return error?.message ?? "AI isn't fully configured."
+        default: return error?.message ?? "The provider returned an error."
+        }
+    }
+
+    /// The key itself was accepted (a later model or quota problem isn't the key's fault).
+    public var keyAccepted: Bool { ok || error?.kind == "model" || error?.kind == "quota" }
+}

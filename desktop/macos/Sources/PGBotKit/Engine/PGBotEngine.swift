@@ -13,6 +13,7 @@ public protocol DiagnosticEngine: Sendable {
     func diff(_ target: EngineTarget, since: String) async throws -> String
     func setupSQL(role: String, database: String, includeLogs: Bool) async throws -> String
     func runSQL(_ target: EngineTarget, sql: String, maxRows: Int) async throws -> SQLRunOutput
+    func checkAI(_ ai: AIConfiguration, apiKey: String?) async throws -> AICheckResult
 }
 
 /// What the engine needs to reach one database. Holds the secret DSN in memory
@@ -132,6 +133,20 @@ public struct PGBotEngine: DiagnosticEngine {
         if out.exitCode == 64 {
             return SQLRunOutput(results: [], error: SQLRunError(message: out.stderr.replacingOccurrences(of: "pgbot: ", with: "")
                 .trimmingCharacters(in: .whitespacesAndNewlines)), elapsedMS: 0)
+        }
+        throw EngineError.classify(stderr: out.stderr)
+    }
+
+    /// `pgbot ai check --json`: a fixed one-word prompt to the configured
+    /// provider. No database and no findings are involved.
+    public func checkAI(_ ai: AIConfiguration, apiKey: String?) async throws -> AICheckResult {
+        let key = [apiKey].compactMap { $0 }.filter { !$0.isEmpty }
+        let out = try await runner.run(.init(
+            arguments: ["ai", "check", "--json", "--timeout", ai.isLocal ? "120s" : "30s"],
+            environment: ai.environment(apiKey: apiKey), timeout: .seconds(150), secrets: key))
+        if !out.stdout.isEmpty, var parsed = try? JSONDecoder().decode(AICheckResult.self, from: out.stdout) {
+            if var e = parsed.error { e.message = Redactor.scrub(e.message, secrets: key); parsed.error = e }
+            return parsed
         }
         throw EngineError.classify(stderr: out.stderr)
     }

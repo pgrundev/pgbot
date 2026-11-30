@@ -816,6 +816,20 @@ final class AppModel {
         return ((try? secrets.get(SecretAccount.aiKey(provider))) ?? nil)?.isEmpty == false
     }
 
+    /// "Test key": the engine sends a fixed one-word prompt with this
+    /// configuration. Uses the typed key, else the one saved for the provider.
+    func testAI(_ ai: AIConfiguration, key: String) async -> AICheckResult {
+        guard let engine else {
+            return AICheckResult(ok: false, error: .init(kind: "config", message: "The PGBot engine isn't available, so the key can't be tested."))
+        }
+        let typed = AIProviderKind.normalizeKey(key)
+        let k = !typed.isEmpty ? typed : (ai.provider.needsKey ? ((try? secrets.get(SecretAccount.aiKey(ai.provider))) ?? nil) : nil)
+        do { return try await engine.checkAI(ai, apiKey: k) } catch {
+            let e = error as? EngineError
+            return AICheckResult(ok: false, error: .init(kind: "provider", message: e?.title ?? error.localizedDescription))
+        }
+    }
+
     /// The configured provider can answer (key and endpoint in place).
     var isAIReady: Bool { settings.ai.isReady(hasKey: hasAPIKey(settings.ai.provider)) }
 
