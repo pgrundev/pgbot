@@ -619,6 +619,17 @@ check("Test key: `ai check --json` decodes, and each failure gets an actionable 
     expect(AICheckResult(ok: true, model: "claude-haiku-5-5", latencyMS: 640).summary.contains("640 ms"))
 }
 
+check("AI errors from `ask` say what's wrong with the AI, not the database") {
+    func ai(_ e: EngineError) -> Bool { if case .aiFailed = e { return true }; return false }
+    expect(ai(EngineError.classifyAI(stderr: "pgbot: api.openai.com error (HTTP 401): Incorrect API key provided: [redacted]")))
+    expect(ai(EngineError.classifyAI(stderr: "pgbot: calling api.openai.com: dial tcp: lookup api.openai.com: no such host")))
+    expect(ai(EngineError.classifyAI(stderr: "pgbot: anthropic error (authentication_error): invalid x-api-key")))
+    expectEq(EngineError.classifyAI(stderr: "pgbot: no API key for provider \"anthropic\" — set PGBOT_AI_API_KEY"), .aiNotConfigured)
+    if case .connection(.unreachable, _) = EngineError.classifyAI(stderr: "pgbot: connect: dial tcp 127.0.0.1:1: connection refused") {} else {
+        expect(false, "a database outage during ask is still a connection problem")
+    }
+}
+
 // MARK: - Live engine integration
 
 let env = ProcessInfo.processInfo.environment

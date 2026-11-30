@@ -25,7 +25,9 @@ import SwiftUI
                             }
                             MessageView(message: m, bot: bot).id(m.id)
                         }
-                        if model.generating[bot.id] != nil || model.inspecting.contains(bot.id) {
+                        if let ask = model.asking[bot.id], !model.inspecting.contains(bot.id) {
+                            AIProgressRow(bot: bot, ask: ask)
+                        } else if model.generating[bot.id] != nil || model.inspecting.contains(bot.id) {
                             ThinkingRow(bot: bot, label: model.inspecting.contains(bot.id) ? "Inspecting the database…"
                                         : (model.isPSQL(bot.id) ? "Running…" : "Thinking…"))
                         }
@@ -91,6 +93,54 @@ import SwiftUI
             Button("Run health check") { model.run(.healthCheck, on: bot.id) }.buttonStyle(.pill)
         }
         .frame(maxWidth: .infinity).padding(.top, 120)
+    }
+}
+
+/// Progress for an AI answer. `pgbot ask` reads the findings (a short
+/// inspection) and then waits on the model; the switch between the two steps
+/// is timed from the inspection window, since the engine reports neither.
+@MainActor struct AIProgressRow: View {
+    @Environment(AppModel.self) private var model
+    let bot: DatabaseBot
+    let ask: AppModel.AIAsk
+    static let readingSeconds: TimeInterval = 4
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 12) {
+            TimelineView(.periodic(from: ask.started, by: 1)) { ctx in
+                let t = ctx.date.timeIntervalSince(ask.started)
+                VStack(alignment: .leading, spacing: 7) {
+                    step(done: t >= Self.readingSeconds, active: t < Self.readingSeconds,
+                         "Reading \(bot.displayName)'s findings")
+                    step(done: false, active: t >= Self.readingSeconds,
+                         "Asking \(ask.ai.displayName)\(ask.ai.isLocal ? " on this Mac" : "")",
+                         trailing: t >= Self.readingSeconds ? "\(Int(t))s" : nil)
+                    if t > 45 {
+                        Text("Long answers can take a minute. Stop anytime; nothing is changed in the database.")
+                            .font(Typo.micro).foregroundStyle(.tertiary)
+                    }
+                }
+            }
+            Button("Stop") { model.stopGenerating(bot.id) }.buttonStyle(.pillSmall)
+        }
+        .font(Typo.small).foregroundStyle(.secondary)
+        .padding(.horizontal, 18).padding(.vertical, 12)
+        .background(Palette.bubble, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("Asking \(ask.ai.displayName) about \(bot.displayName)")
+    }
+
+    private func step(done: Bool, active: Bool, _ text: String, trailing: String? = nil) -> some View {
+        HStack(spacing: 8) {
+            Group {
+                if done { Image(systemName: "checkmark.circle.fill").foregroundStyle(Palette.healthy) }
+                else if active { ProgressView().controlSize(.mini) }
+                else { Image(systemName: "circle").foregroundStyle(.tertiary) }
+            }
+            .frame(width: 14, height: 14)
+            Text(text).foregroundStyle(active ? Color.primary : Color.secondary)
+            if let trailing { Text(trailing).monospacedDigit().foregroundStyle(.tertiary) }
+        }
     }
 }
 
@@ -201,6 +251,8 @@ import SwiftUI
                 .onKeyPress(.escape) { if busy { model.stopGenerating(bot.id); return .handled }; return .ignored }
                 .accessibilityLabel("Message \(bot.displayName)")
 
+            if !psql { AIChip() }
+
             if busy {
                 Button { model.stopGenerating(bot.id) } label: {
                     Image(systemName: "stop.fill").font(.system(size: 12)).foregroundStyle(Palette.onPrimary)
@@ -310,6 +362,57 @@ import SwiftUI
 }
 
 /// The model choice lives in the + menu instead of cluttering the composer.
+/// Which AI answers in this composer; click to switch model or set one up.
+@MainActor struct AIChip: View {
+    @Environment(AppModel.self) private var model
+    var body: some View {
+        let ai = model.settings.ai
+        Group {
+            if model.isAIReady {
+                Menu {
+                    Section("\(ai.provider.label) · \(ai.isLocal ? "on this Mac" : "your key")") {
+                        ForEach(ai.provider.suggestedModels.isEmpty ? [ai.displayName] : ai.provider.suggestedModels, id: \.self) { m in
+                            Button { model.settings.ai.model = m == ai.provider.defaultModel ? "" : m } label: {
+                                if m == ai.displayName { Label(m, systemImage: "checkmark") } else { Text(m) }
+                            }
+                        }
+                    }
+                    Divider()
+                    Button("Change Provider…") { model.pendingAISetup = .init(botID: nil, question: nil) }
+                    Button("AI Settings…") { openAppSettings(tab: "ai") }
+                } label: {
+                    label(ai.displayName, symbol: ai.isLocal ? "desktopcomputer" : "sparkles")
+                }
+                .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
+                .help("Answers come from \(ai.provider.label) (\(ai.displayName)) with \(ai.isLocal ? "a model on this Mac" : "your own key"), grounded on this database's findings.")
+                .accessibilityLabel("AI model: \(ai.displayName)")
+            } else {
+                Button { model.pendingAISetup = .init(botID: nil, question: nil) } label: {
+                    label("Set up AI", symbol: "sparkles")
+                }
+                .buttonStyle(.plain)
+                .help("Connect an AI provider to get answers in plain language.")
+            }
+        }
+        .fixedSize()
+        .padding(.bottom, 7)
+    }
+
+    private func label(_ text: String, symbol: String) -> some View {
+        HStack(spacing: 4) {
+            Image(systemName: symbol).font(.system(size: 10, weight: .semibold))
+            Text(text).lineLimit(1).truncationMode(.middle)
+            Image(systemName: "chevron.down").font(.system(size: 8, weight: .semibold)).foregroundStyle(.tertiary)
+        }
+        .font(.sys(size: 12, weight: .medium))
+        .foregroundStyle(.secondary)
+        .frame(maxWidth: 180)
+        .padding(.horizontal, 10).frame(height: 24)
+        .background(Palette.control, in: Capsule())
+        .contentShape(Capsule())
+    }
+}
+
 @MainActor struct AIModelMenu: View {
     @Environment(AppModel.self) private var model
     var body: some View {

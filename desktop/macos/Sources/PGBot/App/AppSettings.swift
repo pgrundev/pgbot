@@ -76,9 +76,12 @@ struct AppSettings: Codable, Equatable {
         guard let current = try? JSONEncoder().encode(self),
               let base = try? JSONSerialization.jsonObject(with: current) as? [String: Any],
               let extra = try? JSONSerialization.jsonObject(with: json) as? [String: Any],
-              let merged = try? JSONSerialization.data(withJSONObject: base.merging(extra) { $1 }),
-              let out = try? JSONDecoder().decode(AppSettings.self, from: merged) else { return self }
-        return out
+              let merged = try? JSONSerialization.data(withJSONObject: base.merging(extra) { $1 }) else {
+            FileHandle.standardError.write(Data("PGBotSettings: not a JSON object\n".utf8)); return self
+        }
+        do { return try JSONDecoder().decode(AppSettings.self, from: merged) } catch {
+            FileHandle.standardError.write(Data("PGBotSettings: \(error)\n".utf8)); return self
+        }
     }
 
     static func load(_ data: Data?) -> AppSettings {

@@ -30,7 +30,7 @@ open desktop/macos/build/PGBot.app
 
 ```sh
 cd desktop/macos
-swift run PGBotKitChecks                                   # 55 unit checks
+swift run PGBotKitChecks                                   # 56 unit checks
 PGBOT_TEST_DSN='postgresql://pgbot_ro:…@127.0.0.1:5432/postgres?sslmode=disable' \
 PGBOT_ENGINE_PATH=../../bin/pgbot swift run PGBotKitChecks # + 9 live-engine checks
 ```
@@ -66,7 +66,7 @@ open PGBot.app --args -PGBotScenario demo [-PGBotRoute metrics|logs] [-PGBotSele
 PGBOT_DATA_DIR=/tmp/pgbot-ui PGBOT_SCENARIO_DSN='postgresql://…' PGBot.app/Contents/MacOS/PGBot -PGBotScenario local
 ```
 
-Add `-PGBotOpenAISetup YES` to open the AI setup sheet. Add `-PGBotSettings '{accent = pink; textSize = large; bubbleStyle = plain; density = compact;}'` to
+Add `-PGBotOpenAISetup YES` to open the AI setup sheet. `-PGBotAsk 'question'` sends a question at launch. Add `-PGBotSettings '{accent = pink; textSize = large; bubbleStyle = plain; density = compact;}'` to
 overlay any setting, and `-PGBotOpenSettings YES -settingsTab appearance` to open Settings on a tab.
 Scenarios use an in-memory session and never persist settings or the demo flag.
 `PGBOT_DATA_DIR` isolates the store and uses a separate Keychain service.
@@ -174,7 +174,8 @@ continue with a local-only profile.
 * **Universal Swift binary and notarization.** Both need full Xcode.
 * **XCUITest suite.** Launch scenarios are in place for it.
 * **Streaming AI responses.** `pgbot ask` returns the whole answer; the UI
-  shows elapsed time and Stop.
+  shows two steps (reading findings, asking the model), elapsed time and Stop.
+  The step switch is timed, since the engine doesn't report progress.
 * **Provider infrastructure metrics** (CloudWatch, Cloud SQL, Azure Monitor)
   and **provider log APIs** (Supabase, Neon). The UI says these are
   unavailable rather than estimating them.

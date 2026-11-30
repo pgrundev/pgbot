@@ -52,6 +52,9 @@ final class AppModel {
 
     struct PendingConsent: Identifiable { let id = UUID(); let botID: UUID; let question: String; let ai: AIConfiguration }
     struct PendingAISetup: Identifiable { let id = UUID(); let botID: UUID?; let question: UUID? }
+    /// A `pgbot ask` in flight, for the progress row.
+    struct AIAsk: Equatable { let ai: AIConfiguration; let started: Date }
+    var asking: [UUID: AIAsk] = [:]
 
     // MARK: Services
 
@@ -140,6 +143,16 @@ final class AppModel {
                 addBot(DatabaseBot(displayName: "Local Postgres", description: "Development database",
                                    avatar: BotAvatar(color: .purple), environment: .local, connection: p.connection, pinned: true),
                        password: p.password, firstInspection: nil)
+            }
+            // `-PGBotAsk 'question'`: ask the selected database once it's loaded.
+            if let q = UserDefaults.standard.string(forKey: "PGBotAsk") {
+                Task {
+                    try? await Task.sleep(for: .seconds(1.5))
+                    guard let id = self.selection ?? self.bots.first?.id else { return }
+                    self.selection = id
+                    while self.inspecting.contains(id) { try? await Task.sleep(for: .milliseconds(200)) }
+                    self.send(q, to: id)
+                }
             }
             return
         }
@@ -518,8 +531,9 @@ final class AppModel {
         }
         guard let engine else { post(errorMessage(id, engineProblem ?? .engineMissing(""), retry: nil)); return }
         let target = target(for: bot)
+        asking[id] = AIAsk(ai: ai, started: Date())
         generating[id] = Task {
-            defer { generating[id] = nil }
+            defer { generating[id] = nil; asking[id] = nil }
             do {
                 let text = try await engine.ask(target, question: q, ai: ai, apiKey: key)
                 guard !Task.isCancelled else { return }

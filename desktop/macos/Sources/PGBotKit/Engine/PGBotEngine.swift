@@ -65,18 +65,14 @@ public struct PGBotEngine: DiagnosticEngine {
     }
 
     public func ask(_ t: EngineTarget, question: String, ai: AIConfiguration, apiKey: String?) async throws -> String {
-        if ai.provider.needsKey && (apiKey ?? "").isEmpty { throw EngineError.aiNotConfigured }
+        if !ai.isReady(hasKey: !(apiKey ?? "").isEmpty) { throw EngineError.aiNotConfigured }
         // --yes: the app has already shown its own disclosure and recorded consent.
         let out = try await runner.run(.init(
             arguments: ["ask", "--yes", "--window", "2s", question],
             environment: t.environment.merging(ai.environment(apiKey: apiKey)) { $1 },
             timeout: .seconds(240), secrets: t.secrets + [apiKey].compactMap { $0 }))
         let text = String(decoding: out.stdout, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
-        guard out.exitCode == 0, !text.isEmpty else {
-            let err = EngineError.classify(stderr: out.stderr)
-            if case .failed(let d) = err { throw EngineError.aiFailed(d) }
-            throw err
-        }
+        guard out.exitCode == 0, !text.isEmpty else { throw EngineError.classifyAI(stderr: out.stderr) }
         // The engine already redacts its own output; this guards an echo of a pasted secret.
         return Redactor.scrub(text, secrets: t.secrets + [apiKey].compactMap { $0 })
     }

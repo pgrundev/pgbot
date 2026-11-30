@@ -221,7 +221,7 @@ public enum EngineError: LocalizedError, Equatable {
         case .failed: "See details below."
         case .invalidOutput: "Update PGBot; the engine and app may be out of step."
         case .aiNotConfigured: "Add an API key in Settings → AI providers, or use a local model through Ollama."
-        case .aiFailed: "Check the API key and model in Settings → AI providers."
+        case .aiFailed: "Use Test key in Settings → AI Providers to see whether the key, model or endpoint is the problem."
         }
     }
 
@@ -236,6 +236,25 @@ public enum EngineError: LocalizedError, Equatable {
     }
 
     public var errorDescription: String? { title }
+
+    /// Classifies the stderr of an AI command (`ask`). The provider's own errors
+    /// ("HTTP 401: Incorrect API key", "calling api.openai.com: dial tcp…") must
+    /// not read as a missing setup or an unreachable database.
+    public static func classifyAI(stderr: String) -> EngineError {
+        let s = stderr.lowercased()
+        let detail = stderr.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: "pgbot: ", with: "")
+        func has(_ needles: String...) -> Bool { needles.contains { s.contains($0) } }
+        if has("no api key for provider", "no model configured", "needs pgbot_ai_base_url", "unknown pgbot_ai_provider") {
+            return .aiNotConfigured
+        }
+        if has("error (http", "anthropic error", "gemini error", "calling ", "returned an empty", "output cap",
+               "unparseable response", "declined the prompt", "blocked the prompt", "returned no choices", "returned no candidates") {
+            return .aiFailed(detail)
+        }
+        let e = classify(stderr: stderr)
+        if case .failed(let d) = e { return .aiFailed(d) }
+        return e
+    }
 
     /// Classifies engine stderr (already redacted) into an actionable problem.
     public static func classify(stderr: String) -> EngineError {

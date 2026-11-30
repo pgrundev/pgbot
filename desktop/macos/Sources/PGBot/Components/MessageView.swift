@@ -75,12 +75,21 @@ import SwiftUI
                 .padding(.vertical, plain ? 2 : (compact ? 9 : (isCard ? 16 : 11)))
                 .background(plain ? .clear : Palette.bubble, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
                 .frame(maxWidth: wide ? .infinity : Self.botMaxWidth, alignment: .leading)
-            HStack(spacing: 6) {
-                MessageActions(message: message)
-                if let m = message.modelName, m != "demo" { Text(m).font(Typo.micro).foregroundStyle(.tertiary) }
+            if let m = message.modelName, case .text = message.payload {
+                // Always visible: tells model text apart from the engine's checked findings.
+                HStack(spacing: 6) {
+                    Label(m == "demo" ? "AI-generated sample answer" : "AI-generated from this database's findings · \(m)",
+                          systemImage: "sparkles")
+                        .font(Typo.micro).foregroundStyle(.tertiary)
+                        .help("Written by an AI model from pgbot's deterministic findings. The model can't reach the database. Check numbers against the findings before acting.")
+                    MessageActions(message: message).opacity(hovering ? 1 : 0)
+                }
+                .padding(.leading, 8)
+            } else {
+                HStack(spacing: 6) { MessageActions(message: message) }
+                    .padding(.leading, 8)
+                    .opacity(hovering ? 1 : 0)
             }
-            .padding(.leading, 8)
-            .opacity(hovering ? 1 : 0)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .help(message.createdAt.formatted(date: .abbreviated, time: .shortened))
