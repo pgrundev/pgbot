@@ -509,7 +509,9 @@ enum SQLHighlighter {
                 } label: { Text("Details").font(Typo.small).foregroundStyle(.secondary) }
             }
             HStack(spacing: 8) {
-                if message.inReplyTo != nil { Button("Retry") { model.regenerate(message) } }
+                if title == AppModel.aiNotConfiguredTitle {
+                    Button { model.regenerate(message) } label: { Label("Set up AI", systemImage: "sparkles") }
+                } else if message.inReplyTo != nil { Button("Retry") { model.regenerate(message) } }
                 else { Button("Inspect again") { Task { await model.inspect(message.botID, reason: .manual) } } }
                 if title.contains("AI") || title.contains("credentials") || title.contains("permissions") {
                     Button("Open Settings") { openAppSettings() }

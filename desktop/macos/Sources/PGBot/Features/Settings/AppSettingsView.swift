@@ -237,47 +237,60 @@ import SwiftUI
 
 @MainActor private struct AIProviderSettings: View {
     @Environment(AppModel.self) private var model
+    @State private var draft = AIConfiguration()
     @State private var key = ""
-    @State private var saved = false
+    @State private var status: String?
+
+    private var dirty: Bool { draft != model.settings.ai || !key.isEmpty }
 
     var body: some View {
-        @Bindable var model = model
-        Form {
-            Picker("Provider", selection: $model.settings.ai.provider) {
-                ForEach(AIProviderKind.allCases) { Text($0.label).tag($0) }
-            }
-            .onChange(of: model.settings.ai.provider) { _, _ in key = ""; saved = false; model.settings.ai.model = "" }
-            Picker("Model", selection: $model.settings.ai.model) {
-                Text("Provider default").tag("")
-                ForEach(model.settings.ai.provider.suggestedModels, id: \.self) { Text($0).tag($0) }
-                if !model.settings.ai.model.isEmpty && !model.settings.ai.provider.suggestedModels.contains(model.settings.ai.model) {
-                    Text(model.settings.ai.model).tag(model.settings.ai.model)
-                }
-            }
-            TextField("Custom model id", text: $model.settings.ai.model, prompt: Text("Optional"))
-            if model.settings.ai.provider.needsBaseURL || model.settings.ai.provider == .ollama {
-                TextField("Endpoint", text: $model.settings.ai.baseURL,
-                          prompt: Text(model.settings.ai.provider.defaultBaseURL ?? "https://…/v1"))
-            }
-            if model.settings.ai.provider.needsKey {
+        ScrollView {
+            VStack(alignment: .leading, spacing: Space.l) {
                 HStack {
-                    SecureField("API key", text: $key, prompt: Text(model.hasAPIKey(model.settings.ai.provider) ? "Saved in Keychain" : "Paste your key"))
-                    Button("Save") { model.saveAPIKey(key, for: model.settings.ai.provider); key = ""; saved = true }.disabled(key.isEmpty)
-                    if model.hasAPIKey(model.settings.ai.provider) {
-                        Button("Remove", role: .destructive) { model.saveAPIKey("", for: model.settings.ai.provider); saved = false }
+                    if model.isAIReady {
+                        Label("Answering with \(model.settings.ai.provider.label) · \(model.settings.ai.displayName)", systemImage: "checkmark.circle.fill")
+                            .foregroundStyle(.green)
+                    } else {
+                        Label("No AI connected. Chat will ask you to set one up.", systemImage: "sparkles").foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                }
+                .font(Typo.small)
+
+                AISetupForm(draft: $draft, key: $key)
+                AIPrivacyNote(ai: draft)
+
+                HStack {
+                    if draft.provider.needsKey && model.hasAPIKey(draft.provider) {
+                        Button("Remove \(draft.provider.shortLabel) key", role: .destructive) {
+                            model.saveAPIKey("", for: draft.provider); status = "Key removed"
+                        }
+                    }
+                    if let status { Text(status).font(Typo.small).foregroundStyle(.secondary) }
+                    Spacer()
+                    Button("Revert") { draft = model.settings.ai; key = ""; status = nil }.disabled(!dirty)
+                    Button(draft.isLocal ? "Save" : "Save and Allow") {
+                        status = model.completeAISetup(draft, key: key, allowSharing: true) ? "Saved" : "Couldn't save the key to the Keychain"
+                        key = ""
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(!dirty || !AISetupRules.canSave(draft, key: key, hasSavedKey: model.hasAPIKey(draft.provider)))
+                }
+
+                Divider()
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Privacy").font(Typo.smallEmphasis)
+                    Text("Only the engine talks to the provider. It sends PII-free findings and your question, never credentials, connection strings, or table contents. Local models (Ollama, a local endpoint) keep everything on this Mac.")
+                        .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    if !model.settings.aiConsents.isEmpty {
+                        Button("Revoke data-sharing consent (\(model.settings.aiConsents.count))") { model.settings.aiConsents = [] }
                     }
                 }
-                if saved { Label("Saved to your Keychain", systemImage: "checkmark").foregroundStyle(.green).font(.caption) }
             }
-            Section("Privacy") {
-                Text("The engine sends only PII-free findings and your question — never credentials, connection strings, or table contents. Local models (Ollama) keep everything on this Mac.")
-                    .font(.callout).foregroundStyle(.secondary)
-                if !model.settings.aiConsents.isEmpty {
-                    Button("Revoke data-sharing consent (\(model.settings.aiConsents.count))") { model.settings.aiConsents = [] }
-                }
-            }
+            .padding(Space.xl)
         }
-        .formStyle(.grouped).scrollContentBackground(.hidden)
+        .onAppear { draft = model.settings.ai }
+        .onChange(of: model.settings.ai) { _, new in if key.isEmpty { draft = new } }
     }
 }
 

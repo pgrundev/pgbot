@@ -554,6 +554,62 @@ check("a meta-command lookup never reaches the engine as a backslash") {
     }
 }
 
+// MARK: - AI providers
+
+check("AI: a pasted key is matched to its provider only by a distinctive prefix") {
+    expectEq(AIProviderKind.detect(fromKey: "  sk-ant-api03-abc\n"), .anthropic)
+    expectEq(AIProviderKind.detect(fromKey: "sk-or-v1-abc"), .openrouter)
+    expectEq(AIProviderKind.detect(fromKey: "sk-proj-abc"), .openai)
+    expectEq(AIProviderKind.detect(fromKey: "AIzaSyabc"), .gemini)
+    expectEq(AIProviderKind.detect(fromKey: "xai-abc"), .xai)
+    expectEq(AIProviderKind.detect(fromKey: "gsk_abc"), .groq)
+    expectEq(AIProviderKind.detect(fromKey: "sk-abc"), nil, "a bare sk- could be OpenAI, DeepSeek or a custom server")
+    expectEq(AIProviderKind.openai.mismatchedKeyOwner("sk-ant-x"), .anthropic, "an Anthropic key isn't sent to OpenAI")
+    expectEq(AIProviderKind.deepseek.mismatchedKeyOwner("sk-abc"), nil)
+    expectEq(AIProviderKind.openaiCompatible.mismatchedKeyOwner("sk-ant-x"), nil, "a custom endpoint may proxy any vendor")
+    expectEq(AIProviderKind.normalizeKey(" \"sk-ant-x\"\n"), "sk-ant-x")
+}
+
+check("AI: presets map to an engine provider, endpoint and model the engine accepts") {
+    let engineNames: Set = ["anthropic", "openai", "gemini", "xai", "openrouter", "openai-compatible", "ollama"]
+    for p in AIProviderKind.allCases {
+        expect(engineNames.contains(p.engineName), "\(p) → \(p.engineName)")
+        // openai-compatible has no engine default, so a preset must bring its own endpoint and model.
+        if p.engineName == "openai-compatible" && p != .openaiCompatible {
+            expect(p.defaultBaseURL?.hasPrefix("https://") == true && p.defaultModel != nil, "\(p)")
+        }
+        if p.needsKey && p != .openaiCompatible { expect(p.keyPageURL?.scheme == "https", "\(p) key page") }
+    }
+    let env = AIConfiguration(provider: .groq).environment(apiKey: "gsk_x")
+    expectEq(env["PGBOT_AI_PROVIDER"], "openai-compatible")
+    expectEq(env["PGBOT_AI_BASE_URL"], "https://api.groq.com/openai/v1")
+    expectEq(env["PGBOT_AI_MODEL"], "llama-3.3-70b-versatile")
+    expectEq(env["PGBOT_AI_API_KEY"], "gsk_x")
+    let claude = AIConfiguration(provider: .anthropic).environment(apiKey: nil)
+    expect(claude["PGBOT_AI_MODEL"] == nil && claude["PGBOT_AI_BASE_URL"] == nil && claude["PGBOT_AI_API_KEY"] == nil,
+           "Anthropic keeps the engine's defaults; no empty key")
+    // A preset's endpoint can't be redirected by a stale custom URL.
+    expectEq(AIConfiguration(provider: .mistral, baseURL: "https://evil.example/v1").effectiveBaseURL, "https://api.mistral.ai/v1")
+}
+
+check("AI: ready only with a key, or an endpoint that stays on this Mac") {
+    expect(!AIConfiguration(provider: .anthropic).isReady(hasKey: false))
+    expect(AIConfiguration(provider: .anthropic).isReady(hasKey: true))
+    expect(AIConfiguration(provider: .ollama).isReady(hasKey: false))
+    expect(!AIConfiguration(provider: .openaiCompatible).isReady(hasKey: true), "custom needs an endpoint")
+    expect(AIConfiguration(provider: .openaiCompatible, baseURL: "http://127.0.0.1:1234/v1").isReady(hasKey: false), "local server, no key")
+    expect(!AIConfiguration(provider: .openaiCompatible, baseURL: "https://api.together.xyz/v1").isReady(hasKey: false))
+    expect(!AIConfiguration(provider: .openai).isLocal && AIConfiguration(provider: .ollama).isLocal)
+}
+
+check("AI: settings saved before new providers existed still decode") {
+    let old = #"{"provider":"anthropic","model":"claude-sonnet-5-5","baseURL":""}"#.data(using: .utf8)!
+    let c = try JSONDecoder().decode(AIConfiguration.self, from: old)
+    expectEq(c.provider, .anthropic); expectEq(c.displayName, "claude-sonnet-5-5")
+    let new = try JSONDecoder().decode(AIConfiguration.self, from: try JSONEncoder().encode(AIConfiguration(provider: .deepseek)))
+    expectEq(new.provider, .deepseek); expectEq(new.displayName, "deepseek-chat")
+}
+
 // MARK: - Live engine integration
 
 let env = ProcessInfo.processInfo.environment

@@ -329,6 +329,9 @@ import SwiftUI
                 }
             }
             Divider()
+            if !model.isAIReady {
+                Button("Set Up AI…") { model.pendingAISetup = .init(botID: nil, question: nil) }
+            }
             Button("AI Settings…") { openAppSettings(tab: "ai") }
         }
     }

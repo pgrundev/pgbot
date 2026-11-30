@@ -30,7 +30,7 @@ open desktop/macos/build/PGBot.app
 
 ```sh
 cd desktop/macos
-swift run PGBotKitChecks                                   # 50 unit checks
+swift run PGBotKitChecks                                   # 54 unit checks
 PGBOT_TEST_DSN='postgresql://pgbot_ro:…@127.0.0.1:5432/postgres?sslmode=disable' \
 PGBOT_ENGINE_PATH=../../bin/pgbot swift run PGBotKitChecks # + 8 live-engine checks
 ```
@@ -48,6 +48,7 @@ that exits non-zero on failure. It covers:
 * SQLite persistence, including a check that no password reaches the store file
 * PKCE and the auth lifecycle
 * engine-runner security: argv, environment isolation, stderr scrubbing, timeout, cancellation, concurrency limit
+* AI providers: key-prefix detection (a key is never sent to the wrong vendor), presets, readiness
 * PSQL mode: meta-command translation, pattern quoting, refused commands, the
   `sql run --json` contract
 * a live run against a real database, including PSQL mode's read-only guarantees
@@ -64,7 +65,7 @@ open PGBot.app --args -PGBotScenario demo [-PGBotRoute metrics|logs] [-PGBotSele
 PGBOT_DATA_DIR=/tmp/pgbot-ui PGBOT_SCENARIO_DSN='postgresql://…' PGBot.app/Contents/MacOS/PGBot -PGBotScenario local
 ```
 
-Add `-PGBotSettings '{accent = pink; textSize = large; bubbleStyle = plain; density = compact;}'` to
+Add `-PGBotOpenAISetup YES` to open the AI setup sheet. Add `-PGBotSettings '{accent = pink; textSize = large; bubbleStyle = plain; density = compact;}'` to
 overlay any setting, and `-PGBotOpenSettings YES -settingsTab appearance` to open Settings on a tab.
 Scenarios use an in-memory session and never persist settings or the demo flag.
 `PGBOT_DATA_DIR` isolates the store and uses a separate Keychain service.
@@ -87,7 +88,7 @@ PGBotKit (Sources/PGBotKit)    all of the above except the views; no SwiftUI, fu
 | Health, findings, metrics | `inspect --json` (Context schema 1.x) | Swift `Codable` mirror; additive keys ignored |
 | Health score | `render.HealthScore` formula | Ported 1:1 (see below), plus a completeness gate |
 | What changed | Baseline store, `monitor.Compare` semantics | Same id+object diff in Swift; announcement ledger |
-| AI answers | `pgbot ask` (grounded on findings, safety footer) | Provider picker, Keychain keys, consent sheet |
+| AI answers | `pgbot ask` (grounded on findings, safety footer) | Setup in onboarding and on first question; Claude, OpenAI, Gemini, Grok, OpenRouter, DeepSeek, Mistral, Groq, any OpenAI-compatible endpoint, Ollama; Keychain keys; consent |
 | Explain SQL | `sql explain` (plan-only, read-only txn) | SQL over stdin, rendered plan |
 | PSQL mode | `sql run --json` (one READ ONLY txn, always rolled back) | psql meta-commands as catalog queries, result tables |
 | Logs | `logs --json` (literals scrubbed) | Filters, search, "Explain with PGBot" (re-redacted) |

@@ -47,6 +47,8 @@ struct AppSettings: Codable, Equatable {
     var ai = AIConfiguration()
     /// Providers (by engine name + host) the user has agreed to send findings to.
     var aiConsents: Set<String> = []
+    /// Onboarding's AI step was completed or skipped.
+    var aiOnboardingDone = false
     var enginePathOverride = ""
     var telemetryOptIn = false
     var bands = HealthBands()

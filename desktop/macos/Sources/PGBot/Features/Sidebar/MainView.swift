@@ -23,6 +23,7 @@ import SwiftUI
         .sheet(isPresented: $model.showingAddDatabase) { AddDatabaseSheet() }
         .sheet(item: $model.settingsForBot) { bot in DatabaseSettingsView(botID: bot.id) }
         .sheet(item: $model.pendingConsent) { c in AIConsentSheet(consent: c) }
+        .sheet(item: $model.pendingAISetup) { _ in AISetupSheet() }
         .sheet(isPresented: Binding(get: { model.explainSQLDraft != nil }, set: { if !$0 { model.explainSQLDraft = nil } })) {
             ExplainSQLSheet()
         }

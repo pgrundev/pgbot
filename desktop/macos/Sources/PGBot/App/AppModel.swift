@@ -41,6 +41,8 @@ final class AppModel {
     var showingNotifications = false
     var settingsForBot: DatabaseBot?
     var pendingConsent: PendingConsent?
+    /// The AI setup sheet; `question` is answered once setup completes.
+    var pendingAISetup: PendingAISetup?
     var explainSQLDraft: String?
 
     // PSQL mode (per database): the composer becomes a read-only psql console.
@@ -49,6 +51,7 @@ final class AppModel {
     var psqlHistory: [UUID: [String]] = [:]
 
     struct PendingConsent: Identifiable { let id = UUID(); let botID: UUID; let question: String; let ai: AIConfiguration }
+    struct PendingAISetup: Identifiable { let id = UUID(); let botID: UUID?; let question: UUID? }
 
     // MARK: Services
 
@@ -122,6 +125,9 @@ final class AppModel {
                         try? await Task.sleep(for: .milliseconds(300))
                     }
                 }
+            }
+            if UserDefaults.standard.bool(forKey: "PGBotOpenAISetup") {
+                pendingAISetup = PendingAISetup(botID: nil, question: nil)
             }
             if UserDefaults.standard.bool(forKey: "PGBotOpenSettings") {
                 // After any theme-driven rebuild of the root view has settled.
@@ -501,11 +507,9 @@ final class AppModel {
         }
         let ai = settings.ai
         let key = ai.provider.needsKey ? (try? secrets.get(SecretAccount.aiKey(ai.provider))) ?? nil : nil
-        if ai.provider.needsKey && (key ?? "").isEmpty {
-            post(ChatMessage(botID: id, role: .assistant, payload: .error(
-                title: "No AI provider configured",
-                detail: "Natural-language answers use your own AI provider. Deterministic diagnostics (the + menu) work without one.",
-                hint: "Add an API key in Settings → AI providers, or choose Ollama to keep everything on this Mac."), inReplyTo: question.id))
+        if !ai.isReady(hasKey: !(key ?? "").isEmpty) {
+            // Ask for a key right here; the question is answered once it's saved.
+            pendingAISetup = PendingAISetup(botID: id, question: question.id)
             return
         }
         if !ai.isLocal && !settings.aiConsents.contains(settings.consentKey(for: ai)) && !consentGranted {
@@ -520,7 +524,7 @@ final class AppModel {
                 let text = try await engine.ask(target, question: q, ai: ai, apiKey: key)
                 guard !Task.isCancelled else { return }
                 post(ChatMessage(botID: id, role: .assistant, payload: .text(text), inReplyTo: question.id,
-                                 modelName: ai.model.isEmpty ? ai.provider.label : ai.model))
+                                 modelName: ai.displayName))
             } catch is CancellationError {
                 post(ChatMessage(botID: id, role: .system, payload: .monitoringEvent("Stopped."), inReplyTo: question.id))
             } catch {
@@ -796,11 +800,56 @@ final class AppModel {
         }
     }
 
-    func saveAPIKey(_ key: String, for provider: AIProviderKind) {
-        if key.isEmpty { try? secrets.delete(SecretAccount.aiKey(provider)) } else { try? secrets.set(key, for: SecretAccount.aiKey(provider)) }
+    /// Bumped on every key change so views reading `hasAPIKey` refresh.
+    private var aiKeyRevision = 0
+
+    @discardableResult
+    func saveAPIKey(_ key: String, for provider: AIProviderKind) -> Bool {
+        let k = AIProviderKind.normalizeKey(key)
+        defer { aiKeyRevision += 1 }
+        if k.isEmpty { try? secrets.delete(SecretAccount.aiKey(provider)); return true }
+        do { try secrets.set(k, for: SecretAccount.aiKey(provider)); return true } catch { return false }
     }
 
-    func hasAPIKey(_ provider: AIProviderKind) -> Bool { ((try? secrets.get(SecretAccount.aiKey(provider))) ?? nil)?.isEmpty == false }
+    func hasAPIKey(_ provider: AIProviderKind) -> Bool {
+        _ = aiKeyRevision
+        return ((try? secrets.get(SecretAccount.aiKey(provider))) ?? nil)?.isEmpty == false
+    }
+
+    /// The configured provider can answer (key and endpoint in place).
+    var isAIReady: Bool { settings.ai.isReady(hasKey: hasAPIKey(settings.ai.provider)) }
+
+    /// Applies a configuration from the setup sheet or onboarding. Saving with
+    /// `allowSharing` is the user's explicit consent for that provider and host.
+    func completeAISetup(_ ai: AIConfiguration, key: String?, allowSharing: Bool) -> Bool {
+        if let key, !AIProviderKind.normalizeKey(key).isEmpty, !saveAPIKey(key, for: ai.provider) { return false }
+        settings.ai = ai
+        settings.aiOnboardingDone = true
+        if allowSharing && !ai.isLocal { settings.aiConsents.insert(settings.consentKey(for: ai)) }
+        let pending = pendingAISetup
+        pendingAISetup = nil
+        if let pending, let botID = pending.botID, let qid = pending.question,
+           let q = messages(for: botID).first(where: { $0.id == qid }) {
+            answer(q, consentGranted: allowSharing)
+        }
+        return true
+    }
+
+    /// The setup sheet was closed without saving: leave a note under the question
+    /// so it isn't silently dropped.
+    func cancelAISetup() {
+        guard let pending = pendingAISetup else { return }
+        pendingAISetup = nil
+        if let botID = pending.botID, let qid = pending.question {
+            post(ChatMessage(botID: botID, role: .assistant, payload: .error(
+                title: AppModel.aiNotConfiguredTitle,
+                detail: "",
+                hint: "Answers in plain language use your own AI provider. The diagnostics in the + menu and PSQL mode work without one."),
+                inReplyTo: qid))
+        }
+    }
+
+    static let aiNotConfiguredTitle = "Set up AI to get an answer"
 
     func deleteAllLocalData() {
         for b in bots { try? secrets.delete(b.keychainAccount) }
