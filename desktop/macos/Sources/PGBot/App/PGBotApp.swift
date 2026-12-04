@@ -34,6 +34,23 @@ struct PGBotApp: App {
         .windowResizability(.contentSize)
         .defaultPosition(.center)
 
+        Window("About PGBot", id: "about") {
+            AboutView()
+                .environment(model)
+                .tint(model.settings.accent.color)
+                .preferredColorScheme(model.settings.colorScheme)
+        }
+        .windowResizability(.contentSize)
+        .windowStyle(.hiddenTitleBar)
+        .defaultPosition(.center)
+
+        Window("PGBot Privacy Policy", id: "privacy") {
+            PrivacyPolicyView()
+                .tint(model.settings.accent.color)
+                .preferredColorScheme(model.settings.colorScheme)
+        }
+        .defaultPosition(.center)
+
         // Read-only binding: SwiftUI calls the setter while inserting the item, and
         // writing settings from there re-evaluates this body in a loop.
         MenuBarExtra(isInserted: Binding(get: { model.settings.showMenuBarIcon }, set: { _ in })) {
@@ -64,6 +81,16 @@ struct AppCommands: Commands {
         let signedIn = onMain { model.session != nil }
         let hasSelection = onMain { model.selection != nil }
         let paused = onMain { model.monitoringPaused }
+        CommandGroup(replacing: .appInfo) {
+            Button("About PGBot") { onMain { openWindow(id: "about") } }
+        }
+        CommandGroup(replacing: .help) {
+            Link("PGBot Documentation", destination: AppInfo.docs)
+            Button("Privacy Policy") { onMain { openWindow(id: "privacy") } }
+            Divider()
+            Link("Release Notes", destination: AppInfo.releases)
+            Link("Report an Issue…", destination: AppInfo.issues)
+        }
         CommandGroup(replacing: .appSettings) {
             Button("Settings…") { onMain { openWindow(id: "settings") } }.keyboardShortcut(",")
         }

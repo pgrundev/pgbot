@@ -1,0 +1,143 @@
+name: desktop-release
+
+# Builds the macOS app (desktop/macos) as a universal, Developer ID-signed,
+# notarized DMG and attaches it to the GitHub Release.
+#
+# Called by release.yml after goreleaser has created the release for a tag.
+# Run it by hand (Actions → desktop-release → Run workflow) to build a DMG as a
+# workflow artifact without touching any release, e.g. to test signing.
+#
+# Repository secrets (all optional; without them the DMG is built, kept as an
+# artifact, and NOT attached to the release, since Gatekeeper would block it):
+#   MACOS_CERTIFICATE_P12        base64 of the "Developer ID Application" .p12
+#   MACOS_CERTIFICATE_PASSWORD   its export password
+#   APPLE_ID                     Apple ID used for notarization
+#   APPLE_TEAM_ID                10-character team ID
+#   APPLE_APP_PASSWORD           app-specific password for that Apple ID
+# Repository variable (optional):
+#   PGBOT_AUTH_BROKER_URL        enables Google/GitHub sign-in in the build
+on:
+  workflow_call:
+    inputs:
+      tag:
+        description: Release tag (vX.Y.Z) to build and attach the DMG to
+        type: string
+        required: true
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Tag to build (empty = the selected branch; the DMG stays a workflow artifact)
+        type: string
+        required: false
+
+permissions:
+  contents: write # attach the DMG to the release
+
+concurrency:
+  group: desktop-release-${{ inputs.tag || github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  dmg:
+    name: PGBot.app (universal, signed, notarized DMG)
+    runs-on: macos-latest
+    timeout-minutes: 60
+    env:
+      TAG: ${{ inputs.tag }}
+      # Attach to the release only when called for a tag by release.yml.
+      PUBLISH: ${{ github.event_name != 'workflow_dispatch' && inputs.tag != '' }}
+      HAS_CERT: ${{ secrets.MACOS_CERTIFICATE_P12 != '' }}
+      HAS_NOTARY: ${{ secrets.APPLE_ID != '' && secrets.APPLE_TEAM_ID != '' && secrets.APPLE_APP_PASSWORD != '' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+          fetch-depth: 0 # git describe for untagged builds
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+      - run: swift --version && xcodebuild -version
+
+      - name: version
+        run: |
+          if [ -n "$TAG" ]; then
+            case "$TAG" in v[0-9]*.[0-9]*.[0-9]*) ;; *) echo "::error::tag must look like vX.Y.Z, got $TAG"; exit 1 ;; esac
+            echo "VERSION=${TAG#v}" >> "$GITHUB_ENV"
+          else
+            echo "VERSION=$(git describe --tags --always | sed 's/^v//')" >> "$GITHUB_ENV"
+          fi
+
+      - name: checks
+        working-directory: desktop/macos
+        run: swift run PGBotKitChecks
+
+      - name: import the Developer ID certificate
+        if: env.HAS_CERT == 'true'
+        env:
+          P12: ${{ secrets.MACOS_CERTIFICATE_P12 }}
+          P12_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+        run: |
+          KEYCHAIN="$RUNNER_TEMP/pgbot-signing.keychain-db"
+          KEYCHAIN_PASSWORD="$(uuidgen)"
+          echo "$P12" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+          security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN"
+          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security import "$RUNNER_TEMP/cert.p12" -k "$KEYCHAIN" -P "$P12_PASSWORD" -T /usr/bin/codesign
+          rm -f "$RUNNER_TEMP/cert.p12"
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN" >/dev/null
+          # Add to the search list (codesign --timestamp and notarytool look it up there).
+          security list-keychains -d user -s "$KEYCHAIN" $(security list-keychains -d user | tr -d '"')
+          IDENTITY="$(security find-identity -v -p codesigning "$KEYCHAIN" | sed -n 's/.*"\(Developer ID Application: .*\)"/\1/p' | head -1)"
+          if [ -z "$IDENTITY" ]; then echo "::error::no Developer ID Application identity in MACOS_CERTIFICATE_P12"; exit 1; fi
+          echo "CODESIGN_IDENTITY=$IDENTITY" >> "$GITHUB_ENV"
+          echo "CODESIGN_KEYCHAIN=$KEYCHAIN" >> "$GITHUB_ENV"
+
+      - name: build PGBot.app
+        env:
+          PGBOT_AUTH_BROKER_URL: ${{ vars.PGBOT_AUTH_BROKER_URL }}
+        run: desktop/macos/scripts/build-app.sh
+
+      - name: package the DMG (sign, notarize, staple)
+        env:
+          REQUIRE_UNIVERSAL: "1"
+          NOTARY_APPLE_ID: ${{ secrets.APPLE_ID }}
+          NOTARY_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          NOTARY_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+        run: desktop/macos/scripts/package-release.sh
+
+      - name: smoke-test the packaged app
+        run: |
+          MNT="$(mktemp -d)"
+          hdiutil attach -nobrowse -readonly -mountpoint "$MNT" "desktop/macos/build/PGBot-$VERSION.dmg"
+          APP="$MNT/PGBot.app"
+          codesign --verify --deep --strict "$APP"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$APP/Contents/Info.plist")" = "$VERSION"
+          "$APP/Contents/Resources/engine/pgbot" --version | grep -q "$VERSION"
+          "$APP/Contents/Resources/engine/pgbot" sql run --help | grep -q "READ ONLY"
+          if [ "$HAS_CERT" = "true" ] && [ "$HAS_NOTARY" = "true" ]; then spctl --assess --type execute -v "$APP"; fi
+          hdiutil detach "$MNT"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: PGBot-${{ env.VERSION }}-dmg
+          path: |
+            desktop/macos/build/PGBot-*.dmg
+            desktop/macos/build/PGBot-*.dmg.sha256
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: attach to the GitHub Release
+        if: env.PUBLISH == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "$HAS_CERT" != "true" ] || [ "$HAS_NOTARY" != "true" ]; then
+            echo "::warning::DMG not attached to $TAG: signing or notarization secrets are missing, and Gatekeeper blocks an unnotarized app. The DMG is in this run's artifacts."
+            exit 0
+          fi
+          gh release upload "$TAG" "desktop/macos/build/PGBot-$VERSION.dmg" "desktop/macos/build/PGBot-$VERSION.dmg.sha256" --clobber
+
+      - name: remove the signing keychain
+        if: always() && env.CODESIGN_KEYCHAIN != ''
+        run: security delete-keychain "$CODESIGN_KEYCHAIN" || true

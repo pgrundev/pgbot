@@ -12,6 +12,9 @@ persistence, and security plumbing only.
 ## Build and run
 
 Requirements: macOS 14+, Swift 5.10 (Command Line Tools are enough), Go (to build the engine).
+Full Xcode (15.4+) builds a universal app. If Xcode is installed but not selected,
+prefix commands with `DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer`
+or run `sudo xcode-select -s /Applications/Xcode.app` once.
 
 ```sh
 desktop/macos/scripts/build-app.sh            # → desktop/macos/build/PGBot.app (signed ad hoc)
@@ -24,13 +27,37 @@ open desktop/macos/build/PGBot.app
 * `PGBOT_AUTH_BROKER_URL=https://… build-app.sh` enables Google/GitHub sign-in
   (see Authentication). Without it, the app offers "Continue without an account".
 * `CODESIGN_IDENTITY="Developer ID Application: …"` signs for distribution
-  (notarization is not scripted yet).
+  (hardened runtime, secure timestamp).
+* `scripts/package-release.sh` wraps the app in `build/PGBot-<version>.dmg` with
+  a `.sha256`. With `CODESIGN_IDENTITY` and `NOTARY_APPLE_ID` / `NOTARY_TEAM_ID` /
+  `NOTARY_PASSWORD` set it signs, notarizes and staples the DMG.
+
+### Releases
+
+Pushing a `vX.Y.Z` tag runs `release.yml`, which calls `desktop-release.yml`
+after goreleaser has created the release. That job builds the universal app,
+runs the checks, signs it with the Developer ID certificate, notarizes and
+staples the DMG, smoke-tests the mounted app and attaches
+`PGBot-X.Y.Z.dmg` + `.sha256` to the release. Secrets it needs:
+
+| Secret | What |
+| --- | --- |
+| `MACOS_CERTIFICATE_P12` | base64 of the exported "Developer ID Application" certificate + key (`base64 -i cert.p12 \| pbcopy`) |
+| `MACOS_CERTIFICATE_PASSWORD` | the .p12 export password |
+| `APPLE_ID`, `APPLE_TEAM_ID` | the Apple ID and team that notarize |
+| `APPLE_APP_PASSWORD` | an app-specific password for that Apple ID (appleid.apple.com) |
+
+Without them the DMG is still built and kept as a workflow artifact, but it is
+not attached to the release, since Gatekeeper would block it. The repository
+variable `PGBOT_AUTH_BROKER_URL` turns on Google/GitHub sign-in in release builds.
+Actions → desktop-release → Run workflow builds a DMG by hand (artifact only).
+PR CI packages an ad hoc DMG on every desktop change.
 
 ### Tests
 
 ```sh
 cd desktop/macos
-swift run PGBotKitChecks                                   # 56 unit checks
+swift run PGBotKitChecks                                   # 57 unit checks
 PGBOT_TEST_DSN='postgresql://pgbot_ro:…@127.0.0.1:5432/postgres?sslmode=disable' \
 PGBOT_ENGINE_PATH=../../bin/pgbot swift run PGBotKitChecks # + 9 live-engine checks
 ```
@@ -48,6 +75,8 @@ that exits non-zero on failure. It covers:
 * SQLite persistence, including a check that no password reaches the store file
 * PKCE and the auth lifecycle
 * engine-runner security: argv, environment isolation, stderr scrubbing, timeout, cancellation, concurrency limit
+* Privacy policy: `PRIVACY.md` matches the in-app text (`PrivacyPolicy`); regenerate
+  with `swift run PGBotKitChecks --write-privacy` after editing the Swift source.
 * AI providers: key-prefix detection (a key is never sent to the wrong vendor), presets, readiness, and
   "Test key" (`pgbot ai check --json`: a one-word prompt, no database data)
 * PSQL mode: meta-command translation, pattern quoting, refused commands, the
@@ -66,7 +95,7 @@ open PGBot.app --args -PGBotScenario demo [-PGBotRoute metrics|logs] [-PGBotSele
 PGBOT_DATA_DIR=/tmp/pgbot-ui PGBOT_SCENARIO_DSN='postgresql://…' PGBot.app/Contents/MacOS/PGBot -PGBotScenario local
 ```
 
-Add `-PGBotOpenAISetup YES` to open the AI setup sheet. `-PGBotAsk 'question'` sends a question at launch. Add `-PGBotSettings '{accent = pink; textSize = large; bubbleStyle = plain; density = compact;}'` to
+Add `-PGBotOpenAISetup YES` to open the AI setup sheet, or `-PGBotOpenWindow about|privacy` to open About or the privacy policy. `-PGBotAsk 'question'` sends a question at launch. Add `-PGBotSettings '{accent = pink; textSize = large; bubbleStyle = plain; density = compact;}'` to
 overlay any setting, and `-PGBotOpenSettings YES -settingsTab appearance` to open Settings on a tab.
 Scenarios use an in-memory session and never persist settings or the demo flag.
 `PGBOT_DATA_DIR` isolates the store and uses a separate Keychain service.
@@ -171,7 +200,9 @@ continue with a local-only profile.
 ## Not done yet
 
 * **Auth broker service.** Required for real Google/GitHub sign-in (see above).
-* **Universal Swift binary and notarization.** Both need full Xcode.
+* **Signing credentials.** The release job is ready; it needs the Apple
+  Developer ID secrets above before it attaches a DMG.
+* **Auto-update.** There is no Sparkle feed yet; users update from the releases page.
 * **XCUITest suite.** Launch scenarios are in place for it.
 * **Streaming AI responses.** `pgbot ask` returns the whole answer; the UI
   shows two steps (reading findings, asking the model), elapsed time and Stop.

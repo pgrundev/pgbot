@@ -202,6 +202,7 @@ extension AIConfiguration {
 /// What's shared, stated next to the button that agrees to it.
 @MainActor struct AIPrivacyNote: View {
     let ai: AIConfiguration
+    @Environment(\.openWindow) private var openWindow
     var body: some View {
         if ai.isLocal {
             Label("Everything stays on this Mac.", systemImage: "lock.shield").font(Typo.small).foregroundStyle(.secondary)
@@ -210,6 +211,8 @@ extension AIConfiguration {
                 Label("When you ask, PGBot sends the database's findings (the PII-free `pgbot inspect` report) and your question to \(ai.destinationDescription).",
                       systemImage: "hand.raised")
                 Label("Never sent: passwords, connection strings or table contents.", systemImage: "checkmark.shield")
+                Button("Privacy Policy") { openWindow(id: "privacy") }
+                    .buttonStyle(.link).padding(.leading, 22)
             }
             .font(Typo.small).foregroundStyle(.secondary)
             .fixedSize(horizontal: false, vertical: true)

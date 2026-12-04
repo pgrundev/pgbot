@@ -4,9 +4,9 @@ name: desktop-macos
 on:
   push:
     branches: [main]
-    paths: ["desktop/**", "cmd/**", "internal/**", "go.mod", "go.sum", ".github/workflows/desktop-macos.yml"]
+    paths: ["desktop/**", "cmd/**", "internal/**", "go.mod", "go.sum", ".github/workflows/desktop-macos.yml", ".github/workflows/desktop-release.yml"]
   pull_request:
-    paths: ["desktop/**", "cmd/**", "internal/**", "go.mod", "go.sum", ".github/workflows/desktop-macos.yml"]
+    paths: ["desktop/**", "cmd/**", "internal/**", "go.mod", "go.sum", ".github/workflows/desktop-macos.yml", ".github/workflows/desktop-release.yml"]
 
 permissions:
   contents: read
@@ -56,3 +56,11 @@ jobs:
           lipo -archs "$APP/Contents/Resources/engine/pgbot" | grep -q x86_64
           "$APP/Contents/Resources/engine/pgbot" sql run --help | grep -q "READ ONLY"
           codesign --verify --deep "$APP"
+      - name: package the DMG (ad hoc; the release job signs and notarizes)
+        run: |
+          REQUIRE_UNIVERSAL=1 desktop/macos/scripts/package-release.sh
+          DMG="$(ls desktop/macos/build/PGBot-*.dmg)"
+          MNT="$(mktemp -d)"
+          hdiutil attach -nobrowse -readonly -mountpoint "$MNT" "$DMG"
+          codesign --verify --deep --strict "$MNT/PGBot.app"
+          hdiutil detach "$MNT"

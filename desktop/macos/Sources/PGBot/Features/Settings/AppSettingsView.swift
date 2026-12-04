@@ -486,6 +486,7 @@ extension NotificationCategory {
 
 @MainActor private struct PrivacySettings: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.openWindow) private var openWindow
     var body: some View {
         @Bindable var model = model
         Form {
@@ -498,9 +499,11 @@ extension NotificationCategory {
                 }
             }
             Section {
-                Toggle("Share anonymous usage statistics", isOn: $model.settings.telemetryOptIn)
-                Text("Off by default. Database contents, names, queries and findings are never collected.").font(.caption).foregroundStyle(.secondary)
+                LabeledContent("Usage statistics", value: "None collected")
                 LabeledContent("Cloud sync", value: "Off — everything stays on this Mac")
+                Text("PGBot has no analytics or crash reporting. Data leaves this Mac only to reach your databases, the AI provider you choose, and the sign-in service if you sign in.")
+                    .font(.caption).foregroundStyle(.secondary)
+                Button("Read the Privacy Policy") { openWindow(id: "privacy") }
             }
             Section {
                 Button("Delete All Local Data…", role: .destructive) {
@@ -518,6 +521,7 @@ extension NotificationCategory {
 
 @MainActor private struct AboutSettings: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.openWindow) private var openWindow
     var body: some View {
         @Bindable var model = model
         Form {
@@ -528,14 +532,16 @@ extension NotificationCategory {
                     Text("Every PostgreSQL database deserves its own intelligent assistant.").foregroundStyle(.secondary)
                 }
             }
-            LabeledContent("App version", value: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "development")
+            LabeledContent("App version", value: AppInfo.version)
             LabeledContent("Engine version", value: model.engineVersion ?? (model.engineProblem?.title ?? "…"))
             TextField("Engine path override", text: $model.settings.enginePathOverride, prompt: Text("Bundled engine"))
             Section {
-                Link("Documentation", destination: URL(string: "https://pgbot.dev")!)
-                Link("GitHub repository", destination: URL(string: "https://github.com/pgrundev/pgbot")!)
-                Link("Report an issue", destination: URL(string: "https://github.com/pgrundev/pgbot/issues/new")!)
-                Link("License (Apache-2.0)", destination: URL(string: "https://github.com/pgrundev/pgbot/blob/main/LICENSE")!)
+                Link("Documentation", destination: AppInfo.docs)
+                Link("Release notes", destination: AppInfo.releases)
+                Link("GitHub repository", destination: AppInfo.repo)
+                Link("Report an issue", destination: AppInfo.issues)
+                Link("License (Apache-2.0)", destination: AppInfo.license)
+                Button("Privacy Policy") { openWindow(id: "privacy") }
             }
         }
         .formStyle(.grouped).scrollContentBackground(.hidden)

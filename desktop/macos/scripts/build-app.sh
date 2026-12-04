@@ -77,9 +77,18 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 </plist>
 PLIST
 
-echo "→ Signing (ad hoc; use a Developer ID identity for distribution)"
-codesign --force --options runtime --sign "${CODESIGN_IDENTITY:--}" "$APP/Contents/Resources/engine/pgbot"
-codesign --force --options runtime --sign "${CODESIGN_IDENTITY:--}" "$APP"
+IDENTITY="${CODESIGN_IDENTITY:--}"
+SIGN=(codesign --force --options runtime --sign "$IDENTITY")
+if [[ "$IDENTITY" == "-" ]]; then
+  echo "→ Signing (ad hoc; set CODESIGN_IDENTITY to a Developer ID identity for distribution)"
+else
+  echo "→ Signing with $IDENTITY"
+  SIGN+=(--timestamp) # notarization requires a secure timestamp
+  [[ -n "${CODESIGN_KEYCHAIN:-}" ]] && SIGN+=(--keychain "$CODESIGN_KEYCHAIN")
+fi
+# Inside out: the nested engine first, then the app that seals it.
+"${SIGN[@]}" "$APP/Contents/Resources/engine/pgbot"
+"${SIGN[@]}" "$APP"
 codesign --verify --deep --strict "$APP"
 
 echo "✓ $APP"

@@ -183,3 +183,12 @@ jobs:
             --certificate-oidc-issuer 'https://token.actions.githubusercontent.com' \
             checksums.txt
           echo "published cosign bundle verifies ✓"
+
+  # The macOS app: a universal, signed and notarized DMG attached to the same
+  # release (see desktop-release.yml for the signing secrets it needs).
+  desktop-macos:
+    needs: goreleaser
+    uses: ./.github/workflows/desktop-release.yml
+    with:
+      tag: ${{ github.ref_name }}
+    secrets: inherit

@@ -37,6 +37,14 @@ let scratch = FileManager.default.temporaryDirectory.appendingPathComponent("pgb
 try FileManager.default.createDirectory(at: scratch, withIntermediateDirectories: true)
 defer { try? FileManager.default.removeItem(at: scratch) }
 
+// `swift run PGBotKitChecks --write-privacy` regenerates desktop/macos/PRIVACY.md.
+if CommandLine.arguments.contains("--write-privacy") {
+    let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+        .appendingPathComponent("../../PRIVACY.md").standardized
+    try PrivacyPolicy.markdown.write(to: file, atomically: true, encoding: .utf8)
+    print("wrote \(file.path)"); exit(0)
+}
+
 // MARK: - Health score
 
 print("Health score")
@@ -627,6 +635,19 @@ check("AI errors from `ask` say what's wrong with the AI, not the database") {
     expectEq(EngineError.classifyAI(stderr: "pgbot: no API key for provider \"anthropic\" — set PGBOT_AI_API_KEY"), .aiNotConfigured)
     if case .connection(.unreachable, _) = EngineError.classifyAI(stderr: "pgbot: connect: dial tcp 127.0.0.1:1: connection refused") {} else {
         expect(false, "a database outage during ask is still a connection problem")
+    }
+}
+
+// MARK: - Privacy policy
+
+check("PRIVACY.md matches the in-app privacy policy") {
+    let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+        .appendingPathComponent("../../PRIVACY.md").standardized
+    let onDisk = (try? String(contentsOf: file, encoding: .utf8)) ?? ""
+    expect(onDisk == PrivacyPolicy.markdown, "regenerate with: swift run PGBotKitChecks --write-privacy")
+    let all = PrivacyPolicy.sections.flatMap(\.points).joined(separator: " ").lowercased()
+    for promise in ["keychain", "read only", "no analytics", "permission", "delete all local data"] {
+        expect(all.contains(promise), "policy should state: \(promise)")
     }
 }
 

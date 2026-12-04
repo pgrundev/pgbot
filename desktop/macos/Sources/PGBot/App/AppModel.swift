@@ -132,6 +132,12 @@ final class AppModel {
             if UserDefaults.standard.bool(forKey: "PGBotOpenAISetup") {
                 pendingAISetup = PendingAISetup(botID: nil, question: nil)
             }
+            if let id = UserDefaults.standard.string(forKey: "PGBotOpenWindow"), ["about", "privacy"].contains(id) {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+                    NSApp.activate(ignoringOtherApps: true)
+                    WindowOpener.open?(id: id)
+                }
+            }
             if UserDefaults.standard.bool(forKey: "PGBotOpenSettings") {
                 // After any theme-driven rebuild of the root view has settled.
                 DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
