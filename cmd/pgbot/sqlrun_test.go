@@ -116,7 +116,7 @@ func TestRenderSQLRunTextError(t *testing.T) {
 	}
 }
 
-// The desktop app decodes this document (desktop/macos PSQL.swift). Renaming a
+// The PGBot macOS app (pgrundev/pgbot-pro, PSQL.swift) decodes this document. Renaming a
 // key is a breaking change to sql_run_schema_version.
 func TestSQLRunJSONContract(t *testing.T) {
 	out := sqlRunOutput{SchemaVersion: sqlRunSchemaVersion, ReadOnly: true,

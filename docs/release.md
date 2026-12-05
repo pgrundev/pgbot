@@ -26,7 +26,6 @@ git tag -f v1 vX.Y.Z && git push -f origin v1
 | GitHub Release, cosign, ghcr.io, .deb/.rpm, schemas | nothing (workflow `GITHUB_TOKEN` + OIDC) | — |
 | npm (`@pgbot/cli` + `@pgbot/<os>-<arch>`) | `NPM_TOKEN` (a **Classic Automation** token — bypasses 2FA by design) | publish step skips; `npm-smoke` jobs are skipped |
 | Homebrew (`brew install pgrundev/tap/pgbot`) | `HOMEBREW_TAP_DEPLOY_KEY` (see below) | formula is generated but **not pushed**; `brew-smoke` **fails** so the gap is visible |
-| macOS app (`PGBot-X.Y.Z.dmg`, `desktop-release.yml`) | `MACOS_CERTIFICATE_P12`, `MACOS_CERTIFICATE_PASSWORD`, `APPLE_ID`, `APPLE_TEAM_ID`, `APPLE_APP_PASSWORD` (see desktop/macos/README.md → Releases) | DMG is built as a workflow artifact but **not attached**, with a warning |
 
 ## Homebrew: how the tap is wired
 
