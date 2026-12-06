@@ -19,8 +19,8 @@ import (
 	"github.com/spf13/cobra"
 )
 
-// `pgbot sql run` executes the user's own SQL — the psql-style console of the
-// desktop app — without giving up pgbot's read-only guarantee:
+// `pgbot sql run` executes the user's own SQL — for scripts and
+// front ends that need a psql-style console — without giving up pgbot's read-only guarantee:
 //
 //   - every statement runs inside ONE `BEGIN READ ONLY` transaction that is
 //     always rolled back, so the server itself refuses writes and DDL;
