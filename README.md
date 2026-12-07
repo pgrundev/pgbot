@@ -39,9 +39,41 @@
 
 ---
 
-## Quickstart
+## Features
+
+### `pgbot inspect` — a health report in seconds
+
+Vital-signs gauges, the subsystems that came back clean, a health score, then findings by severity.
 
 ![pgbot inspect — a read-only vital-signs read: headline gauges with a status, then the checks that came back clean](docs/img/dashboard.png)
+
+### `pgbot inspect --full` — every subsystem at a glance
+
+A status board with one row per subsystem, colored ok / warn / fail, followed by the detailed section tables.
+
+![pgbot inspect --full — a box-drawing subsystem status board](docs/img/full.png)
+
+### `pgbot indexes` — what's unused, and what *not* to drop
+
+Zero-scan indexes with their sizes, plus the caveat that matters: a replica may still use an index that looks unused here.
+
+![pgbot indexes — zero-scan indexes and what not to drop](docs/img/indexes.png)
+
+### `pgbot ask "why is it slow?"` — a plain-language answer
+
+An AI reading of the *same* deterministic findings, with every caveat carried into the advice.
+
+![pgbot ask — an AI reading of pgbot's findings, with caveats carried](docs/img/ask.png)
+
+- **Read-only by role** — a `pg_monitor` login, no write grants, ever.
+- **It remembers** — local baselines tell you *what changed and why it matters*.
+- **Deterministic** — every finding is computed in Go from SQL; AI only explains.
+- **Nothing to deploy** — one static binary, no agent, no service.
+- **Built for agents** — versioned `--json`, an MCP server, a skill and a Claude Code plugin.
+
+---
+
+## Quickstart
 
 **Install** — pick one:
 
@@ -70,12 +102,6 @@ pgbot inspect "postgres://pgbot_ro@host:5432/db"
 ```
 
 → [All install options](#install): Go, Docker, AUR, pnpm, Yarn, bun, Windows
-
-- **Read-only by role** — a `pg_monitor` login, no write grants, ever.
-- **It remembers** — local baselines tell you *what changed and why it matters*.
-- **Deterministic** — every finding is computed in Go from SQL; AI only explains.
-- **Nothing to deploy** — one static binary, no agent, no service.
-- **Built for agents** — versioned `--json`, an MCP server, a skill and a Claude Code plugin.
 
 <sub>Click any section below to expand it.</sub>
 
@@ -1580,17 +1606,13 @@ package is scoped. Use `npx @pgbot/cli`.
 
 ---
 
-<p align="center">
-  <a href="CONTRIBUTING.md">Contributing</a> ·
-  <a href="SECURITY.md">Security</a> ·
-  <a href="docs/providers.md">Provider notes</a> ·
-  <a href="docs/configuration.md">Configuration</a> ·
-  <a href="LICENSE">Apache-2.0</a>
-</p>
+## Star History
 
-<a name="contributing"></a>
-<details>
-<summary><b>Contributing</b></summary>
+<a href="https://star-history.com/#pgrundev/pgbot&Date">
+  <img alt="Star History Chart" src="https://api.star-history.com/svg?repos=pgrundev/pgbot&type=Date">
+</a>
+
+## Contributing
 
 Issues and PRs welcome — see [CONTRIBUTING.md](CONTRIBUTING.md) for the
 invariants that are load-bearing (read-only, deterministic findings, PII-free
@@ -1599,15 +1621,13 @@ output) and the dev loop: `go build ./cmd/pgbot`, `go test ./...`
 `make matrix` runs the suite against the PostgreSQL matrix in
 `docker-compose.test.yml`.
 
-</details>
-
-<a name="security"></a>
-<details>
-<summary><b>Security</b></summary>
+## Security
 
 pgbot handles connection strings and reads production statistics. To report a
 vulnerability, use GitHub's **private vulnerability reporting** (Security →
 Report a vulnerability) — please don't open a public issue. Scope and response
 expectations are in [SECURITY.md](SECURITY.md).
 
-</details>
+## License
+
+[Apache-2.0](LICENSE).
