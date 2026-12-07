@@ -7,6 +7,13 @@ separately by `model.SchemaVersion` (currently 1.6.0).
 
 ## [Unreleased]
 
+### Added
+- **AI/ML API as an `explain` / `ask` provider.** `PGBOT_AI_PROVIDER=aimlapi`
+  sends `/chat/completions` to `https://api.aimlapi.com/v1` with
+  `AIMLAPI_API_KEY` (or `PGBOT_AI_API_KEY`), the same way the `opper` alias
+  works. It is never auto-detected, and it never picks up an OpenAI or
+  OpenRouter key.
+
 ## [0.11.1] - 2026-11-24
 
 ### Fixed

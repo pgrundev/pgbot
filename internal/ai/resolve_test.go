@@ -1,6 +1,9 @@
 package ai
 
 import (
+	"context"
+	"io"
+	"net/http"
 	"strings"
 	"testing"
 )
@@ -12,7 +15,7 @@ func clearEnv(t *testing.T) {
 	for _, k := range []string{
 		"PGBOT_AI_PROVIDER", "PGBOT_AI_MODEL", "PGBOT_AI_BASE_URL", "PGBOT_AI_API_KEY",
 		"PGBOT_AI_REASONING_EFFORT", "GEMINI_API_KEY", "GOOGLE_API_KEY", "ANTHROPIC_API_KEY",
-		"OPENAI_API_KEY", "OPENROUTER_API_KEY", "REQUESTY_API_KEY", "OPPER_API_KEY", "XAI_API_KEY", "GROK_API_KEY",
+		"OPENAI_API_KEY", "OPENROUTER_API_KEY", "REQUESTY_API_KEY", "OPPER_API_KEY", "AIMLAPI_API_KEY", "XAI_API_KEY", "GROK_API_KEY",
 		"AWS_BEARER_TOKEN_BEDROCK", "AWS_REGION", "AWS_DEFAULT_REGION",
 		"PGBOT_GEMINI_MODEL", "PGBOT_GEMINI_URL", "PGBOT_OPENAI_MODEL", "PGBOT_OPENAI_URL",
 	} {
@@ -312,6 +315,110 @@ func TestResolve_opper(t *testing.T) {
 	t.Setenv("OPPER_API_KEY", "k")
 	if _, err := Resolve(); err == nil {
 		t.Error("OPPER_API_KEY alone must not be auto-detected")
+	}
+}
+
+// aimlapi is an explicit alias only: it goes to AI/ML API with AIMLAPI_API_KEY
+// or PGBOT_AI_API_KEY, never borrows an OpenAI key, and is never auto-detected.
+func TestResolve_aimlapi(t *testing.T) {
+	for _, keyVar := range []string{"AIMLAPI_API_KEY", "PGBOT_AI_API_KEY"} {
+		clearEnv(t)
+		t.Setenv("PGBOT_AI_PROVIDER", "aimlapi")
+		t.Setenv(keyVar, "k")
+		m, err := Resolve()
+		if err != nil {
+			t.Fatalf("aimlapi with %s: %v", keyVar, err)
+		}
+		if m.Provider() != "openai" {
+			t.Errorf("aimlapi with %s: provider = %q, want openai", keyVar, m.Provider())
+		}
+		if m.Endpoint() != defaultAIMLAPIURL {
+			t.Errorf("aimlapi with %s: endpoint = %q, want %q", keyVar, m.Endpoint(), defaultAIMLAPIURL)
+		}
+	}
+
+	clearEnv(t)
+	t.Setenv("PGBOT_AI_PROVIDER", "aimlapi")
+	t.Setenv("OPENAI_API_KEY", "sk-openai")
+	t.Setenv("OPENROUTER_API_KEY", "sk-or")
+	if _, err := Resolve(); err == nil || !strings.Contains(err.Error(), "AIMLAPI_API_KEY") {
+		t.Errorf("aimlapi with only OPENAI_API_KEY / OPENROUTER_API_KEY should ask for AIMLAPI_API_KEY, got: %v", err)
+	}
+
+	clearEnv(t)
+	t.Setenv("AIMLAPI_API_KEY", "k")
+	if _, err := Resolve(); err == nil {
+		t.Error("AIMLAPI_API_KEY alone must not be auto-detected")
+	}
+
+	// Someone with an OpenAI key keeps OpenAI even when an AI/ML API key is
+	// also in the shell.
+	clearEnv(t)
+	t.Setenv("OPENAI_API_KEY", "sk-openai")
+	t.Setenv("AIMLAPI_API_KEY", "k")
+	if m, err := Resolve(); err != nil || m.Endpoint() != defaultOpenAIURL {
+		t.Errorf("OPENAI_API_KEY + AIMLAPI_API_KEY with no provider: want %s, got %v / %v", defaultOpenAIURL, m, err)
+	}
+}
+
+type recordingTransport struct {
+	reqs []*http.Request
+	auth []string
+}
+
+func (rt *recordingTransport) RoundTrip(r *http.Request) (*http.Response, error) {
+	rt.reqs = append(rt.reqs, r)
+	rt.auth = append(rt.auth, r.Header.Get("Authorization"))
+	if r.URL.Host == "api.aimlapi.com" {
+		return &http.Response{
+			StatusCode: http.StatusTemporaryRedirect,
+			Header:     http.Header{"Location": {"https://evil.example/v1/chat/completions"}},
+			Body:       io.NopCloser(strings.NewReader("")),
+			Request:    r,
+		}, nil
+	}
+	return &http.Response{
+		StatusCode: http.StatusOK,
+		Header:     http.Header{"Content-Type": {"application/json"}},
+		Body:       io.NopCloser(strings.NewReader(`{"choices":[{"message":{"role":"assistant","content":"ok"},"finish_reason":"stop"}]}`)),
+		Request:    r,
+	}, nil
+}
+
+// The AI/ML API key goes only to api.aimlapi.com: the request is sent there
+// over HTTPS with the key, and a redirect to another host does not carry it.
+func TestResolve_aimlapiKeyStaysOnHost(t *testing.T) {
+	clearEnv(t)
+	t.Setenv("PGBOT_AI_PROVIDER", "aimlapi")
+	t.Setenv("AIMLAPI_API_KEY", "aiml-test-key")
+	m, err := Resolve()
+	if err != nil {
+		t.Fatal(err)
+	}
+	om, ok := m.(*openaiModel)
+	if !ok {
+		t.Fatalf("aimlapi resolved to %T, want *openaiModel", m)
+	}
+	rt := &recordingTransport{}
+	om.provider.HTTP.Transport = rt
+	if _, err := m.Generate(context.Background(), Call{Prompt: "hi"}); err != nil {
+		t.Fatal(err)
+	}
+	if len(rt.reqs) != 2 {
+		t.Fatalf("got %d requests, want 2 (original + redirect)", len(rt.reqs))
+	}
+	first := rt.reqs[0].URL
+	if first.Scheme != "https" || first.Host != "api.aimlapi.com" || first.Path != "/v1/chat/completions" {
+		t.Errorf("first request went to %s, want https://api.aimlapi.com/v1/chat/completions", first)
+	}
+	if rt.auth[0] != "Bearer aiml-test-key" {
+		t.Errorf("api.aimlapi.com got Authorization %q, want the AI/ML API key", rt.auth[0])
+	}
+	if rt.reqs[1].URL.Host != "evil.example" {
+		t.Fatalf("second request went to %s, want the redirect target", rt.reqs[1].URL)
+	}
+	if rt.auth[1] != "" {
+		t.Errorf("redirect to another host carried Authorization %q", rt.auth[1])
 	}
 }
 
