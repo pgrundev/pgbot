@@ -7,6 +7,15 @@ separately by `model.SchemaVersion` (currently 1.6.0).
 
 ## [Unreleased]
 
+### Removed
+- **`pgbot monitor`** (scheduled checks with macOS notifications, added in
+  0.11.0). pgbot stays a point-in-time diagnostic you run; scheduling and
+  notifications are out of its scope. `pgbot monitor stop` remains to clean up
+  a 0.11.x setup: it unloads the LaunchAgent and deletes the Keychain item, the
+  settings, state and log files, and the PgBot.app notifier — never the baseline
+  history. A leftover 0.11.x schedule that fires after upgrading unregisters
+  itself instead of failing on every run.
+
 ## [0.11.1] - 2026-11-24
 
 ### Fixed
