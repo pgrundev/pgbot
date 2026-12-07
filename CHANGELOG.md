@@ -7,6 +7,13 @@ separately by `model.SchemaVersion` (currently 1.6.0).
 
 ## [Unreleased]
 
+### Added
+- **Atlas Cloud as an `explain` / `ask` provider.** `PGBOT_AI_PROVIDER=atlascloud`
+  sends `/chat/completions` to `https://api.atlascloud.ai/v1` with
+  `ATLASCLOUD_API_KEY` (or `PGBOT_AI_API_KEY`), the same way the `opper` alias
+  works. Set `PGBOT_AI_MODEL` to an Atlas Cloud model id. It is never
+  auto-detected, and it never picks up an OpenAI or OpenRouter key.
+
 ## [0.11.1] - 2026-11-24
 
 ### Fixed
