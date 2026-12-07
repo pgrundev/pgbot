@@ -43,12 +43,33 @@
 
 ![pgbot inspect — a read-only vital-signs read: headline gauges with a status, then the checks that came back clean](docs/img/dashboard.png)
 
+**Install** — pick one:
+
+**Script** (checksum + cosign signature)
+
 ```sh
 curl -fsSL https://pgbot.dev/install | sh
+```
+
+**Homebrew**
+
+```sh
+brew install pgrundev/tap/pgbot
+```
+
+**npx** (nothing to install)
+
+```sh
+npx @pgbot/cli inspect "$DATABASE_URL"
+```
+
+**Run**
+
+```sh
 pgbot inspect "postgres://pgbot_ro@host:5432/db"
 ```
 
-<sub>or <code>npx @pgbot/cli inspect "$DATABASE_URL"</code> · <code>brew install pgrundev/tap/pgbot</code> · <a href="#install">all install options</a></sub>
+→ [All install options](#install): Go, Docker, AUR, pnpm, Yarn, bun, Windows
 
 - **Read-only by role** — a `pg_monitor` login, no write grants, ever.
 - **It remembers** — local baselines tell you *what changed and why it matters*.
