@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"net/url"
 	"os"
 	"strings"
 	"time"
@@ -159,6 +160,12 @@ func Resolve() (LanguageModel, error) {
 				}
 			}
 		}
+		if name == "aimlapi" && strings.TrimSuffix(base, "/") != defaultAIMLAPIURL {
+			// The AI/ML API key only ever goes to AI/ML API: an endpoint override
+			// from PGBOT_AI_BASE_URL or PGBOT_OPENAI_URL is refused before any
+			// request is made.
+			return nil, fmt.Errorf("PGBOT_AI_PROVIDER=aimlapi only sends requests to %s, but the endpoint is %s (from PGBOT_AI_BASE_URL or PGBOT_OPENAI_URL) — unset the override, or pick another PGBOT_AI_PROVIDER for that endpoint", defaultAIMLAPIURL, displayURL(base))
+		}
 		if model == "" {
 			model = envOr("PGBOT_OPENAI_MODEL", "")
 		}
@@ -239,3 +246,13 @@ func firstEnv(names ...string) string {
 }
 
 func trimURL(s string) string { return strings.TrimRight(s, "/") }
+
+// displayURL shows scheme, host and path of an endpoint for an error message,
+// dropping user info, query and fragment so nothing key-like is echoed back.
+func displayURL(s string) string {
+	u, err := url.Parse(s)
+	if err != nil || u.Host == "" {
+		return Host(s)
+	}
+	return (&url.URL{Scheme: u.Scheme, Host: u.Host, Path: u.Path}).String()
+}

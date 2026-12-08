@@ -800,7 +800,8 @@ Requesty, Opper, AI/ML API, Groq, Together, DeepSeek, Mistral, Ollama, vLLM, and
 `PGBOT_AI_PROVIDER=aimlapi` with `AIMLAPI_API_KEY` points it at
 `https://api.aimlapi.com/v1`. The default `gpt-5.6-terra` works there as is;
 set `PGBOT_AI_MODEL` to any AI/ML API chat model id (for example
-`anthropic/claude-sonnet-4.6`).
+`anthropic/claude-sonnet-4.6`). This alias only sends to that endpoint: a
+`PGBOT_AI_BASE_URL` or `PGBOT_OPENAI_URL` pointing elsewhere is an error.
 
 ```
 export OPENAI_API_KEY=…

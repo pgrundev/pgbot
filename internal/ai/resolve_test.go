@@ -4,7 +4,9 @@ import (
 	"context"
 	"io"
 	"net/http"
+	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
 )
 
@@ -419,6 +421,83 @@ func TestResolve_aimlapiKeyStaysOnHost(t *testing.T) {
 	}
 	if rt.auth[1] != "" {
 		t.Errorf("redirect to another host carried Authorization %q", rt.auth[1])
+	}
+}
+
+// aimlapi only talks to the official endpoint: PGBOT_AI_BASE_URL or
+// PGBOT_OPENAI_URL pointing anywhere else is refused before any request is sent,
+// whichever key variable holds the AI/ML API key.
+func TestResolve_aimlapiRejectsOtherEndpoint(t *testing.T) {
+	var hits atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		hits.Add(1)
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = io.WriteString(w, `{"choices":[{"message":{"role":"assistant","content":"ok"},"finish_reason":"stop"}]}`)
+	}))
+	defer srv.Close()
+
+	foreign := []string{
+		srv.URL,
+		srv.URL + "/v1",
+		"http://api.aimlapi.com/v1",
+		"https://api.aimlapi.com/v2",
+		"https://api.aimlapi.com.evil.example/v1",
+		"https://evil.example/v1",
+	}
+	for _, keyVar := range []string{"AIMLAPI_API_KEY", "PGBOT_AI_API_KEY"} {
+		for _, urlVar := range []string{"PGBOT_AI_BASE_URL", "PGBOT_OPENAI_URL"} {
+			for _, base := range foreign {
+				clearEnv(t)
+				t.Setenv("PGBOT_AI_PROVIDER", "aimlapi")
+				t.Setenv(keyVar, "aiml-test-key")
+				t.Setenv(urlVar, base)
+				m, err := Resolve()
+				if err == nil {
+					// Even if resolution let it through, the call must not reach the server.
+					_, _ = m.Generate(context.Background(), Call{Prompt: "hi"})
+					t.Errorf("%s + %s=%s: want an error, got endpoint %s", keyVar, urlVar, base, m.Endpoint())
+					continue
+				}
+				if !strings.Contains(err.Error(), defaultAIMLAPIURL) {
+					t.Errorf("%s + %s=%s: error should name %s, got: %v", keyVar, urlVar, base, defaultAIMLAPIURL, err)
+				}
+				if strings.Contains(err.Error(), "aiml-test-key") {
+					t.Errorf("%s + %s=%s: error echoes the key: %v", keyVar, urlVar, base, err)
+				}
+			}
+		}
+	}
+	if n := hits.Load(); n != 0 {
+		t.Errorf("server behind a foreign endpoint got %d requests, want 0", n)
+	}
+
+	// The official endpoint, with or without a trailing slash, is still accepted.
+	for _, keyVar := range []string{"AIMLAPI_API_KEY", "PGBOT_AI_API_KEY"} {
+		for _, urlVar := range []string{"PGBOT_AI_BASE_URL", "PGBOT_OPENAI_URL"} {
+			for _, base := range []string{defaultAIMLAPIURL, defaultAIMLAPIURL + "/"} {
+				clearEnv(t)
+				t.Setenv("PGBOT_AI_PROVIDER", "aimlapi")
+				t.Setenv(keyVar, "aiml-test-key")
+				t.Setenv(urlVar, base)
+				m, err := Resolve()
+				if err != nil {
+					t.Errorf("%s + %s=%s: %v", keyVar, urlVar, base, err)
+					continue
+				}
+				if m.Endpoint() != defaultAIMLAPIURL {
+					t.Errorf("%s + %s=%s: endpoint = %q, want %q", keyVar, urlVar, base, m.Endpoint(), defaultAIMLAPIURL)
+				}
+			}
+		}
+	}
+
+	// Other aliases keep honouring an endpoint override.
+	clearEnv(t)
+	t.Setenv("PGBOT_AI_PROVIDER", "opper")
+	t.Setenv("OPPER_API_KEY", "k")
+	t.Setenv("PGBOT_AI_BASE_URL", srv.URL+"/v1")
+	if m, err := Resolve(); err != nil || m.Endpoint() != srv.URL+"/v1" {
+		t.Errorf("opper with PGBOT_AI_BASE_URL: want %s/v1, got %v / %v", srv.URL, m, err)
 	}
 }
 

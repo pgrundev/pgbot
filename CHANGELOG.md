@@ -12,7 +12,9 @@ separately by `model.SchemaVersion` (currently 1.6.0).
   sends `/chat/completions` to `https://api.aimlapi.com/v1` with
   `AIMLAPI_API_KEY` (or `PGBOT_AI_API_KEY`), the same way the `opper` alias
   works. It is never auto-detected, and it never picks up an OpenAI or
-  OpenRouter key.
+  OpenRouter key. A `PGBOT_AI_BASE_URL` / `PGBOT_OPENAI_URL` override that
+  points anywhere other than `https://api.aimlapi.com/v1` is refused before
+  any request is sent.
 
 ## [0.11.1] - 2026-11-24
 
