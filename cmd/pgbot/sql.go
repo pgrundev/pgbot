@@ -149,12 +149,16 @@ func runSQLExplain(cmd *cobra.Command, args []string, f sqlExplainFlags) error {
 	// --ai: resolve the model and get consent BEFORE connecting, so a missing key
 	// fails fast and the user knows exactly what leaves the machine.
 	var llm ai.LanguageModel
+	var noModel error // --ai without a key: show the plan, then the setup help
 	if f.useAI {
 		llm, err = ai.Resolve()
+		if errors.Is(err, ai.ErrNoModel) {
+			noModel, err = err, nil
+		}
 		if err != nil {
 			return err
 		}
-		if !confirmDisclosureOf("pgbot sql explain", "your SQL text and its query plan", llm, f.yes) {
+		if llm != nil && !confirmDisclosureOf("pgbot sql explain", "your SQL text and its query plan", llm, f.yes) {
 			return fmt.Errorf("aborted")
 		}
 	}
@@ -202,6 +206,8 @@ func runSQLExplain(cmd *cobra.Command, args []string, f sqlExplainFlags) error {
 		defer aiCancel()
 		text, aiErr := ai.ExplainPlan(aiCtx, llm, query, plain.String())
 		printAISection(color, llm.Model(), text, aiErr, aiOnPlan)
+	} else if noModel != nil {
+		printAISection(color, "", "", noModel, aiOnPlan)
 	}
 	return nil
 }

@@ -126,13 +126,13 @@ func (m *anthropicModel) Generate(ctx context.Context, c Call) (*Response, error
 
 	var mr messagesResponse
 	if err := json.Unmarshal(body, &mr); err != nil {
-		return nil, fmt.Errorf("anthropic returned unparseable response (HTTP %d)", resp.StatusCode)
+		return nil, statusErr(resp.StatusCode, "anthropic returned unparseable response (HTTP %d)", resp.StatusCode)
 	}
 	if mr.Error != nil {
 		return nil, fmt.Errorf("anthropic error (%s): %s", mr.Error.Type, mr.Error.Message)
 	}
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("anthropic HTTP %d", resp.StatusCode)
+		return nil, statusErr(resp.StatusCode, "anthropic HTTP %d", resp.StatusCode)
 	}
 	// A refusal is a successful HTTP 200 with empty content — check it before
 	// reading the blocks, or it looks like an unexplained empty answer.
