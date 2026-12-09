@@ -113,7 +113,7 @@ func Resolve() (LanguageModel, error) {
 			ReasoningEffort: envOr("PGBOT_AI_REASONING_EFFORT", ""),
 		}
 
-	case "openai", "openrouter", "requesty", "opper", "ollama", "openai-compatible":
+	case "openai", "openrouter", "requesty", "opper", "atlascloud", "ollama", "openai-compatible":
 		// One /chat/completions client serves them all; only the endpoint and the
 		// conventional key variable differ.
 		if key == "" {
@@ -125,6 +125,9 @@ func Resolve() (LanguageModel, error) {
 			case "opper":
 				// Same for Opper.
 				key = firstEnv("OPPER_API_KEY")
+			case "atlascloud":
+				// Same for Atlas Cloud.
+				key = firstEnv("ATLASCLOUD_API_KEY")
 			default:
 				key = firstEnv("OPENAI_API_KEY", "OPENROUTER_API_KEY")
 			}
@@ -143,6 +146,8 @@ func Resolve() (LanguageModel, error) {
 				base = defaultRequestyURL
 			case "opper":
 				base = defaultOpperURL
+			case "atlascloud":
+				base = defaultAtlasCloudURL
 			case "ollama":
 				base = defaultOllamaURL
 			case "openai-compatible":
@@ -210,6 +215,8 @@ func keyVarsFor(name string) string {
 		return "REQUESTY_API_KEY"
 	case "opper":
 		return "OPPER_API_KEY"
+	case "atlascloud":
+		return "ATLASCLOUD_API_KEY"
 	default:
 		return "OPENAI_API_KEY / OPENROUTER_API_KEY"
 	}

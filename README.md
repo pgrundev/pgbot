@@ -1150,7 +1150,7 @@ given. Local endpoints are identified as local and do not require confirmation.
 | Bedrock Mantle | `AWS_BEARER_TOKEN_BEDROCK`, or `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` | `openai.gpt-5.6-terra` | Responses (GPT) / Messages (Claude) |
 
 The OpenAI provider also supports compatible services such as OpenRouter,
-Requesty, Opper, Groq, Together, DeepSeek, Mistral, Ollama, vLLM, and LM Studio.
+Requesty, Opper, Atlas Cloud, Groq, Together, DeepSeek, Mistral, Ollama, vLLM, and LM Studio.
 `PGBOT_AI_PROVIDER=requesty` with `REQUESTY_API_KEY` points it at
 `https://router.requesty.ai/v1`; set `PGBOT_AI_MODEL` to any Requesty model id
 (for example `openai/gpt-4o-mini`), and `PGBOT_AI_BASE_URL` to
@@ -1159,6 +1159,10 @@ Requesty, Opper, Groq, Together, DeepSeek, Mistral, Ollama, vLLM, and LM Studio.
 `https://api.opper.ai/v3/compat`, an EU-hosted gateway. The default
 `gpt-5.6-terra` works there as is; set `PGBOT_AI_MODEL` to any Opper model id
 (for example `claude-sonnet-4-6`).
+`PGBOT_AI_PROVIDER=atlascloud` with `ATLASCLOUD_API_KEY` points it at
+`https://api.atlascloud.ai/v1`. Its catalog has no `gpt-5.6-terra`, so set
+`PGBOT_AI_MODEL` to an Atlas Cloud model id (for example
+`deepseek-ai/deepseek-v4-flash`).
 
 ```
 export OPENAI_API_KEY=…
@@ -1476,6 +1480,7 @@ per-provider notes and the live-verification checklist are in
 | `OPENAI_API_KEY` / `OPENROUTER_API_KEY` | Enables `ask` / `explain` via OpenAI or OpenRouter. Keys are never accepted as flags. |
 | `REQUESTY_API_KEY` | Enables `ask` / `explain` via [Requesty](https://docs.requesty.ai) with `PGBOT_AI_PROVIDER=requesty` (never auto-detected). |
 | `OPPER_API_KEY` | Enables `ask` / `explain` via [Opper](https://docs.opper.ai) with `PGBOT_AI_PROVIDER=opper` (never auto-detected). |
+| `ATLASCLOUD_API_KEY` | Enables `ask` / `explain` via [Atlas Cloud](https://www.atlascloud.ai/docs) with `PGBOT_AI_PROVIDER=atlascloud` (never auto-detected). |
 | `GEMINI_API_KEY` / `GOOGLE_API_KEY` | Enables `ask` / `explain` via Google Gemini. |
 | `ANTHROPIC_API_KEY` | Enables `ask` / `explain` via Anthropic. |
 | `XAI_API_KEY` / `GROK_API_KEY` | Enables `ask` / `explain` via xAI. |
