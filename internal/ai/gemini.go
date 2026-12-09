@@ -127,13 +127,13 @@ func (m *geminiModel) Generate(ctx context.Context, c Call) (*Response, error) {
 
 	var gr genResponse
 	if err := json.Unmarshal(body, &gr); err != nil {
-		return nil, fmt.Errorf("gemini returned unparseable response (HTTP %d)", resp.StatusCode)
+		return nil, statusErr(resp.StatusCode, "gemini returned unparseable response (HTTP %d)", resp.StatusCode)
 	}
 	if gr.Error != nil {
 		return nil, fmt.Errorf("gemini error (%d %s): %s", gr.Error.Code, gr.Error.Status, gr.Error.Message)
 	}
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("gemini HTTP %d", resp.StatusCode)
+		return nil, statusErr(resp.StatusCode, "gemini HTTP %d", resp.StatusCode)
 	}
 	if gr.PromptFeedback != nil && gr.PromptFeedback.BlockReason != "" {
 		return nil, fmt.Errorf("gemini blocked the prompt: %s", gr.PromptFeedback.BlockReason)

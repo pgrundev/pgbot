@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"github.com/spf13/cobra"
 	"io"
 	"os"
 	"strings"
@@ -81,7 +82,8 @@ func TestResolveExplainModelWithoutKey(t *testing.T) {
 		t.Fatalf("want no model and an unavailable reason, got llm=%v reason=%v", llm, unavailable)
 	}
 	out := captureStdout(t, func() { printAISection(false, "", "", unavailable, aiOnFindings) })
-	if !strings.Contains(out, "explanation unavailable") || !strings.Contains(out, "The findings above are complete") {
+	if !strings.Contains(out, "No AI key is set") || !strings.Contains(out, "export OPENAI_API_KEY") ||
+		!strings.Contains(out, "The findings above are complete") {
 		t.Errorf("AI section should degrade, got:\n%s", out)
 	}
 }
@@ -101,6 +103,26 @@ func TestPrintAISectionWording(t *testing.T) {
 		findings := captureStdout(t, func() { printAISection(false, "m", "prose", aiErr, aiOnFindings) })
 		if !strings.Contains(findings, "The findings above are") {
 			t.Errorf("findings AI section (err=%v) lost its wording:\n%s", aiErr, findings)
+		}
+	}
+}
+
+// Forgetting the key is a setup step, not an error: `pgbot ask` must explain how
+// to add one and exit 0 — before touching the database (none is configured here).
+func TestAskWithoutKeyShowsHelp(t *testing.T) {
+	for _, k := range []string{"PGBOT_AI_PROVIDER", "PGBOT_AI_API_KEY", "PGBOT_AI_BASE_URL", "PGBOT_OPENAI_URL", "PGBOT_GEMINI_URL",
+		"GEMINI_API_KEY", "GOOGLE_API_KEY", "ANTHROPIC_API_KEY", "OPENAI_API_KEY", "OPENROUTER_API_KEY",
+		"XAI_API_KEY", "GROK_API_KEY", "AWS_BEARER_TOKEN_BEDROCK", "DATABASE_URL", "PGBOT_DATABASE_URL", "PGSERVICE"} {
+		t.Setenv(k, "")
+	}
+	var err error
+	out := captureStdout(t, func() { err = runAsk(&cobra.Command{}, "why slow?", "", inspectFlags{}, false) })
+	if err != nil {
+		t.Fatalf("a missing key must not be an error: %v", err)
+	}
+	for _, want := range []string{"pgbot ask needs an AI model", "export OPENAI_API_KEY", "export ANTHROPIC_API_KEY", "pgbot inspect"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("help should mention %q, got:\n%s", want, out)
 		}
 	}
 }
