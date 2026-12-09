@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"strings"
@@ -44,6 +45,12 @@ func newAskCmd() *cobra.Command {
 
 func runAsk(cmd *cobra.Command, question, url string, f inspectFlags, yes bool) error {
 	llm, err := ai.Resolve()
+	if errors.Is(err, ai.ErrNoModel) {
+		// A missing key is a setup step, not a failure: say how to add one and
+		// exit 0. The deterministic report needs no key at all.
+		printNoModelHelp(os.Stdout, "pgbot ask")
+		return nil
+	}
 	if err != nil {
 		return err
 	}

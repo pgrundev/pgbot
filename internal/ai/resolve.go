@@ -176,7 +176,7 @@ func Resolve() (LanguageModel, error) {
 	// A local endpoint (Ollama, vLLM, LM Studio) usually has no key at all, and
 	// nothing leaves the machine — don't demand one there.
 	if key == "" && !Local(base) {
-		return nil, fmt.Errorf("no API key for provider %q — set PGBOT_AI_API_KEY (or %s). The key is never read from a flag", name, keyVarsFor(name))
+		return nil, fmt.Errorf("%w: no API key for provider %q — set PGBOT_AI_API_KEY (or %s). The key is never read from a flag", ErrNoModel, name, keyVarsFor(name))
 	}
 	return p.LanguageModel(context.Background(), model)
 }
@@ -199,8 +199,8 @@ func detectProvider() (string, error) {
 		// is the safe assumption — it's what every local server speaks.
 		return "openai", nil
 	}
-	return "", fmt.Errorf("no model configured for `pgbot explain` — set one of GEMINI_API_KEY, ANTHROPIC_API_KEY, OPENAI_API_KEY, OPENROUTER_API_KEY, or XAI_API_KEY " +
-		"(or PGBOT_AI_PROVIDER + PGBOT_AI_API_KEY, or PGBOT_AI_BASE_URL for a local model). Keys are never read from a flag")
+	return "", fmt.Errorf("%w — set one of GEMINI_API_KEY, ANTHROPIC_API_KEY, OPENAI_API_KEY, OPENROUTER_API_KEY, or XAI_API_KEY "+
+		"(or PGBOT_AI_PROVIDER + PGBOT_AI_API_KEY, or PGBOT_AI_BASE_URL for a local model). Keys are never read from a flag", ErrNoModel)
 }
 
 func keyVarsFor(name string) string {
