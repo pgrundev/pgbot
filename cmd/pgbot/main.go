@@ -46,6 +46,7 @@ func main() {
 	root.AddCommand(newBaselinesCmd())
 	root.AddCommand(newExplainCmd())
 	root.AddCommand(newAskCmd())
+	root.AddCommand(newAICmd())
 	root.AddCommand(newIndexesCmd())
 	root.AddCommand(newQueriesCmd())
 	root.AddCommand(newVacuumCmd())
