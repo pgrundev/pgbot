@@ -1480,7 +1480,7 @@ per-provider notes and the live-verification checklist are in
 | `OPENAI_API_KEY` / `OPENROUTER_API_KEY` | Enables `ask` / `explain` via OpenAI or OpenRouter. Keys are never accepted as flags. |
 | `REQUESTY_API_KEY` | Enables `ask` / `explain` via [Requesty](https://docs.requesty.ai) with `PGBOT_AI_PROVIDER=requesty` (never auto-detected). |
 | `OPPER_API_KEY` | Enables `ask` / `explain` via [Opper](https://docs.opper.ai) with `PGBOT_AI_PROVIDER=opper` (never auto-detected). |
-| `ATLASCLOUD_API_KEY` | Enables `ask` / `explain` via [Atlas Cloud](https://www.atlascloud.ai/docs) with `PGBOT_AI_PROVIDER=atlascloud` (never auto-detected). |
+| `ATLASCLOUD_API_KEY` | Enables `ask` / `explain` via [Atlas Cloud](https://www.atlascloud.ai/docs?utm_source=github&utm_medium=link&utm_campaign=pgbot) with `PGBOT_AI_PROVIDER=atlascloud` (never auto-detected). |
 | `GEMINI_API_KEY` / `GOOGLE_API_KEY` | Enables `ask` / `explain` via Google Gemini. |
 | `ANTHROPIC_API_KEY` | Enables `ask` / `explain` via Anthropic. |
 | `XAI_API_KEY` / `GROK_API_KEY` | Enables `ask` / `explain` via xAI. |
