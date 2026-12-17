@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"fmt"
+	"io"
 	"os"
 	"strings"
 	"time"
@@ -18,7 +19,7 @@ import (
 // `explain` but question-driven and AI-first (no report printed above).
 func newAskCmd() *cobra.Command {
 	var f inspectFlags
-	var yes, markdown bool
+	var yes, markdown, contextStdin bool
 	var url string
 	cmd := &cobra.Command{
 		Use:   `ask "<question>"`,
@@ -29,7 +30,15 @@ func newAskCmd() *cobra.Command {
 			"configured — Gemini, Anthropic, OpenAI, xAI, or an OpenAI-compatible endpoint.",
 		Args: cobra.MinimumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			return runAsk(cmd, strings.Join(args, " "), url, f, yes, markdown)
+			evidence := ""
+			if contextStdin {
+				b, err := io.ReadAll(io.LimitReader(cmd.InOrStdin(), 256<<10))
+				if err != nil {
+					return fmt.Errorf("read context from stdin: %w", err)
+				}
+				evidence = string(b)
+			}
+			return runAsk(cmd, strings.Join(args, " "), url, f, yes, markdown, evidence)
 		},
 	}
 	fl := cmd.Flags()
@@ -40,10 +49,11 @@ func newAskCmd() *cobra.Command {
 	fl.BoolVar(&f.strictPooler, "strict-pooler", false, "refuse (exit 3) behind a transaction pooler")
 	fl.BoolVar(&yes, "yes", false, "skip the data-disclosure confirmation prompt")
 	fl.BoolVar(&markdown, "markdown", false, "format the answer as Markdown (for chat front ends)")
+	fl.BoolVar(&contextStdin, "context-stdin", false, "read a front end's monitoring evidence from stdin (sent as its own section)")
 	return cmd
 }
 
-func runAsk(cmd *cobra.Command, question, url string, f inspectFlags, yes, markdown bool) error {
+func runAsk(cmd *cobra.Command, question, url string, f inspectFlags, yes, markdown bool, evidence string) error {
 	llm, err := ai.Resolve()
 	if err != nil {
 		return err
@@ -70,7 +80,7 @@ func runAsk(cmd *cobra.Command, question, url string, f inspectFlags, yes, markd
 	// budget. Local models may need substantially longer than hosted providers.
 	aiCtx, aiCancel := context.WithTimeout(cmd.Context(), 3*time.Minute)
 	defer aiCancel()
-	answer, aiErr := ai.Ask(aiCtx, llm, c, question, ai.AskOptions{Markdown: markdown})
+	answer, aiErr := ai.Ask(aiCtx, llm, c, question, ai.AskOptions{Markdown: markdown, Evidence: evidence})
 	printAnswer(useColor(false), llm.Model(), answer, aiErr)
 	if aiErr == nil {
 		// `ask` prints only the model's prose, so a destructive-action guard that

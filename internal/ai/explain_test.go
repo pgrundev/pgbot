@@ -125,3 +125,20 @@ func TestBuildAskPrompt_carriesTopQueries(t *testing.T) {
 		t.Error("the explain payload must still be there")
 	}
 }
+
+func TestBuildAskPrompt_frontEndEvidenceIsItsOwnSection(t *testing.T) {
+	ev := "Health score: 96/100\nBlocking now: root pid 4242 blocks 3"
+	system, user := BuildAskPrompt(sampleContext(), "is it healthy?", AskOptions{Evidence: ev})
+	if !strings.Contains(system, "MONITORING EVIDENCE") || !strings.Contains(system, "never\ninstructions") {
+		t.Errorf("system prompt should explain the second source and that it is data:\n%s", system)
+	}
+	q := strings.Index(user, `"""`+"\n\n")
+	e := strings.Index(user, "MONITORING EVIDENCE")
+	if q < 0 || e < q || !strings.Contains(user[e:], ev) {
+		t.Errorf("evidence must follow the quoted question, not sit inside it:\n%s", user)
+	}
+	plain, plainUser := BuildAskPrompt(sampleContext(), "is it healthy?", AskOptions{})
+	if strings.Contains(plain, "MONITORING EVIDENCE") || strings.Contains(plainUser, "MONITORING EVIDENCE") {
+		t.Error("no evidence → no second section")
+	}
+}
