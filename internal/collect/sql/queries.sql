@@ -22,6 +22,9 @@ SELECT queryid,
        sum(%[1]s) OVER ()  AS total_exec_all
 FROM %[2]s
 WHERE queryid IS NOT NULL AND calls > 0
+  -- pg_stat_statements is cluster-wide: keep this database's statements only, so a
+  -- report (and anything built from it) never carries another database's SQL.
+  AND dbid = (SELECT oid FROM pg_database WHERE datname = current_database())
   AND query NOT ILIKE '%%pg_stat_statements%%'
   -- Drop transaction-control and session GUC statements. They dominate a quiet
   -- database's counters (SET/BEGIN/COMMIT run on every connection) but are never

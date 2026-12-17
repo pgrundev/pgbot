@@ -53,7 +53,8 @@ func ashSQL(caps conn.Capabilities, extended bool) string {
 	}
 	return `SELECT ` + cols + `
 	        FROM pg_stat_activity
-	        WHERE state = 'active' AND pid <> pg_backend_pid()`
+	        WHERE state = 'active' AND pid <> pg_backend_pid()
+	          AND (datname = current_database() OR datname IS NULL)`
 }
 
 // ashResult is what one sampling window produced. attempts/failures let the
