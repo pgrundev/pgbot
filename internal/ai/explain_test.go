@@ -80,3 +80,48 @@ func TestBuildExplainPrompt_noRawQueryText(t *testing.T) {
 		t.Error("payload must never contain raw query text or secrets")
 	}
 }
+
+// `ask` answers the question asked: it must not inherit explain's fixed
+// whole-report shape, which made every answer the same summary.
+func TestBuildAskPrompt_answersTheQuestion(t *testing.T) {
+	system, user := BuildAskPrompt(sampleContext(), "short: what is the proposal?", AskOptions{})
+	if system == systemPrompt || strings.Contains(system, "one sentence on overall health") {
+		t.Error("ask must not reuse explain's whole-report shape")
+	}
+	for _, want := range []string{"Answer the question that was asked", "Do NOT invent", "caveats", "PLAIN TEXT"} {
+		if !strings.Contains(system, want) {
+			t.Errorf("system prompt missing %q", want)
+		}
+	}
+	if !strings.Contains(user, "short: what is the proposal?") || !strings.Contains(user, "unused_indexes") {
+		t.Error("user prompt must carry the question and the findings")
+	}
+	md, _ := BuildAskPrompt(sampleContext(), "q", AskOptions{Markdown: true})
+	if strings.Contains(md, "PLAIN TEXT") || !strings.Contains(md, "Markdown") {
+		t.Error("--markdown switches the format")
+	}
+}
+
+// A question about a query id needs the query stats: the top statements ship,
+// normalized and length-capped.
+func TestBuildAskPrompt_carriesTopQueries(t *testing.T) {
+	c := sampleContext()
+	long := "SELECT " + strings.Repeat("a, ", 300) + "b FROM t WHERE id = $1"
+	c.Queries = &model.Queries{Enabled: true}
+	for i := 0; i < 12; i++ {
+		c.Queries.Top = append(c.Queries.Top, model.QueryStat{QueryID: int64(-9060133659172562761 + i), Query: long, Calls: 5, TotalMS: 120, MeanMS: 24})
+	}
+	_, user := BuildAskPrompt(c, "why is queryid -9060133659172562761 expensive?", AskOptions{})
+	if !strings.Contains(user, "-9060133659172562761") || !strings.Contains(user, `"mean_ms": 24`) {
+		t.Error("top queries must be in the payload")
+	}
+	if n := strings.Count(user, `"queryid"`); n != askMaxQueries {
+		t.Errorf("want %d queries, got %d", askMaxQueries, n)
+	}
+	if strings.Contains(user, long) {
+		t.Error("query text must be capped")
+	}
+	if !strings.Contains(user, `"findings"`) || !strings.Contains(user, "transactionid") {
+		t.Error("the explain payload must still be there")
+	}
+}

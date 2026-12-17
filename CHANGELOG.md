@@ -7,6 +7,15 @@ separately by `model.SchemaVersion` (currently 1.6.0).
 
 ## [Unreleased]
 
+### Fixed
+- `pgbot ask` answers the question that was asked. It used `explain`'s
+  whole-report prompt, so every question got the same health summary. It also
+  sees the top statements by total time, so questions about a query id can be
+  answered.
+
+### Added
+- `pgbot ask --markdown` formats the answer for chat front ends.
+
 ## [0.11.1] - 2026-11-24
 
 ### Fixed
