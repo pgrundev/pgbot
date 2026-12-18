@@ -119,3 +119,19 @@ func TestIntegration_directSessionsKeepPins(t *testing.T) {
 		t.Errorf("session pins: read_only=%s statement_timeout=%s", ro, st)
 	}
 }
+
+func TestIsOutOfSlots(t *testing.T) {
+	for _, m := range []string{
+		"connect to 127.0.0.1:55419: FATAL: remaining connection slots are reserved for roles with the SUPERUSER attribute (SQLSTATE 53300)",
+		"FATAL: sorry, too many clients already (SQLSTATE 53300)",
+	} {
+		if !isOutOfSlots(errors.New(m)) {
+			t.Errorf("not recognised: %s", m)
+		}
+	}
+	for _, e := range []error{nil, errors.New("connection refused"), errors.New("password authentication failed")} {
+		if isOutOfSlots(e) {
+			t.Errorf("misread as out of slots: %v", e)
+		}
+	}
+}

@@ -43,6 +43,9 @@ type Target struct {
 	Caps   Capabilities
 	Pooler PoolerInfo
 	self   *selfPIDs // backend PIDs of our own pool connections; see ExcludeSelf
+	// poolCfg rebuilds the pool smaller when the server has fewer free
+	// connection slots than maxConns (see Warm).
+	poolCfg pggo.PoolConfig
 }
 
 const maxConns = 4
@@ -117,7 +120,7 @@ func connect(ctx context.Context, connString, database, host string) (*Target, e
 	// filters historical log lines by PID, and the probe wrote some.
 	self := newSelfPIDs()
 	self.add(probePID)
-	pool := pggo.NewPool(pggo.PoolConfig{
+	poolCfg := pggo.PoolConfig{
 		Config:          cfg,
 		MaxConns:        maxConns,
 		MaxConnLifetime: 5 * time.Minute,
@@ -136,8 +139,9 @@ func connect(ctx context.Context, connString, database, host string) (*Target, e
 		BeforeClose: func(c *pggo.Conn) {
 			self.remove(c.PID())
 		},
-	})
-	return &Target{Pool: pool, Caps: caps, Pooler: pooler, self: self}, nil
+	}
+	pool := pggo.NewPool(poolCfg)
+	return &Target{Pool: pool, Caps: caps, Pooler: pooler, self: self, poolCfg: poolCfg}, nil
 }
 
 func (t *Target) Close() {
@@ -159,9 +163,11 @@ func (t *Target) Warm(ctx context.Context) {
 		return
 	}
 	held := make([]*pggo.PoolConn, 0, maxConns)
+	var lastErr error
 	for i := 0; i < maxConns; i++ {
 		c, err := t.Pool.Acquire(ctx)
 		if err != nil {
+			lastErr = err
 			break
 		}
 		held = append(held, c)
@@ -169,6 +175,25 @@ func (t *Target) Warm(ctx context.Context) {
 	for _, c := range held {
 		c.Release()
 	}
+	// The server is out of connection slots (SQLSTATE 53300) after only some of
+	// the pool opened: shrink the pool to what opened, so collectors queue on
+	// pgbot's own connections instead of each failing with "remaining connection
+	// slots are reserved" — and pgbot asks for no more slots than it holds.
+	if n := len(held); n > 0 && n < maxConns && t.poolCfg.Config != nil && isOutOfSlots(lastErr) {
+		cfg := t.poolCfg
+		cfg.MaxConns = n
+		old := t.Pool
+		t.Pool = pggo.NewPool(cfg)
+		old.Close()
+		fmt.Fprintf(os.Stderr, "pgbot: the server has no free connection slots beyond %d for this role; running with %d connection(s)\n", n, n)
+	}
+}
+
+// isOutOfSlots: PostgreSQL's "too many clients" / "remaining connection slots
+// are reserved" (SQLSTATE 53300).
+func isOutOfSlots(err error) bool {
+	return err != nil && (strings.Contains(err.Error(), "53300") || strings.Contains(err.Error(), "too many clients") ||
+		strings.Contains(err.Error(), "remaining connection slots"))
 }
 
 // sessionPins are the GUCs applySessionSetup sets on every pgbot session
