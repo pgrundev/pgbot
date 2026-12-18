@@ -57,6 +57,7 @@ func ScrubQueryText(sql string) string {
 	// everywhere so a "$" in any replacement is never re-interpreted.
 	s := reDollarQuoted.ReplaceAllLiteralString(sql, "$REDACTED$")
 	s = reSingleQuoted.ReplaceAllLiteralString(s, "'?'")
+	s = failClosed(s)
 	s = reEmail.ReplaceAllLiteralString(s, "?")
 	s = reUUID.ReplaceAllLiteralString(s, "?")
 	s = reNumberOrPlaceholder.ReplaceAllStringFunc(s, func(m string) string {
@@ -195,4 +196,45 @@ func RedactConnString(cs string) string {
 	}
 	// keyword/DSN form: password=secret or password='secret'
 	return reKeywordPassword.ReplaceAllString(cs, `${1}REDACTED`)
+}
+
+// failClosed runs after complete literals are replaced. Text cut short (by
+// track_activity_query_size) can end inside a literal or a dollar-quoted body,
+// which the regexes leave untouched; whatever follows an opening that never
+// closed is masked to the end instead of passing through.
+func failClosed(s string) string {
+	for i := 0; i < len(s); i++ {
+		switch {
+		case s[i] == '"': // quoted identifier: skip it whole
+			j := i + 1
+			for j < len(s) {
+				if s[j] == '"' {
+					if j+1 < len(s) && s[j+1] == '"' {
+						j += 2
+						continue
+					}
+					break
+				}
+				j++
+			}
+			i = j
+		case strings.HasPrefix(s[i:], "'?'"):
+			i += 2
+		case strings.HasPrefix(s[i:], "$REDACTED$"):
+			i += len("$REDACTED$") - 1
+		case s[i] == '\'':
+			return s[:i] + "'?…"
+		case s[i] == '$':
+			if loc := reDollarTag.FindStringIndex(s[i:]); loc != nil && loc[0] == 0 && (i == 0 || !isWordByte(s[i-1])) {
+				return s[:i] + "$REDACTED…"
+			}
+		}
+	}
+	return s
+}
+
+var reDollarTag = regexp.MustCompile(`^\$(?:[A-Za-z_][A-Za-z0-9_]*)?\$`)
+
+func isWordByte(b byte) bool {
+	return b == '_' || (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z') || (b >= '0' && b <= '9')
 }
