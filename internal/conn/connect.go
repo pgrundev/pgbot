@@ -122,6 +122,11 @@ func connect(ctx context.Context, connString, database, host string) (*Target, e
 		MaxConns:        maxConns,
 		MaxConnLifetime: 5 * time.Minute,
 		AfterConnect: func(ctx context.Context, c *pggo.Conn) error {
+			if pooler.SharedSessions {
+				// Nothing session-level: ReadOnlyTx pins the timeouts per transaction.
+				self.add(c.PID())
+				return nil
+			}
 			if err := applySessionSetup(ctx, c, caps); err != nil {
 				return err
 			}
@@ -222,15 +227,39 @@ func applySessionSetup(ctx context.Context, c *pggo.Conn, caps Capabilities) err
 // the system identifier in one round trip (with a best-effort fallback for the
 // identifier, which needs elevated read access on some managed providers).
 func probe(ctx context.Context, cc *pggo.Config) (Capabilities, PoolerInfo, uint32, error) {
-	c, err := pggo.ConnectConfig(ctx, cc)
+	// PostgreSQL accepts any setting as a startup parameter; only a pooler
+	// refuses one (PgBouncer by default) or drops it (ignore_startup_parameters).
+	// Either way the server connections behind this client are shared, and the
+	// session SETs in applySessionSetup would stay on them for the application
+	// to inherit: read-only sessions and a 15 s statement_timeout in the app.
+	marked := cc.Copy()
+	marked.RuntimeParams[sharedProbeParam] = "on"
+	shared := false
+	c, err := pggo.ConnectConfig(ctx, marked)
+	if err != nil && isRefusedStartupParam(err) {
+		shared = true
+		c, err = pggo.ConnectConfig(ctx, cc)
+	}
 	if err != nil {
 		return Capabilities{}, PoolerInfo{}, 0, fmt.Errorf("connect: %w", err)
 	}
 	defer c.Close()
 	probePID := c.PID()
+	if !shared {
+		var v string
+		if err := c.QueryRow(ctx, "SELECT current_setting('"+sharedProbeParam+"')").Scan(&v); err != nil || v != "on" {
+			shared = true // dropped on the way: a pooler that ignores it
+		}
+	}
 
-	// Detect the pooler first (named prepared statements, session persistence).
-	pooler := detectPooler(ctx, c, cc)
+	// Detect the pooler (named prepared statements, session persistence). Its
+	// probes SET application_name, so they run only on an unshared connection.
+	var pooler PoolerInfo
+	if shared {
+		pooler = PoolerInfo{Detected: true, SharedSessions: true, Hint: poolerHint(cc)}
+	} else {
+		pooler = detectPooler(ctx, c, cc)
+	}
 
 	var caps Capabilities
 	var mk providerMarkers
@@ -300,6 +329,18 @@ func (t *Target) ReadOnlyTx(ctx context.Context, fn func(*pggo.Tx) error) error 
 	if err != nil {
 		return err
 	}
+	if t.Pooler.SharedSessions {
+		// No session pins behind a pooler: the same limits, for this transaction only.
+		for _, p := range sessionPins {
+			if p.name == "default_transaction_read_only" {
+				continue // BEGIN READ ONLY already
+			}
+			if _, err := tx.Exec(ctx, "SET LOCAL "+p.name+" = "+p.value); err != nil {
+				_ = tx.Rollback(context.Background())
+				return fmt.Errorf("pin %s: %w", p.name, err)
+			}
+		}
+	}
 	if err := fn(tx); err != nil {
 		_ = tx.Rollback(context.Background())
 		return err
@@ -309,4 +350,14 @@ func (t *Target) ReadOnlyTx(ctx context.Context, fn func(*pggo.Tx) error) error 
 	// xact_rollback counter pgbot reports — on a quiet database, pgbot observing
 	// itself would manufacture a "high rollback ratio" finding.
 	return tx.Commit(ctx)
+}
+
+// sharedProbeParam is sent as a startup parameter by the probe: PostgreSQL
+// applies it, a pooler refuses or drops it (see probe).
+const sharedProbeParam = "default_transaction_read_only"
+
+// isRefusedStartupParam: PgBouncer's FATAL for a startup parameter it doesn't
+// forward. PostgreSQL itself never says this.
+func isRefusedStartupParam(err error) bool {
+	return err != nil && strings.Contains(err.Error(), "unsupported startup parameter")
 }
