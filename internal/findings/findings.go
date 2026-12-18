@@ -2080,7 +2080,7 @@ func querySlowdown(c *model.Context, add func(model.Finding)) {
 	}
 	add(model.Finding{
 		ID: "query_slowdown", Severity: model.SeverityWarn,
-		Title:       fmt.Sprintf("Query %s is %.1f× slower (%.0f → %.0f ms mean)", queryTagStr(worst.Subject), worstFactor, worst.Before, worst.After),
+		Title:       fmt.Sprintf("Query %s is %.1f× slower (%s → %s ms mean)", queryTagStr(worst.Subject), worstFactor, meanMs(worst.Before), meanMs(worst.After)),
 		Detail:      "A query's mean execution time regressed sharply versus pgbot's baseline. Often a plan flip after the table grew, a dropped or invalidated index, or stale statistics.",
 		Remediation: "Check for a missing/invalid index and run ANALYZE on the table; compare the current plan against before.",
 		Impact: impact(model.DimLatency, math.Min(90, 30+worstFactor*10),
@@ -2515,4 +2515,16 @@ func dominantLWLock(w *model.WaitProfile) (typ, event string, share float64) {
 		return "LWLock", "LWLock", b.Share
 	}
 	return "", "", 0
+}
+
+// meanMs keeps sub-millisecond means readable: 0.17 ms must not print as "0".
+func meanMs(v float64) string {
+	switch {
+	case v >= 10:
+		return fmt.Sprintf("%.0f", v)
+	case v >= 1:
+		return fmt.Sprintf("%.1f", v)
+	default:
+		return fmt.Sprintf("%.2f", v)
+	}
 }
