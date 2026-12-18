@@ -51,6 +51,7 @@ func TestRefuseStatement(t *testing.T) {
 	}
 	refused := []string{
 		"commit", "END", "rollback", "begin read write", "start transaction", "savepoint a", "release a",
+		"SET TRANSACTION READ WRITE", "set transaction isolation level serializable read write", "SET LOCAL transaction_read_only = off",
 		"prepare transaction 'x'", "copy orders to '/tmp/x'", "COPY (select 1) TO PROGRAM 'id'",
 		"lock table orders in access exclusive mode", "vacuum orders", "analyze orders", "checkpoint",
 		"set session authorization postgres", "set role postgres",

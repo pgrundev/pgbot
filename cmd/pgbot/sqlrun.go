@@ -155,6 +155,12 @@ func executeSQLRun(ctx context.Context, connString, input string, f sqlRunFlags)
 		fmt.Sprintf("SET LOCAL statement_timeout = %d", f.timeout.Milliseconds()),
 		"SET LOCAL lock_timeout = 5000",
 		"SET LOCAL idle_in_transaction_session_timeout = 60000",
+		// Take the transaction's snapshot now. PostgreSQL only lets a transaction
+		// switch to read-write before its first query, so after this
+		// `SET TRANSACTION READ WRITE` / `SET LOCAL transaction_read_only = off`
+		// fail instead of unlocking writes (which rollback alone doesn't undo
+		// for sequences).
+		"SELECT 1",
 	} {
 		if _, err := tx.Exec(ctx, s); err != nil {
 			return out, fmt.Errorf("prepare session: %w", err)
@@ -504,6 +510,9 @@ func refuseStatement(stmt string) string {
 		first, second := strings.ToLower(m[1]), strings.ToLower(m[2])
 		if first == "prepare" && second == "transaction" {
 			return "PREPARE TRANSACTION is transaction control, which pgbot doesn't run"
+		}
+		if first == "set" && (second == "transaction" || (second == "local" && strings.Contains(strings.ToLower(s), "read_only"))) {
+			return "changing the transaction's read-only mode isn't allowed"
 		}
 		if first == "set" && (second == "session" || second == "role" || second == "session_authorization") {
 			return "changing the session's role or characteristics isn't allowed"
