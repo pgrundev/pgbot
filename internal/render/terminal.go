@@ -96,6 +96,11 @@ func Terminal(w io.Writer, c *model.Context, opts Options) error {
 		fmt.Fprintln(&b)
 	}
 
+	if note := versionSupportNote(c.Server.VersionNum); note != "" {
+		fmt.Fprintln(&b, st.warn("! "+note))
+		fmt.Fprintln(&b)
+	}
+
 	if !c.Server.HasPgMonitor {
 		fmt.Fprintln(&b, st.warn("! role lacks pg_monitor — some stats are partial. Fix: GRANT pg_monitor TO <role>;"))
 		fmt.Fprintln(&b)
@@ -634,3 +639,19 @@ func truncate(s string, n int) string {
 func humanBytes2(v float64) string { return humanBytes(int64(v)) }
 
 var _ = time.Now // keep time imported for future use
+
+// versionSupportNote says plainly when the server is outside the supported
+// range (README "Supported versions"): 13 and older are unsupported, 14–15
+// best-effort, and anything newer than the last tested release (19) is
+// untested. Empty for a supported or unknown version.
+func versionSupportNote(v int) string {
+	switch major := v / 10000; {
+	case v <= 0:
+		return ""
+	case major <= 13:
+		return fmt.Sprintf("PostgreSQL %d is not supported (end-of-life; pgbot supports 14+): some checks may be missing or wrong — a missing check is not a healthy one.", major)
+	case major > 19:
+		return fmt.Sprintf("PostgreSQL %d is newer than pgbot has been tested with (up to 19): findings that depend on renamed statistics may be missing.", major)
+	}
+	return ""
+}
