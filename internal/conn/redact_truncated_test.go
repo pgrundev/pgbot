@@ -27,3 +27,24 @@ func TestScrubQueryText_truncatedAndEscapedLiteralsNeverLeak(t *testing.T) {
 		t.Errorf("complete statement changed shape: %q", got)
 	}
 }
+
+// Server errors quote row values in their own syntax, not as SQL literals.
+func TestScrubErrorText_rowValuesNeverLeak(t *testing.T) {
+	for _, in := range []string{
+		`Key (name)=(Jane CANARY-KEY Doe) already exists.`,
+		`Key (customer_id, note)=(42, CANARY-FK text) is not present in table "customers".`,
+		`Failing row contains (7, CANARY-ROW secret note, null).`,
+		`invalid input syntax for type integer: "CANARY-SYNTAX"`,
+		`invalid input value for enum mood: "CANARY-ENUM"`,
+	} {
+		if out := ScrubErrorText(in); strings.Contains(out, "CANARY") {
+			t.Errorf("leaked: %q -> %q", in, out)
+		}
+	}
+	if got := ScrubErrorText(`duplicate key value violates unique constraint "orders_pkey"`); got != `duplicate key value violates unique constraint "orders_pkey"` {
+		t.Errorf("constraint name must survive: %q", got)
+	}
+	if got := ScrubErrorText(`Key (name)=(x) already exists.`); got != `Key (name)=(?) already exists.` {
+		t.Errorf("column names must survive: %q", got)
+	}
+}
