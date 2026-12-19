@@ -56,7 +56,7 @@ func detectPooler(ctx context.Context, c *pggo.Conn, cc *pggo.Config) PoolerInfo
 	want := fmt.Sprintf("pgbot_probe_%d", nonce())
 	if _, err := c.Exec(ctx, "SET application_name = '"+want+"'"); err == nil {
 		var got string
-		err := c.QueryRow(ctx, "SELECT current_setting('application_name')").Scan(&got)
+		err := c.QueryRow(ctx, Tag("SELECT current_setting('application_name')")).Scan(&got)
 		if err == nil && got != want {
 			info.Detected = true
 		}
@@ -105,7 +105,7 @@ func detectPgDog(ctx context.Context, c *pggo.Conn) bool {
 	}
 	var control, shard *string
 	err := c.QueryRow(ctx,
-		"SELECT current_setting('pgbot.probe', true), current_setting('pgdog.shard', true)").Scan(&control, &shard)
+		Tag("SELECT current_setting('pgbot.probe', true), current_setting('pgdog.shard', true)")).Scan(&control, &shard)
 	// Clean up with SET … TO DEFAULT, never RESET: SET of a dotted name is
 	// accepted even by a backend that never saw the parameter, while RESET
 	// errors there — and pgbot must not book server errors it would then report.

@@ -272,7 +272,7 @@ func probe(ctx context.Context, cc *pggo.Config) (Capabilities, PoolerInfo, uint
 	probePID := c.PID()
 	if !shared {
 		var v string
-		if err := c.QueryRow(ctx, "SELECT current_setting('"+sharedProbeParam+"')").Scan(&v); err != nil || v != "on" {
+		if err := c.QueryRow(ctx, Tag("SELECT current_setting('"+sharedProbeParam+"')")).Scan(&v); err != nil || v != "on" {
 			shared = true // dropped on the way: a pooler that ignores it
 		}
 	}
@@ -308,7 +308,7 @@ func probe(ctx context.Context, cc *pggo.Config) (Capabilities, PoolerInfo, uint
 		       -- counter pgbot reports. to_regprocedure does neither.
 		       to_regprocedure('aurora_version()') IS NOT NULL
 		         OR to_regprocedure('aurora_replica_status()') IS NOT NULL`
-	err = c.QueryRow(ctx, q).Scan(&caps.VersionNum, &caps.VersionText, &caps.Database,
+	err = c.QueryRow(ctx, Tag(q)).Scan(&caps.VersionNum, &caps.VersionText, &caps.Database,
 		&caps.StartedAt, &caps.HasStatStatements, &caps.HasHypopg, &caps.HasPgMonitor,
 		&mk.HasRDS, &mk.HasCloudSQL, &mk.HasAzure, &caps.InRecovery, &mk.IsAurora)
 	if err != nil {
@@ -321,7 +321,7 @@ func probe(ctx context.Context, cc *pggo.Config) (Capabilities, PoolerInfo, uint
 	// system_identifier makes the baseline fingerprint survive a restore/rename;
 	// it needs pg_monitor/superuser on some providers, so it's best-effort.
 	var sysID int64
-	if err := c.QueryRow(ctx, `SELECT system_identifier FROM pg_control_system()`).Scan(&sysID); err == nil {
+	if err := c.QueryRow(ctx, Tag(`SELECT system_identifier FROM pg_control_system()`)).Scan(&sysID); err == nil {
 		caps.SystemIdentifier = fmt.Sprintf("%d", sysID)
 	}
 
@@ -330,7 +330,7 @@ func probe(ctx context.Context, cc *pggo.Config) (Capabilities, PoolerInfo, uint
 	// by qualified name — Supabase and friends install them in "extensions", off
 	// the read-only role's search_path (issue #10). Best-effort: on failure the
 	// map stays empty and callers fall back to bare names.
-	if rows, err := c.Query(ctx, `SELECT e.extname, n.nspname FROM pg_extension e JOIN pg_namespace n ON n.oid = e.extnamespace ORDER BY e.extname`); err == nil {
+	if rows, err := c.Query(ctx, Tag(`SELECT e.extname, n.nspname FROM pg_extension e JOIN pg_namespace n ON n.oid = e.extnamespace ORDER BY e.extname`)); err == nil {
 		type extRow struct {
 			Name   string
 			Schema string

@@ -104,7 +104,7 @@ func sampleWaitsOpt(ctx context.Context, t *conn.Target, caps conn.Capabilities,
 		pctx, cancel := context.WithTimeout(ctx, ashPollBudget)
 		defer cancel()
 		res.attempts++
-		rows, err := t.Pool.Query(pctx, sql)
+		rows, err := t.Pool.Query(pctx, conn.Tag(sql))
 		if err != nil {
 			res.failures++ // drop this poll, keep going
 			return

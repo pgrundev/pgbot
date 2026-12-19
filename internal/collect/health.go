@@ -47,7 +47,7 @@ func (healthCollector) Sample(ctx context.Context, t *conn.Target, _ conn.Capabi
 	// window is bracketed by two of these serially (runner.go), so the round trips
 	// are on the critical path; the saved transactions are also two fewer of
 	// pgbot's own commits per run (PR#1).
-	rows, err := t.Pool.Query(ctx, sqlHealth)
+	rows, err := t.Pool.Query(ctx, conn.Tag(sqlHealth))
 	if err != nil {
 		return healthSample{}, err
 	}

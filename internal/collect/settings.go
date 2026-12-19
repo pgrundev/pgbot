@@ -39,7 +39,7 @@ func (settingsCollector) Sample(ctx context.Context, t *conn.Target, _ conn.Capa
 		if err := conn.UnpinLocal(ctx, tx); err != nil {
 			return err
 		}
-		r, err := tx.Query(ctx, sqlSettings)
+		r, err := tx.Query(ctx, conn.Tag(sqlSettings))
 		if err != nil {
 			return err
 		}

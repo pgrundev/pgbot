@@ -74,7 +74,7 @@ wait on, and the (scrubbed) SQL. Plain idle sessions are summarized, not listed
 			defer target.Close()
 			target.Warm(ctx)
 
-			rows, err := target.Pool.Query(ctx, target.ExcludeSelf(activitySQL))
+			rows, err := target.Pool.Query(ctx, conn.Tag(target.ExcludeSelf(activitySQL)))
 			if err != nil {
 				return err
 			}

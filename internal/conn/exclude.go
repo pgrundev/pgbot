@@ -75,19 +75,28 @@ func (t *Target) ExcludeSelf(sql string) string {
 	return strings.ReplaceAll(sql, selfFilter, t.selfPredicate())
 }
 
+// otherPGBots drops every other PGBot's sessions as well — the macOS app's
+// collector, a teammate's copy, another `pgbot` run — by application_name or a
+// marked statement (see Tag). Unlike the PID set this can be spoofed: a session
+// that names itself 'pgbot' is hidden. Accepted so that one PGBot never reports
+// another PGBot's monitoring as the application's load.
+const otherPGBots = ` AND coalesce(application_name, '') NOT IN ('pgbot', 'PGBot for Mac (collector)')` +
+	` AND coalesce(application_name, '') NOT LIKE 'pgbot\_probe\_%'` +
+	` AND position('` + MarkerFamily + `' IN coalesce(query, '')) = 0`
+
 // selfPredicate returns the SQL that excludes pgbot's own backends. With an empty
 // set (e.g. before the pool warms) it degrades to the old pg_backend_pid()-only
 // filter — a safe subset that never over-excludes.
 func (t *Target) selfPredicate() string {
 	if t == nil || t.self == nil {
-		return selfFilter
+		return selfFilter + otherPGBots
 	}
 	pids := t.self.list()
 	if len(pids) == 0 {
-		return selfFilter
+		return selfFilter + otherPGBots
 	}
 	var b strings.Builder
-	b.WriteString(selfFilter)
+	b.WriteString(selfFilter + otherPGBots)
 	b.WriteString(" AND pid <> ALL(ARRAY[")
 	for i, p := range pids {
 		if i > 0 {
