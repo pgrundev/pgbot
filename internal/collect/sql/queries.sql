@@ -26,6 +26,10 @@ WHERE queryid IS NOT NULL AND calls > 0
   -- report (and anything built from it) never carries another database's SQL.
   AND dbid = (SELECT oid FROM pg_database WHERE datname = current_database())
   AND query NOT ILIKE '%%pg_stat_statements%%'
+  -- PGBot's own statements (this engine, the macOS collector, another PGBot) carry a
+  -- "/* pgbot:" marker after their first keyword (conn.Tag): monitoring is never
+  -- ranked as the application's workload. Judged on the full text, before left().
+  AND position('/* pgbot:' IN query) = 0
   -- Drop transaction-control and session GUC statements. They dominate a quiet
   -- database's counters (SET/BEGIN/COMMIT run on every connection) but are never
   -- "the query eating your database" — the question this view answers. \M is an
