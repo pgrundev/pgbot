@@ -14,6 +14,13 @@ import "strings"
 // statistics.
 const Marker = "/* pgbot:engine */"
 
+// OwnRow is a one-row source that makes a short statement structurally pgbot's.
+// pg_stat_statements ignores comments when it assigns statement ids, so a bare
+// "SELECT pg_is_in_recovery()" would share its id — and its stored text — with
+// an HA health check or an exporter running the same line, and the marker would
+// hide that tool's statement too. Joining this row gives pgbot's own id.
+const OwnRow = "(VALUES (0)) AS pgbot(probe)"
+
 // MarkerFamily is what every PGBot marker starts with.
 const MarkerFamily = "/* pgbot:"
 

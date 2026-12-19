@@ -58,7 +58,7 @@ func (replicationCollector) Kind() Kind                       { return KindGauge
 func (replicationCollector) Available(conn.Capabilities) bool { return true }
 
 func (replicationCollector) Sample(ctx context.Context, t *conn.Target, caps conn.Capabilities) (any, error) {
-	isReplica, err := scalar[bool](ctx, t, `SELECT pg_is_in_recovery()`)
+	isReplica, err := scalar[bool](ctx, t, `SELECT pg_is_in_recovery() FROM (VALUES (0)) AS pgbot(probe)`)
 	if err != nil {
 		return nil, err
 	}

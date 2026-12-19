@@ -75,7 +75,7 @@ func (queriesCollector) Sample(ctx context.Context, t *conn.Target, caps conn.Ca
 	// pg_stat_statements(false) — showtext=false, so the count doesn't materialize
 	// every row WITH its query text (the same temp-file cost as above, for a count).
 	out.Count, _ = scalar[int](ctx, t, `SELECT count(*)::int FROM `+caps.Pgss("pg_stat_statements")+`(false)`)
-	if m, err := scalar[int](ctx, t, `SELECT current_setting('pg_stat_statements.max')::int`); err == nil {
+	if m, err := scalar[int](ctx, t, `SELECT current_setting('pg_stat_statements.max')::int FROM (VALUES (0)) AS pgbot(probe)`); err == nil {
 		out.Max = m
 	}
 	if caps.VersionNum >= 140000 { // pg_stat_statements_info (dealloc) is PG14+

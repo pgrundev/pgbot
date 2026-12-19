@@ -76,7 +76,7 @@ func (indexesCollector) Sample(ctx context.Context, t *conn.Target, _ conn.Capab
 	// indexes.sql is LIMIT 200 (the largest, for the list). Total is the real
 	// user-index count so the report says "398 total" not "200 total"; anything
 	// unused below the 200-largest cut is small and out of scope for the finding.
-	out.Total, _ = scalar[int](ctx, t, `SELECT count(*)::int FROM pg_stat_user_indexes`)
+	out.Total, _ = scalar[int](ctx, t, `SELECT count(*)::int FROM pg_stat_user_indexes, (VALUES (0)) AS pgbot(probe)`)
 	// Redundant-index and unindexed-FK detection are pure catalog reads; a failure
 	// in either must not sink the whole indexes section (it degrades to no list).
 	out.Redundant, _ = queryMany[redundantRow](ctx, t, sqlRedundantIndexes)

@@ -272,7 +272,7 @@ func probe(ctx context.Context, cc *pggo.Config) (Capabilities, PoolerInfo, uint
 	probePID := c.PID()
 	if !shared {
 		var v string
-		if err := c.QueryRow(ctx, Tag("SELECT current_setting('"+sharedProbeParam+"')")).Scan(&v); err != nil || v != "on" {
+		if err := c.QueryRow(ctx, Tag("SELECT current_setting('"+sharedProbeParam+"') FROM "+OwnRow)).Scan(&v); err != nil || v != "on" {
 			shared = true // dropped on the way: a pooler that ignores it
 		}
 	}
@@ -321,7 +321,7 @@ func probe(ctx context.Context, cc *pggo.Config) (Capabilities, PoolerInfo, uint
 	// system_identifier makes the baseline fingerprint survive a restore/rename;
 	// it needs pg_monitor/superuser on some providers, so it's best-effort.
 	var sysID int64
-	if err := c.QueryRow(ctx, Tag(`SELECT system_identifier FROM pg_control_system()`)).Scan(&sysID); err == nil {
+	if err := c.QueryRow(ctx, Tag(`SELECT system_identifier FROM pg_control_system(), `+OwnRow)).Scan(&sysID); err == nil {
 		caps.SystemIdentifier = fmt.Sprintf("%d", sysID)
 	}
 

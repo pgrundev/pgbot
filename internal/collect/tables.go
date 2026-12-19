@@ -79,7 +79,7 @@ func (tablesCollector) Sample(ctx context.Context, t *conn.Target, _ conn.Capabi
 	if err != nil {
 		return nil, err
 	}
-	size, err := scalar[int64](ctx, t, `SELECT pg_database_size(current_database())`)
+	size, err := scalar[int64](ctx, t, `SELECT pg_database_size(current_database()) FROM (VALUES (0)) AS pgbot(probe)`)
 	if err != nil {
 		return nil, err
 	}
