@@ -21,9 +21,14 @@ diagnoses or act on the database.
 ## How to run it
 
 **If the pgbot MCP server is connected**, call its tools: `inspect` (start here),
-`top_queries`, `vacuum_health`, `unused_indexes`, `why`. They return stable JSON.
-(The `logs`, `waits`, `activity`, `erd`, and `report` commands are CLI-only for
-now — run them through the shell.)
+`top_queries`, `vacuum_health`, `unused_indexes`, `why`. For recommendations call
+`advise` (`kind`: index, query, vacuum, plan or all). They return stable JSON.
+
+These read the local store only and open no connection: `list_advice` (stored
+recommendations and their state), `review_brief` (Markdown for one recommendation
+or finding), `list_plans`, `show_plan`, `diff_plans`, and `workbook`. They take ids,
+never file paths. (`history`, `logs`, `waits`, `activity`, `erd`, `report` and
+everything that writes a local file are CLI-only.)
 
 **Otherwise run the CLI.** It needs a connection string for a read-capable role
 (ideally one with `pg_monitor`). Pick the command that matches the question:
@@ -40,6 +45,12 @@ now — run them through the shell.)
 | "Why is it slow RIGHT NOW?" | `pgbot why --duration 10s "$DSN"` (live wait sampling → evidence-gated cause: lock contention vs IO vs CPU vs client; refuses to guess on thin evidence) |
 | "Who is connected / what's running?" | `pgbot activity "$DSN"` (live sessions: PIDs, states, waits, ages, scrubbed SQL) |
 | "Where does database time go?" | `pgbot waits --duration 10s "$DSN"` (sampled wait classes + blockers named only with sustained evidence) |
+| "What should I change, and what is the proof?" | `pgbot advise --kind all "$DSN"` (evidence, confidence, risk, SQL to review, rollback, and what could not be checked) |
+| "Did this query get slower, or is it just called more?" | `pgbot advise --kind query "$DSN"` (compares two periods; the output names the source and how much was observed) |
+| "What happened last night?" | `pgbot history --last 12h` (only if `pgbot monitor run` was collecting; offline) |
+| "Did the plan change?" | `pgbot plan diff <before> <after>` (stored plans; offline) |
+| "Write this up for review" | `pgbot prompt <advice-id>` (offline, no AI involved) |
+| "Which rewrite is better?" | `pgbot workbook compare <file>` (measurements somebody recorded; offline) |
 | "What changed since yesterday?" | `pgbot why "$DSN"` / `pgbot diff --since 24h` (offline, from stored snapshots) |
 | "What's in the server log?" | `pgbot logs "$DSN"` (`--live` to follow, `--level error` or `--level audit` to filter; needs one extra grant, printed when missing) |
 | "What does the schema look like?" | `pgbot erd "$DSN"` (`--mermaid` for a renderable diagram, `--html > schema.html` for an interactive file) |
@@ -85,8 +96,16 @@ Don't stall and don't improvise; each gap has one fix:
 5. **Never write to the database.** pgbot is read-only; you recommend, you don't
    act. Hand the user the exact `DROP INDEX CONCURRENTLY` / `ALTER` / `VACUUM`
    statement to run themselves.
+   The same goes for SQL inside `advise`, `review_brief` and workbooks: it is there
+   to be reviewed. Those commands never run it, and you do not pass it to
+   `pgbot sql run` or any other client. `pgbot verify request` only writes a
+   file for an external runner, and starting that runner is the user's decision.
+   Dismiss or reopen a recommendation only when the user asks for it.
 6. **Hedge low confidence.** A finding below 0.5 confidence is a possibility
    ("may", "possibly"), not an assertion.
+   Say what the basis is: `workload_evidence` is statistics only, and
+   `planner_validated` is the planner's estimate. Neither is a measured speed-up.
+   Report `not_checked` too; an unchecked area is not a healthy one.
 7. **Label the evidence.** Keep three categories visibly distinct in your
    answer: findings proven by pgbot's data, recommendations that still need
    review (of code, replicas, or workload), and conclusions blocked by missing
@@ -111,10 +130,14 @@ Don't stall and don't improvise; each gap has one fix:
   is falling behind — the early signal for bloat and, downstream, wraparound.
 - **replication-slot findings:** an inactive slot retaining WAL fills the disk;
   treat it as time-to-incident, not cosmetic.
+- **`advise --kind query`:** `more_calls` is a question for the application, not for
+  the SQL. Quote the coverage when a period was only partly observed, and do not
+  claim a plan change when only one side was captured.
 
 ## Safety and privacy
 
 pgbot only ever reads. Nothing leaves the machine except `pgbot explain` /
 `pgbot ask`, which send the **PII-free** findings (normalized query text, no
-literals) to an LLM and say so first. Use a role with `pg_monitor`; never paste a
+literals) to an LLM and say so first, and `pgbot monitor run` when somebody gave
+it `--push`. Use a role with `pg_monitor`; never paste a
 production superuser credential where it can leak.

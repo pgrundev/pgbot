@@ -31,7 +31,7 @@ func advisorTools() []mcp.Tool {
 		{Name: "advise", Handler: adviseTool,
 			Description: "Run the deterministic advisors and return recommendations with evidence, confidence, basis " +
 				"(workload_evidence = statistics only, planner_validated = hypothetical estimate), risks, SQL to review " +
-				"and rollback. Compares with earlier runs in the local store when there are any. Lists what could not " +
+				"and rollback. Compares queries with earlier periods from the monitor history or stored runs, and names the source. Lists what could not " +
 				"be checked. Never runs the SQL it proposes, and neither should you." + data,
 			InputSchema: dsnSchemaWith(map[string]any{
 				"kind": map[string]any{"type": "string", "enum": analysis.Kinds, "description": "Which advisor (default all)."},
