@@ -12,6 +12,8 @@ import (
 
 	"github.com/pgrundev/pgbot/internal/advice"
 	"github.com/pgrundev/pgbot/internal/conn"
+	"github.com/pgrundev/pgbot/internal/diff"
+	"github.com/pgrundev/pgbot/internal/findings"
 	"github.com/pgrundev/pgbot/internal/model"
 	"github.com/pgrundev/pgbot/internal/plan"
 	"github.com/pgrundev/pgbot/internal/telemetry"
@@ -203,4 +205,40 @@ func NotChecked(c *model.Context) []model.Unchecked {
 		add("wait events", w.Reason, grant)
 	}
 	return out
+}
+
+// AnalyzeInput answers one document. Findings are computed here, not trusted:
+// the snapshot's own list is used only for what a snapshot cannot carry.
+func AnalyzeInput(in *Input, ev Evidence) *Report {
+	c := *in.Snapshot
+	c.Findings = nil
+	if prev := in.PreviousSnapshot; prev != nil && c.Deltas == nil && c.DeltaSuppressedReason == "" {
+		if c.DeltaSuppressedReason = diff.StatsResetBetween(prev, &c); c.DeltaSuppressedReason == "" {
+			c.Deltas = diff.Compute(&c, &diff.Baseline{CollectedAt: prev.CollectedAt, Context: prev}, nil)
+		}
+	}
+	c.Findings = findings.Compute(&c)
+	// index_invalid is judged from catalogue state that never leaves the
+	// collecting process, so the collector's own finding is kept.
+	for _, f := range in.Snapshot.Findings {
+		if f.ID == "index_invalid" {
+			c.Findings = append(c.Findings, f)
+		}
+	}
+	if c.Findings == nil {
+		c.Findings = []model.Finding{}
+	}
+	ev.Snapshot = &c
+	return Analyze(ev, in.Kind)
+}
+
+// InputSchema and ReportSchema are the committed JSON Schemas.
+func InputSchema() []byte {
+	return model.ReflectSchema(&Input{}, "https://pgbot.dev/schema/pgbot-analyze-input-"+SchemaVersion+".json",
+		"Standard input of pgbot analyze --stdin.")
+}
+
+func ReportSchema() []byte {
+	return model.ReflectSchema(&Report{}, "https://pgbot.dev/schema/pgbot-analysis-"+SchemaVersion+".json",
+		"Output of pgbot analyze --stdin and pgbot advise --kind ... --json.")
 }

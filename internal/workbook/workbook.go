@@ -246,6 +246,13 @@ func (w *Workbook) Put(v Variant, now time.Time) error {
 		cur.Description = v.Description
 	}
 	if v.SQL != "" && v.SQL != cur.SQL {
+		if cur.SQL != "" && v.Name == BaselineName {
+			// Another reference: nothing was compared with this one yet.
+			cur.Measurements, cur.Plan = nil, nil
+			for i := range w.Variants {
+				w.Variants[i].Correctness, w.Variants[i].CorrectnessBasis = Unverified, ""
+			}
+		}
 		if cur.SQL != "" && v.Name != BaselineName && v.Correctness == "" {
 			// Another text: what was proved about the old one no longer holds.
 			cur.Correctness, cur.CorrectnessBasis = Unverified, ""

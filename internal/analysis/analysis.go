@@ -89,6 +89,20 @@ func Analyze(ev Evidence, kind string) *Report {
 	return r
 }
 
+// Evaluated names the advisors of this report that had the evidence to judge.
+// Only their silence means an earlier recommendation is settled. Plans are
+// single captures, so their silence never does.
+func (r *Report) Evaluated(c *model.Context) map[string]bool {
+	ran := func(k string) bool { return r.Kind == "all" || r.Kind == k }
+	ok := func(s model.Section) bool { return s.Exactness != model.ExactnessUnavailable }
+	return map[string]bool{
+		advice.AdvisorVacuum: ran(advice.AdvisorVacuum) && c.Tables != nil && ok(c.Tables.Section) && !c.Server.InRecovery,
+		advice.AdvisorIndex: ran(advice.AdvisorIndex) && c.Indexes != nil && ok(c.Indexes.Section) && len(c.Indexes.Catalog) > 0 &&
+			c.Queries != nil && c.Queries.Enabled && ok(c.Queries.Section) && c.Queries.PgssHidden == 0,
+		advice.AdvisorQuery: ran(advice.AdvisorQuery) && r.Comparison != nil && r.Comparison.Unavailable == "",
+	}
+}
+
 // Kinds are the values of `advise --kind`.
 var Kinds = []string{"index", "query", "vacuum", "plan", "all"}
 
@@ -116,7 +130,11 @@ func weight(a advice.Advice) float64 {
 
 // finish fills the fields every advice derives the same way.
 func finish(a advice.Advice) advice.Advice {
-	a.ID = advice.StableID(a.Rule, a.Object, a.QueryID)
+	id := a.QueryID
+	if a.Advisor == advice.AdvisorIndex {
+		id = "" // the index is the subject; which query argues for it can vary
+	}
+	a.ID = advice.StableID(a.Rule, a.Object, id)
 	limit := maxWorkloadConfidence
 	if a.Basis == advice.BasisPlanner {
 		limit = maxPlannerConfidence

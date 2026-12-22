@@ -20,6 +20,7 @@ type adviseFlags struct {
 	top            int
 	minImprovement float64
 	timeout        time.Duration
+	deep           deepFlags // only read with --kind
 }
 
 type adviseRunner func(context.Context, string, int, float64) (adviseResult, error)
@@ -39,9 +40,18 @@ func newAdviseCmdWithRunner(run adviseRunner) *cobra.Command {
 			"planner actually switches to it and the estimated cost drops. Nothing is ever built.\n\n" +
 			"Requires the hypopg extension, pg_stat_statements, and PostgreSQL 16+ (for\n" +
 			"EXPLAIN (GENERIC_PLAN)). Everything runs in a READ ONLY transaction; pgbot only\n" +
-			"plans your query — it never executes it.",
+			"plans your query — it never executes it.\n\n" +
+			"--kind index|query|vacuum|plan|all runs the wider advisors instead. They work from\n" +
+			"collected statistics on any supported version, use hypopg when it is there, compare\n" +
+			"with earlier runs from the local store, and print evidence, risk, SQL and rollback.",
 		Args: cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
+			if cmd.Flags().Changed("kind") {
+				return runAdviseKind(cmd, args, f)
+			}
+			if name := f.deep.changed(cmd); name != "" {
+				return usageErrf("--%s only applies together with --kind", name)
+			}
 			if run == nil {
 				return runAdvise(cmd, args, f)
 			}
@@ -54,6 +64,8 @@ func newAdviseCmdWithRunner(run adviseRunner) *cobra.Command {
 	fl.IntVar(&f.top, "top", 15, "how many of the slowest queries to consider")
 	fl.Float64Var(&f.minImprovement, "min-improvement", 0.5, "required estimated cost drop (0.5 = 50%)")
 	fl.DurationVar(&f.timeout, "timeout", 60*time.Second, "total wall-clock budget")
+	f.deep.register(cmd)
+	addAdviceStateCmds(cmd)
 	return cmd
 }
 

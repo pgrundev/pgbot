@@ -227,12 +227,15 @@ func compareOne(id string, b, c *QuerySide, bw *QueryWindow) QueryChange {
 
 	slower := cMean >= latencyRatio*bMean && cMean-bMean >= minLatencyMS
 	busier := float64(c.Calls) >= volumeRatio*bCalls && !b.partial
+	faster := cMean*latencyRatio <= bMean && bMean-cMean >= minLatencyMS
 	switch {
 	case slower && (!busier || ch.LatencyMS >= ch.VolumeMS):
 		ch.Kind = ChangeSlower
+	case faster && ch.ExtraMS <= 0: // more calls, yet less time in total
+		ch.Kind = ChangeFaster
 	case busier:
 		ch.Kind = ChangeMoreCalls
-	case cMean*latencyRatio <= bMean && bMean-cMean >= minLatencyMS:
+	case faster:
 		ch.Kind = ChangeFaster
 	default:
 		ch.Kind = ChangeNone

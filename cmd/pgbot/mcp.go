@@ -11,6 +11,7 @@ import (
 	"sort"
 	"time"
 
+	"github.com/pgrundev/pgbot/internal/analysis"
 	"github.com/pgrundev/pgbot/internal/mcp"
 	"github.com/pgrundev/pgbot/internal/model"
 	"github.com/pgrundev/pgbot/internal/render"
@@ -98,7 +99,7 @@ func pgbotTools() []mcp.Tool {
 			},
 		},
 	}
-	return []mcp.Tool{
+	return append([]mcp.Tool{
 		{
 			Name: "inspect",
 			Description: "Run a read-only health inspection of a PostgreSQL database and return the " +
@@ -129,8 +130,8 @@ func pgbotTools() []mcp.Tool {
 		{
 			Name: "vacuum_health",
 			Description: "Autovacuum health per table, ranked by dead tuples: live/dead tuple counts, " +
-				"dead ratio, last autovacuum time, and a computed 'due' flag (dead tuples past Postgres' " +
-				"default autovacuum trigger of 50 + 20% of live rows). Read-only.",
+				"dead ratio, last autovacuum time, the trigger PostgreSQL computes from this server's settings " +
+				"and per-table overrides, and a 'due' flag. Dead tuples are estimates, not bloat. Read-only.",
 			InputSchema: dsnSchema,
 			Handler:     vacuumHealthTool,
 		},
@@ -242,7 +243,7 @@ func pgbotTools() []mcp.Tool {
 			},
 			Handler: recordIndexVerdictTool,
 		},
-	}
+	}, advisorTools()...)
 }
 
 // dsnSchemaWith returns the connection_string schema plus extra properties, with
@@ -452,17 +453,20 @@ func vacuumHealthTool(ctx context.Context, args json.RawMessage) (string, error)
 	}
 	tbls := append([]model.TableStat(nil), c.Tables.Top...)
 	sort.SliceStable(tbls, func(i, j int) bool { return tbls[i].DeadTuples > tbls[j].DeadTuples })
-	gThreshold, gScale := avVacThreshold(c), avVacScale(c)
 	past := 0
 	rows := make([]map[string]any, 0, len(tbls))
 	for _, t := range tbls {
-		due := expectAutovacuum(t, gThreshold, gScale)
+		due, tr := autovacuumDue(c, t), analysis.TriggerFor(c, t)
 		if due {
 			past++
 		}
 		row := map[string]any{
 			"table": t.Schema + "." + t.Name, "live_tuples": t.LiveTuples,
 			"dead_tuples": t.DeadTuples, "dead_ratio": t.DeadRatio, "due": due,
+			"dead_tuple_trigger": math.Round(tr.DeadLimit), "autovacuum_enabled": !tr.Disabled,
+		}
+		if tr.InsertsKnown {
+			row["inserts_since_vacuum"], row["insert_trigger"] = tr.Inserts, math.Round(tr.InsertsLimit)
 		}
 		if t.LastAutovac != nil {
 			row["last_autovacuum"] = t.LastAutovac.UTC().Format(time.RFC3339)
