@@ -87,6 +87,19 @@ func NewRequestID() string {
 	return "vreq_" + hex.EncodeToString(b[:])
 }
 
+// FromAdvice fills in what a recommendation says. A request that already names a
+// change keeps it and takes only the evidence.
+func (r *Request) FromAdvice(a advice.Advice) error {
+	if r.Change.Kind == "" {
+		if a.Verify.Kind != KindCreateIndex || a.SQL == "" {
+			return fmt.Errorf("%s is not an index to create", a.ID)
+		}
+		r.Change.Kind, r.Change.SQL, r.Change.Rollback = KindCreateIndex, a.SQL, a.Rollback
+	}
+	r.AdviceID, r.Evidence, r.Risks, r.Limitations = a.ID, a.Evidence, a.Risks, a.Limitations
+	return nil
+}
+
 // Encode validates the request, fills in the change hash and the digest, and
 // returns the file to export.
 func (r *Request) Encode() ([]byte, error) {

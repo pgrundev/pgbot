@@ -28,7 +28,7 @@ last between requests is in the answer, for the caller to keep and hand back.`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			if describe {
-				return writeDoc(cmd.OutOrStdout(), map[string]any{"evaluate_schema_version": evaluate.SchemaVersion, "engine_version": version, "kinds": evaluate.Kinds()})
+				return writeDoc(cmd.OutOrStdout(), evaluateKinds())
 			}
 			err := evaluate.Serve(cmd.InOrStdin(), cmd.OutOrStdout(), version)
 			var e *evaluate.Error
@@ -40,4 +40,8 @@ last between requests is in the answer, for the caller to keep and hand back.`,
 	}
 	cmd.Flags().BoolVar(&describe, "describe", false, "list the kinds of evaluation with their versions and defaults")
 	return cmd
+}
+
+func evaluateKinds() map[string]any {
+	return map[string]any{"evaluate_schema_version": evaluate.SchemaVersion, "engine_version": version, "kinds": evaluate.Kinds()}
 }
