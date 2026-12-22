@@ -1,0 +1,7 @@
+# Keys are the flags of `pgbot monitor run`. Connection strings and tokens are
+# refused here: pass them in the environment.
+mode = "eco"
+listen = "127.0.0.1:9187"
+detail-retention = "168h"
+retention = "720h"
+max-disk = 512

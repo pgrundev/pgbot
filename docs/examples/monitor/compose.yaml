@@ -1,0 +1,22 @@
+# Build first:  CGO_ENABLED=0 go build -o pgbot ./cmd/pgbot && docker build -t pgbot .
+# Then:         DATABASE_URL=postgres://pgbot_ro:…@db.example/app docker compose up -d
+services:
+  pgbot:
+    image: pgbot
+    command: ["monitor", "run", "--listen", "127.0.0.1:9187"]
+    environment:
+      DATABASE_URL: ${DATABASE_URL:?set the read-only connection string}
+      XDG_STATE_HOME: /home/nonroot # exists in the image, so the volume belongs to its user
+    volumes: ["pgbot-state:/home/nonroot"]
+    healthcheck:
+      test: ["CMD", "/usr/bin/pgbot", "monitor", "health"]
+      interval: 60s
+      start_period: 90s
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 256m
+    stop_grace_period: 30s
+volumes:
+  pgbot-state:

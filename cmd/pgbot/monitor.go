@@ -95,7 +95,7 @@ func newMonitorCmd() *cobra.Command {
 			RunE: monitorRun(func(_ *cobra.Command, e *monitorEnv) error { return e.pause() })},
 		&cobra.Command{Use: "resume", Short: "Resume scheduled checks (also repairs a moved pgbot binary)", Args: cobra.NoArgs,
 			RunE: monitorRun(func(_ *cobra.Command, e *monitorEnv) error { return e.resume() })},
-		stop,
+		stop, newMonitorRunCmd(), newMonitorCheckConfigCmd(), newMonitorHealthCmd(),
 		&cobra.Command{Use: "_run", Hidden: true, Short: "Run one scheduled check (invoked by launchd)", Args: cobra.NoArgs,
 			RunE: monitorRun(func(cmd *cobra.Command, e *monitorEnv) error { return e.scheduledRun(cmd.Context()) })},
 	)

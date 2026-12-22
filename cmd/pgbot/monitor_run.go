@@ -1,0 +1,350 @@
+package main
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/BurntSushi/toml"
+	"github.com/pgrundev/pgbot/internal/conn"
+	"github.com/pgrundev/pgbot/internal/history"
+	"github.com/pgrundev/pgbot/internal/monitor"
+	"github.com/pgrundev/pgbot/internal/sampler"
+	"github.com/pgrundev/pgbot/internal/store"
+	"github.com/pgrundev/pgbot/internal/telemetry"
+	"github.com/pgrundev/pggo"
+	"github.com/spf13/cobra"
+	"github.com/spf13/pflag"
+)
+
+// collectorFlags configure `pgbot monitor run`. Every flag is also a key of the
+// optional settings file, so there is one definition of each.
+type collectorFlags struct {
+	settings        string
+	mode            string
+	every           []string
+	history         string
+	noHistory       bool
+	detailRetention time.Duration
+	retention       time.Duration
+	maxDiskMB       int64
+	ndjson          bool
+	noInspect       bool
+	noStore         bool
+	storePath       string
+	listen          string
+	quiet           bool
+}
+
+func (f *collectorFlags) register(fl *pflag.FlagSet) {
+	fl.StringVar(&f.settings, "settings", "", "TOML file with these same options (key = flag name); flags win over the file")
+	fl.StringVar(&f.mode, "mode", "eco", "sampling pace: eco (activity every 10s), balanced (5s) or live (2s)")
+	fl.StringSliceVar(&f.every, "every", nil, "override one pace, e.g. activity=15s; categories: "+strings.Join(cadenceNames, ", ")+"; 0 turns one off")
+	fl.StringVar(&f.history, "history", "", "history file (default ~/.local/state/pgbot/history.db)")
+	fl.BoolVar(&f.noHistory, "no-history", false, "keep nothing locally (needs another output)")
+	fl.DurationVar(&f.detailRetention, "detail-retention", history.DefaultLimits.Detail, "keep minute samples, sessions and blocking this long")
+	fl.DurationVar(&f.retention, "retention", history.DefaultLimits.Retention, "keep hourly summaries, logs and plans this long")
+	fl.Int64Var(&f.maxDiskMB, "max-disk", history.DefaultLimits.MaxBytes>>20, "history size limit in MB; the oldest data goes first")
+	fl.BoolVar(&f.ndjson, "ndjson", false, "print every batch to stdout, one JSON document per line")
+	fl.BoolVar(&f.noInspect, "no-inspect", false, "skip the periodic full inspection")
+	fl.BoolVar(&f.noStore, "no-store", false, "don't save the periodic inspection as an inspect baseline")
+	fl.StringVar(&f.storePath, "store", "", "baseline store of the periodic inspection (default as for inspect)")
+	fl.StringVar(&f.listen, "listen", "", "serve /livez, /readyz and /status on this loopback address, e.g. 127.0.0.1:9187")
+	fl.BoolVar(&f.quiet, "quiet", false, "log only problems to stderr")
+}
+
+var cadenceNames = []string{"activity", "throughput", "statements", "relations", "inspect", "logs", "host"}
+
+func cadenceField(c *sampler.Cadence, name string) *time.Duration {
+	return map[string]*time.Duration{"activity": &c.Activity, "throughput": &c.Throughput, "statements": &c.Statements,
+		"relations": &c.Relations, "inspect": &c.Inspect, "logs": &c.Logs, "host": &c.Host}[name]
+}
+
+// cadence resolves --mode and --every.
+func (f *collectorFlags) cadence() (mode string, c sampler.Cadence, err error) {
+	c, ok := sampler.Modes[f.mode]
+	if !ok {
+		return "", c, usageErrf("unknown --mode %q (valid: eco, balanced, live)", f.mode)
+	}
+	mode = f.mode
+	for _, kv := range f.every {
+		name, value, _ := strings.Cut(kv, "=")
+		name, value = strings.TrimSpace(name), strings.TrimSpace(value)
+		field := cadenceField(&c, name)
+		d, err := time.ParseDuration(value)
+		switch {
+		case field == nil:
+			return "", c, usageErrf("--every %s: unknown category (valid: %s)", kv, strings.Join(cadenceNames, ", "))
+		case err != nil:
+			return "", c, usageErrf("--every %s: %v", kv, err)
+		case d == 0 && name == "activity":
+			return "", c, usageErrf("--every %s: activity cannot be turned off", kv)
+		case d != 0 && d < time.Second:
+			return "", c, usageErrf("--every %s: the shortest interval is 1s", kv)
+		case name == "activity" && d > sampler.FlushEvery:
+			return "", c, usageErrf("--every %s: activity must be sampled at least once a minute", kv)
+		}
+		*field, mode = d, "custom"
+	}
+	return mode, c, nil
+}
+
+// loadSettings applies the settings file to flags the command line did not set.
+func (f *collectorFlags) loadSettings(fl *pflag.FlagSet) error {
+	if f.settings == "" {
+		return nil
+	}
+	raw := map[string]any{}
+	if _, err := toml.DecodeFile(f.settings, &raw); err != nil {
+		return usageErrf("--settings %s: %v", f.settings, err)
+	}
+	keys := make([]string, 0, len(raw))
+	for k := range raw {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	for _, k := range keys {
+		fg := fl.Lookup(k)
+		if fg == nil || k == "settings" {
+			return usageErrf("--settings %s: unknown option %q", f.settings, k)
+		}
+		if fg.Changed {
+			continue
+		}
+		vals, isList := raw[k].([]any)
+		if !isList {
+			vals = []any{raw[k]}
+		}
+		for _, v := range vals {
+			if err := fl.Set(k, fmt.Sprint(v)); err != nil {
+				return usageErrf("--settings %s: %s: %v", f.settings, k, err)
+			}
+		}
+	}
+	return nil
+}
+
+func newMonitorRunCmd() *cobra.Command {
+	var f collectorFlags
+	cmd := &cobra.Command{
+		Use:   "run [connection-string]",
+		Short: "Collect continuously in the foreground and keep local history (Linux and macOS)",
+		Long: `Samples one database until stopped and keeps the result in a local history file.
+Read it back with ` + "`pgbot history`" + `. It needs no account, network service, AI key or
+Docker, connects read-only, and holds at most two connections (two more for a few
+seconds while the periodic inspection runs).
+
+It runs in the foreground: use systemd or a container to keep it running (see
+docs/monitor-run.md). The connection string comes from the argument, $DATABASE_URL,
+$PGBOT_DATABASE_URL or $PGSERVICE; prefer the environment, because arguments are
+visible to other users of the machine.`,
+		Args: cobra.MaximumNArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			if err := f.loadSettings(cmd.Flags()); err != nil {
+				return err
+			}
+			return runCollector(cmd.Context(), collectorConn(args), f)
+		},
+	}
+	f.register(cmd.Flags())
+	return cmd
+}
+
+func collectorConn(args []string) string {
+	return firstNonEmpty(argAt(args, 0), os.Getenv("DATABASE_URL"), os.Getenv("PGBOT_DATABASE_URL"), pgServiceFallback())
+}
+
+func collectorLimits() conn.Limits {
+	return conn.Limits{MaxConns: sampler.PoolSize, StatementTimeout: sampler.QueryLimit}
+}
+
+func targetFingerprint(t *conn.Target) string {
+	host, port := hostPort(t)
+	return store.Fingerprint(host, port, t.Caps.Database, t.Caps.SystemIdentifier)
+}
+
+// connectionKey names where a connection string leads, without its password.
+func connectionKey(connString string) (string, error) {
+	cfg, err := pggo.ParseConfig(connString)
+	if err != nil {
+		return "", fmt.Errorf("connection string: %s", conn.RedactConnString(err.Error()))
+	}
+	return fmt.Sprintf("%x", sha256.Sum256(fmt.Appendf(nil, "%s|%d|%s|%s", cfg.Host, cfg.Port, cfg.Database, cfg.User)))[:32], nil
+}
+
+func runCollector(ctx context.Context, connString string, f collectorFlags) error {
+	if connString == "" {
+		return usageErrf("no connection string (pass one or set $DATABASE_URL)")
+	}
+	mode, cadence, err := f.cadence()
+	if err != nil {
+		return err
+	}
+	key, err := connectionKey(connString)
+	if err != nil {
+		return err
+	}
+	if f.noHistory && !f.ndjson {
+		return usageErrf("--no-history leaves nowhere to put the samples; add --ndjson")
+	}
+	var logMu sync.Mutex
+	logf := func(format string, a ...any) {
+		logMu.Lock()
+		defer logMu.Unlock()
+		fmt.Fprintf(os.Stderr, time.Now().UTC().Format("2006-01-02T15:04:05Z ")+format+"\n", a...)
+	}
+	info := func(format string, a ...any) {
+		if !f.quiet {
+			logf(format, a...)
+		}
+	}
+
+	cfg := sampler.Config{Mode: mode, Cadence: cadence, Fingerprint: targetFingerprint, Logf: logf,
+		Connect: func(ctx context.Context) (*conn.Target, error) {
+			return conn.ConnectLimited(ctx, connString, collectorLimits())
+		}}
+
+	var hist *history.Store
+	if f.noHistory {
+		cfg.CollectorID = sampler.NewID()
+	} else {
+		hist, err = history.Open(f.history, history.Limits{Detail: f.detailRetention, Retention: f.retention, MaxBytes: f.maxDiskMB << 20})
+		if err != nil {
+			return fmt.Errorf("history: %w", err)
+		}
+		defer hist.Close() //nolint:errcheck // every batch is already committed
+		if cfg.CollectorID, err = hist.CollectorID(); err != nil {
+			return fmt.Errorf("history: %w", err)
+		}
+		if cfg.Known, err = hist.KnownTarget(key); err != nil {
+			return fmt.Errorf("history: %w", err)
+		}
+		cfg.Sinks = append(cfg.Sinks, hist)
+	}
+	if f.ndjson {
+		cfg.Sinks = append(cfg.Sinks, ndjsonSink{})
+	}
+	if !f.noInspect {
+		cfg.Inspect = func(ctx context.Context) (json.RawMessage, error) { return collectorInspect(ctx, connString, f) }
+	}
+
+	stateDir, err := collectorStateDir()
+	if err != nil {
+		return err
+	}
+	tracker := sampler.NewTracker(sampler.Status{CollectorID: cfg.CollectorID, Version: version, Mode: mode})
+	cfg.OnBatch = tracker.Batch
+	var unlock func()
+	defer func() {
+		if unlock != nil {
+			tracker.Stop()
+			unlock()
+		}
+	}()
+	// One collector per target on this machine; the kernel frees the lock if the
+	// process dies.
+	claim := func(t telemetry.Target) error {
+		if unlock != nil {
+			return nil // reconnected to the target already claimed
+		}
+		u, err := monitor.Lock(filepath.Join(stateDir, "collector-"+t.Fingerprint+".lock"))
+		if errors.Is(err, monitor.ErrBusy) {
+			return fmt.Errorf("another collector is already running for database %q (%s)", t.Database, t.Fingerprint)
+		}
+		if err != nil {
+			return fmt.Errorf("collector lock: %w", err)
+		}
+		unlock = u
+		tracker.File(filepath.Join(stateDir, "collector-"+t.Fingerprint+".json"), t)
+		return nil
+	}
+	if cfg.Known != nil {
+		if err := claim(*cfg.Known); err != nil {
+			return err
+		}
+	}
+	announced := false
+	cfg.Identified = func(t telemetry.Target) error { // called by one goroutine only
+		if err := claim(t); err != nil {
+			return err
+		}
+		if hist != nil {
+			if err := hist.RememberConnection(key, t.Fingerprint); err != nil {
+				return fmt.Errorf("history: %w", err)
+			}
+		}
+		if !announced {
+			announced = true
+			info("collecting database %q (target %s, PostgreSQL %d, %s mode)", t.Database, t.Fingerprint, t.VersionNum/10000, mode)
+			if t.Provider == string(conn.ProviderNeon) {
+				logf("warning: regular polling keeps a serverless compute awake, which is billed")
+			}
+		}
+		return nil
+	}
+
+	if f.listen != "" {
+		srv, addr, err := tracker.Listen(f.listen)
+		if err != nil {
+			return usageErrf("--listen: %v", err)
+		}
+		defer srv.Close() //nolint:errcheck // the process is ending
+		info("health at http://%s/readyz", addr)
+	}
+	s, err := sampler.New(cfg)
+	if err != nil {
+		return usageErrf("%v", err)
+	}
+	if err := s.Run(ctx); err != nil {
+		return err
+	}
+	info("stopped; the last samples are saved")
+	return nil
+}
+
+func collectorStateDir() (string, error) {
+	p, err := history.DefaultPath()
+	if err != nil {
+		return "", err
+	}
+	dir := filepath.Dir(p)
+	return dir, os.MkdirAll(dir, 0o700)
+}
+
+// collectorInspect is one full inspection on short-lived connections of its own,
+// so it never makes the activity poll wait.
+func collectorInspect(ctx context.Context, connString string, f collectorFlags) (json.RawMessage, error) {
+	t, err := conn.ConnectLimited(ctx, connString, collectorLimits())
+	if err != nil {
+		return nil, err
+	}
+	defer t.Close()
+	// The collector samples waits all the time; the inspection need not.
+	c, _, _, err := collectAndAnalyze(ctx, t, inspectFlags{interval: time.Second, ashHz: 0, timeout: 50 * time.Second,
+		profile: "full", failOn: "none", noStore: f.noStore, storePath: f.storePath})
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(c)
+}
+
+type ndjsonSink struct{}
+
+func (ndjsonSink) Write(_ context.Context, e sampler.Envelope) error {
+	b := *e.Batch
+	b.SentAt = time.Now().UTC()
+	raw, err := json.Marshal(b)
+	if err != nil {
+		return err
+	}
+	_, err = os.Stdout.Write(append(raw, '\n'))
+	return err
+}

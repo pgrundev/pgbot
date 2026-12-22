@@ -1,0 +1,255 @@
+package sampler_test
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/pgrundev/pgbot/internal/conn"
+	"github.com/pgrundev/pgbot/internal/history"
+	"github.com/pgrundev/pgbot/internal/sampler"
+	"github.com/pgrundev/pgbot/internal/telemetry"
+	"github.com/pgrundev/pggo"
+)
+
+type capture struct {
+	mu sync.Mutex
+	bs []telemetry.Batch
+}
+
+func (c *capture) Write(_ context.Context, e sampler.Envelope) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.bs = append(c.bs, *e.Batch)
+	return nil
+}
+
+// lab makes two databases and a restricted monitoring role on the test server.
+func lab(t *testing.T) (admin string, dsn func(user, db string) string) {
+	t.Helper()
+	admin = os.Getenv("PGBOT_TEST_SUPERUSER_DSN")
+	if admin == "" {
+		t.Skip("set PGBOT_TEST_SUPERUSER_DSN to run integration tests")
+	}
+	cfg, err := pggo.ParseConfig(admin)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dsn = func(user, db string) string {
+		return fmt.Sprintf("host=%s port=%d user=%s password=pgbot_mt dbname=%s sslmode=prefer", cfg.Host, cfg.Port, user, db)
+	}
+	exec(t, admin, `DROP DATABASE IF EXISTS pgbot_mt_a WITH (FORCE)`, `DROP DATABASE IF EXISTS pgbot_mt_b WITH (FORCE)`,
+		`DROP ROLE IF EXISTS pgbot_mt_ro`, `DROP ROLE IF EXISTS pgbot_mt_app`,
+		`CREATE ROLE pgbot_mt_ro LOGIN PASSWORD 'pgbot_mt'`, `GRANT pg_monitor TO pgbot_mt_ro`,
+		`CREATE ROLE pgbot_mt_app LOGIN PASSWORD 'pgbot_mt'`,
+		`CREATE DATABASE pgbot_mt_a OWNER pgbot_mt_app`, `CREATE DATABASE pgbot_mt_b OWNER pgbot_mt_app`)
+	t.Cleanup(func() {
+		exec(t, admin, `DROP DATABASE IF EXISTS pgbot_mt_a WITH (FORCE)`, `DROP DATABASE IF EXISTS pgbot_mt_b WITH (FORCE)`,
+			`DROP ROLE IF EXISTS pgbot_mt_ro`, `DROP ROLE IF EXISTS pgbot_mt_app`)
+	})
+	c := open(t, admin, "pgbot_mt_a")
+	if _, err := c.Exec(context.Background(), `CREATE EXTENSION pg_stat_statements`); err != nil {
+		t.Fatal(err)
+	}
+	return admin, dsn
+}
+
+func open(t *testing.T, dsn, db string) *pggo.Conn {
+	t.Helper()
+	cfg, err := pggo.ParseConfig(dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if db != "" {
+		cfg.Database = db
+	}
+	c, err := pggo.ConnectConfig(context.Background(), cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { c.Close() })
+	return c
+}
+
+func exec(t *testing.T, dsn string, stmts ...string) {
+	t.Helper()
+	c := open(t, dsn, "")
+	defer c.Close()
+	for _, s := range stmts {
+		if _, err := c.Exec(context.Background(), s); err != nil {
+			t.Fatalf("%.40s: %v", s, err)
+		}
+	}
+}
+
+func start(t *testing.T, dsn string, sinks ...sampler.Sink) (stop func()) {
+	t.Helper()
+	s, err := sampler.New(sampler.Config{Mode: "custom", CollectorID: "test", Sinks: sinks,
+		Cadence:     sampler.Cadence{Activity: time.Second, Throughput: 2 * time.Second, Statements: 2 * time.Second, Relations: 5 * time.Second},
+		Fingerprint: func(*conn.Target) string { return "fp" },
+		Connect: func(ctx context.Context) (*conn.Target, error) {
+			return conn.ConnectLimited(ctx, dsn, conn.Limits{MaxConns: sampler.PoolSize, StatementTimeout: sampler.QueryLimit})
+		}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan error, 1)
+	go func() { done <- s.Run(ctx) }()
+	return func() {
+		cancel()
+		if err := <-done; err != nil {
+			t.Errorf("run: %v", err)
+		}
+	}
+}
+
+// One database is watched by a restricted role while its neighbour is busy: the
+// blocking chain survives its sessions, and nothing of the neighbour, no literal
+// and no statement of PGBot itself reaches the output or the disk.
+func TestIntegration_collectsOneDatabasePrivately(t *testing.T) {
+	_, dsn := lab(t)
+	appA, appB := dsn("pgbot_mt_app", "pgbot_mt_a"), dsn("pgbot_mt_app", "pgbot_mt_b")
+	exec(t, appA, `CREATE TABLE accounts (id int PRIMARY KEY, note text)`, `INSERT INTO accounts SELECT g, 'x' FROM generate_series(1, 3) g`)
+	exec(t, appB, `CREATE TABLE neighbour_canary (id int, note text)`)
+
+	dir := t.TempDir()
+	path := filepath.Join(dir, "history.db")
+	hist, err := history.Open(path, history.Limits{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	cap := &capture{}
+	stop := start(t, dsn("pgbot_mt_ro", "pgbot_mt_a"), hist, cap)
+	time.Sleep(1500 * time.Millisecond)
+
+	ctx := context.Background()
+	a, b, c, busy, other := open(t, appA, ""), open(t, appA, ""), open(t, appA, ""), open(t, appA, ""), open(t, appB, "")
+	for _, s := range []string{`BEGIN`, `UPDATE accounts SET note = 'canary-a-literal' WHERE id = 1`} {
+		if _, err := a.Exec(ctx, s); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var wg sync.WaitGroup
+	wg.Add(4)
+	go func() {
+		defer wg.Done()
+		for _, s := range []string{`BEGIN`, `UPDATE accounts SET note = 'canary-a-literal' WHERE id = 2`, `UPDATE accounts SET note = 'canary-a-literal' WHERE id = 1`, `ROLLBACK`} {
+			_, _ = b.Exec(ctx, s)
+		}
+	}()
+	go func() {
+		defer wg.Done()
+		time.Sleep(500 * time.Millisecond)
+		_, _ = c.Exec(ctx, `UPDATE accounts SET note = 'canary-a-literal' WHERE id = 2`)
+	}()
+	go func() {
+		defer wg.Done()
+		for i := 0; i < 200; i++ {
+			_, _ = busy.Exec(ctx, fmt.Sprintf(`SELECT count(*) /* canary-a-literal */ FROM accounts WHERE note <> 'canary-a-literal-%d'`, i))
+			time.Sleep(30 * time.Millisecond)
+		}
+	}()
+	go func() {
+		defer wg.Done()
+		for i := 0; i < 5; i++ {
+			_, _ = other.Exec(ctx, `SELECT pg_sleep(1), 'canary-b-literal' FROM (SELECT count(*) FROM neighbour_canary) x`)
+		}
+	}()
+	time.Sleep(5 * time.Second)
+	if _, err := a.Exec(ctx, `ROLLBACK`); err != nil {
+		t.Fatal(err)
+	}
+	wg.Wait()
+	for _, x := range []*pggo.Conn{a, b, c} {
+		x.Close() // the evidence must outlive the sessions
+	}
+	time.Sleep(3 * time.Second)
+	stop()
+
+	r, err := hist.Report(history.Options{From: time.Now().Add(-5 * time.Minute), To: time.Now()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var chain *history.BlockChain
+	for i := range r.Blocking {
+		if r.Blocking[i].Waiters == 2 {
+			chain = &r.Blocking[i]
+		}
+	}
+	if chain == nil {
+		t.Fatalf("no C → B → A chain in %+v", r.Blocking)
+	}
+	root := chain.Root
+	if root.State != "idle in transaction" || len(root.Waiters) != 1 || len(root.Waiters[0].Waiters) != 1 || !strings.Contains(root.LastSeenSQL, "UPDATE accounts") {
+		t.Errorf("chain root %+v", root)
+	}
+	if r.Load == nil || r.Load.AAS == nil || *r.Load.AAS <= 0 || r.Waits[0].Class != "Lock" {
+		t.Errorf("load %+v waits %+v", r.Load, r.Waits)
+	}
+	found := false
+	for _, q := range r.Queries.Top {
+		found = found || strings.HasPrefix(q.Text, "SELECT count(*)") && q.Calls > 100
+	}
+	if !found {
+		t.Errorf("the application's own statement is missing: %+v", r.Queries.Top)
+	}
+
+	report, _ := json.Marshal(r)
+	out := map[string][]byte{"history": report}
+	for i, b := range cap.bs {
+		if err := b.Validate(); err != nil {
+			t.Errorf("batch %d: %v", i, err)
+		}
+		raw, _ := json.Marshal(b)
+		out["ndjson"] = append(out["ndjson"], raw...)
+	}
+	hist.Close()
+	files, _ := filepath.Glob(filepath.Join(dir, "*"))
+	for _, f := range files {
+		raw, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		out[filepath.Base(f)] = raw
+	}
+	for name, raw := range out {
+		if len(raw) == 0 && !strings.Contains(name, "-") {
+			t.Errorf("%s is empty: the check would prove nothing", name)
+		}
+		for _, bad := range []string{"canary-a", "canary-b", "neighbour_canary", "pgbot_mt_b", "pgbot_mt_app", "pgbot_mt_ro", "/* pgbot", "pg_stat_activity", "127.0.0.1"} {
+			if strings.Contains(string(raw), bad) {
+				t.Errorf("%s contains %q", name, bad)
+			}
+		}
+	}
+}
+
+// A role that cannot see other sessions must not report an idle database.
+func TestIntegration_hiddenSessionsAreNotIdle(t *testing.T) {
+	admin, dsn := lab(t)
+	exec(t, admin, `REVOKE pg_monitor FROM pgbot_mt_ro`)
+	busy := open(t, dsn("pgbot_mt_app", "pgbot_mt_a"), "")
+	go func() { _, _ = busy.Exec(context.Background(), `SELECT pg_sleep(4)`) }()
+	cap := &capture{}
+	stop := start(t, dsn("pgbot_mt_ro", "pgbot_mt_a"), cap)
+	time.Sleep(3500 * time.Millisecond)
+	stop()
+	if len(cap.bs) == 0 {
+		t.Fatal("no batch")
+	}
+	for _, b := range cap.bs {
+		if b.Coverage.CoveredSeconds > 0 {
+			t.Errorf("claimed %vs of coverage without being able to see sessions", b.Coverage.CoveredSeconds)
+		}
+		if len(b.Collectors) == 0 || b.Collectors[0].Status != telemetry.StatusDenied {
+			t.Errorf("status %+v", b.Collectors)
+		}
+	}
+}

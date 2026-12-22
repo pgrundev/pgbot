@@ -46,6 +46,7 @@ type Target struct {
 	// poolCfg rebuilds the pool smaller when the server has fewer free
 	// connection slots than maxConns (see Warm).
 	poolCfg pggo.PoolConfig
+	pins    []sessionPin
 }
 
 const maxConns = 4
@@ -61,7 +62,7 @@ func Connect(ctx context.Context, connString string) (*Target, error) {
 // the connString supplies host/auth/TLS and `database` names which database on
 // that server to inspect. Empty database keeps the connString's own.
 func ConnectDB(ctx context.Context, connString, database string) (*Target, error) {
-	return connect(ctx, connString, database, "")
+	return connect(ctx, connString, database, "", Limits{})
 }
 
 // ConnectDBAt is ConnectDB with the host overridden as well (for
@@ -69,10 +70,41 @@ func ConnectDB(ctx context.Context, connString, database string) (*Target, error
 // which cluster member to reach. The TLS server name follows the host, so
 // sslmode=verify-full validates that member's own certificate.
 func ConnectDBAt(ctx context.Context, connString, database, host string) (*Target, error) {
-	return connect(ctx, connString, database, host)
+	return connect(ctx, connString, database, host, Limits{})
 }
 
-func connect(ctx context.Context, connString, database, host string) (*Target, error) {
+// Limits tightens a connection for a long-running caller. Zero values keep the
+// one-shot defaults (4 connections, 15 s statement_timeout).
+type Limits struct {
+	MaxConns         int
+	StatementTimeout time.Duration
+}
+
+// ConnectLimited is Connect for `pgbot monitor run`: a smaller pool and a
+// shorter statement_timeout, because its queries never stop coming.
+func ConnectLimited(ctx context.Context, connString string, l Limits) (*Target, error) {
+	return connect(ctx, connString, "", "", l)
+}
+
+// pins are sessionPins with this caller's statement_timeout.
+func (l Limits) pins() []sessionPin {
+	if l.StatementTimeout <= 0 {
+		return sessionPins
+	}
+	out := append([]sessionPin(nil), sessionPins...)
+	for i := range out {
+		if out[i].name == "statement_timeout" {
+			out[i].value = fmt.Sprintf("'%dms'", l.StatementTimeout.Milliseconds())
+		}
+	}
+	return out
+}
+
+func connect(ctx context.Context, connString, database, host string, limits Limits) (*Target, error) {
+	size := maxConns
+	if limits.MaxConns > 0 {
+		size = limits.MaxConns
+	}
 	cfg, err := pggo.ParseConfig(connString)
 	if err != nil {
 		return nil, fmt.Errorf("parse connection string: %w", err)
@@ -122,7 +154,7 @@ func connect(ctx context.Context, connString, database, host string) (*Target, e
 	self.add(probePID)
 	poolCfg := pggo.PoolConfig{
 		Config:          cfg,
-		MaxConns:        maxConns,
+		MaxConns:        size,
 		MaxConnLifetime: 5 * time.Minute,
 		AfterConnect: func(ctx context.Context, c *pggo.Conn) error {
 			if pooler.SharedSessions {
@@ -130,7 +162,7 @@ func connect(ctx context.Context, connString, database, host string) (*Target, e
 				self.add(c.PID())
 				return nil
 			}
-			if err := applySessionSetup(ctx, c, caps); err != nil {
+			if err := applySessionSetup(ctx, c, caps, limits.pins()); err != nil {
 				return err
 			}
 			self.add(c.PID())
@@ -141,7 +173,7 @@ func connect(ctx context.Context, connString, database, host string) (*Target, e
 		},
 	}
 	pool := pggo.NewPool(poolCfg)
-	return &Target{Pool: pool, Caps: caps, Pooler: pooler, self: self, poolCfg: poolCfg}, nil
+	return &Target{Pool: pool, Caps: caps, Pooler: pooler, self: self, poolCfg: poolCfg, pins: limits.pins()}, nil
 }
 
 func (t *Target) Close() {
@@ -162,9 +194,13 @@ func (t *Target) Warm(ctx context.Context) {
 	if t.Pool == nil {
 		return
 	}
-	held := make([]*pggo.PoolConn, 0, maxConns)
+	size := maxConns
+	if t.poolCfg.MaxConns > 0 {
+		size = t.poolCfg.MaxConns // acquiring more than the pool holds would block
+	}
+	held := make([]*pggo.PoolConn, 0, size)
 	var lastErr error
-	for i := 0; i < maxConns; i++ {
+	for i := 0; i < size; i++ {
 		c, err := t.Pool.Acquire(ctx)
 		if err != nil {
 			lastErr = err
@@ -179,12 +215,13 @@ func (t *Target) Warm(ctx context.Context) {
 	// the pool opened: shrink the pool to what opened, so collectors queue on
 	// pgbot's own connections instead of each failing with "remaining connection
 	// slots are reserved" — and pgbot asks for no more slots than it holds.
-	if n := len(held); n > 0 && n < maxConns && t.poolCfg.Config != nil && isOutOfSlots(lastErr) {
+	if n := len(held); n > 0 && n < size && t.poolCfg.Config != nil && isOutOfSlots(lastErr) {
 		cfg := t.poolCfg
 		cfg.MaxConns = n
 		old := t.Pool
 		t.Pool = pggo.NewPool(cfg)
 		old.Close()
+		t.poolCfg.MaxConns = n
 		fmt.Fprintf(os.Stderr, "pgbot: the server has no free connection slots beyond %d for this role; running with %d connection(s)\n", n, n)
 	}
 }
@@ -202,12 +239,14 @@ func isOutOfSlots(err error) bool {
 // configuration must look past these: pg_settings.setting and current_setting()
 // otherwise show THIS session's pinned values, not the database's (e.g.
 // statement_timeout=15s on a server that has none).
-var sessionPins = []struct{ name, value string }{
+var sessionPins = []sessionPin{
 	{"statement_timeout", "'15s'"},
 	{"lock_timeout", "'2s'"},
 	{"idle_in_transaction_session_timeout", "'10s'"},
 	{"default_transaction_read_only", "on"},
 }
+
+type sessionPin struct{ name, value string }
 
 // UnpinLocal reverts pgbot's session pins for the current transaction only
 // (SET LOCAL … = DEFAULT restores the server/database/role value the session would
@@ -228,9 +267,9 @@ func UnpinLocal(ctx context.Context, tx *pggo.Tx) error {
 // applySessionSetup pins every physical connection. statement_timeout and
 // lock_timeout are mandatory: pgbot must never become the incident it was
 // invoked to diagnose.
-func applySessionSetup(ctx context.Context, c *pggo.Conn, caps Capabilities) error {
+func applySessionSetup(ctx context.Context, c *pggo.Conn, caps Capabilities, pins []sessionPin) error {
 	stmts := []string{"SET application_name = 'pgbot'"}
-	for _, p := range sessionPins {
+	for _, p := range pins {
 		stmts = append(stmts, "SET "+p.name+" = "+p.value)
 	}
 	for _, s := range stmts {
@@ -356,7 +395,7 @@ func (t *Target) ReadOnlyTx(ctx context.Context, fn func(*pggo.Tx) error) error 
 	}
 	if t.Pooler.SharedSessions {
 		// No session pins behind a pooler: the same limits, for this transaction only.
-		for _, p := range sessionPins {
+		for _, p := range t.pins {
 			if p.name == "default_transaction_read_only" {
 				continue // BEGIN READ ONLY already
 			}
