@@ -41,7 +41,8 @@ type spool struct {
 
 type entry struct {
 	name  string
-	start time.Time
+	start time.Time // source clock
+	since time.Time // waiting here since then, this machine's clock
 	size  int64
 }
 
@@ -69,7 +70,7 @@ func (s *spool) list() (out []entry, total int64, err error) {
 			continue // sent a moment ago
 		}
 		ms, _ := strconv.ParseInt(m[1], 10, 64)
-		out = append(out, entry{name: f.Name(), start: time.UnixMilli(ms), size: st.Size()})
+		out = append(out, entry{name: f.Name(), start: time.UnixMilli(ms), since: st.ModTime(), size: st.Size()})
 		total += st.Size()
 	}
 	// After a crash both forms can exist; ".json" sorts first and counts.
@@ -100,7 +101,7 @@ func (s *spool) enforce(now time.Time) (dropped int64, err error) {
 		return 0, err
 	}
 	for _, e := range all {
-		if total <= s.maxBytes && now.Sub(e.start) <= s.maxAge {
+		if total <= s.maxBytes && now.Sub(e.since) <= s.maxAge {
 			break
 		}
 		s.remove(e)
@@ -138,7 +139,8 @@ func (s *spool) freeze(e entry, stamp func(*telemetry.Batch)) (id string, body [
 	if err := s.write(e.base()+extFrozen, raw); err != nil {
 		return "", nil, err
 	}
-	_ = os.Remove(filepath.Join(s.dir, e.base()+extNew)) // left over, it is ignored
+	_ = os.Chtimes(filepath.Join(s.dir, e.base()+extFrozen), e.since, e.since) // it has waited since then
+	_ = os.Remove(filepath.Join(s.dir, e.base()+extNew))                       // left over, it is ignored
 	return b.BatchID, raw, nil
 }
 

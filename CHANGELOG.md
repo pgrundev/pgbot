@@ -45,6 +45,8 @@ or the base report. The new failures are real.
 - A jump of the local clock no longer deletes the collected history as expired.
 - Load is no longer counted twice when the database server's clock is set back.
 - A correction of the collector machine's clock no longer produces a batch in the future.
+- `--push`: batches of a database whose clock is minutes behind were all marked as late,
+  which receivers ignore for alerts, and dropped when it was a day behind.
 - Text, SARIF and JUnit name the objects of a finding, up to ten. With
   `--fail-on-new` they name and count only the new ones: "1 new foreign key(s)
   without a supporting index, new: public.refunds" instead of "2 foreign key(s)"

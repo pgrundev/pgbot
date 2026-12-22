@@ -198,6 +198,15 @@ func TestOutageAcrossRestart(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	// old-1 has waited for long; old-2 had its first attempt at once.
+	waiting, _ := filepath.Glob(filepath.Join(dir, "fp", "*zz-000000000009.new.gz"))
+	if len(waiting) != 1 {
+		t.Fatal(waiting)
+	}
+	if err := os.Chtimes(waiting[0], now.Add(-20*time.Minute), now.Add(-20*time.Minute)); err != nil {
+		t.Fatal(err)
+	}
+
 	r.mu.Lock()
 	r.answers, r.got = nil, nil
 	r.mu.Unlock()
@@ -213,7 +222,7 @@ func TestOutageAcrossRestart(t *testing.T) {
 	}
 	for _, a := range got {
 		var b telemetry.Batch
-		if json.Unmarshal(a.body, &b); b.Backfill != strings.HasPrefix(a.id, "old") {
+		if json.Unmarshal(a.body, &b); b.Backfill != (a.id == "old-1") {
 			t.Errorf("%s: backfill %v", a.id, b.Backfill)
 		}
 	}
@@ -311,8 +320,18 @@ func TestSpoolLimitsDropOldestAndSaySo(t *testing.T) {
 		t.Errorf("the newest batch was lost: %s", ids(got))
 	}
 	old, _ := pusher(t, r.URL+"/base", t.TempDir(), func(c *Config) { c.MaxAge = time.Hour })
+	ancient, err := openSpool(filepath.Join(old.cfg.Dir, "fp"), 1<<20, 24*time.Hour)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ancient.add(batch("ancient", "e", 1, now).Batch, now); err != nil {
+		t.Fatal(err)
+	}
+	all, _, _ := ancient.list()
+	if err := os.Chtimes(filepath.Join(ancient.dir, all[0].name), now.Add(-2*time.Hour), now.Add(-2*time.Hour)); err != nil {
+		t.Fatal(err)
+	}
 	start(t, old)
-	_ = old.Write(context.Background(), batch("ancient", "e", 1, now.Add(-2*time.Hour)))
 	waitFor(t, old, "expired", func(s Status) bool { return s.Dropped == 1 && s.Waiting == 0 })
 }
 
@@ -346,4 +365,28 @@ func TestConfigIsStrict(t *testing.T) {
 	start(t, p)
 	_ = p.Write(context.Background(), batch("b", "e", 1, time.Now()))
 	waitFor(t, p, "distrusted", func(s Status) bool { return s.State == "misconfigured" && strings.Contains(s.LastError, "certificate") })
+}
+
+// A batch is late when it waited here, not when the database's clock differs from
+// this machine's. Receivers ignore late batches for alerts.
+func TestLateMeansWaitedNotAnotherClock(t *testing.T) {
+	r := newReceiver(t)
+	p, _ := pusher(t, r.URL+"/base", t.TempDir(), nil)
+	start(t, p)
+	_ = p.Write(context.Background(), batch("slow-clock", "e", 1, time.Now().Add(-48*time.Hour)))
+	waitFor(t, p, "sent", func(s Status) bool { return s.Sent+s.Dropped == 1 })
+	if s := p.Status(); s.Dropped != 0 {
+		t.Fatalf("dropped a batch that never waited: %+v", s)
+	}
+	if b := decode(t, r.attempts()[0]); b.Backfill {
+		t.Error("a batch sent at once is marked as backfill")
+	}
+}
+
+func decode(t *testing.T, a attempt) (b telemetry.Batch) {
+	t.Helper()
+	if err := json.Unmarshal(a.body, &b); err != nil {
+		t.Fatal(err)
+	}
+	return b
 }

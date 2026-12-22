@@ -29,7 +29,9 @@ import (
 // batchesPath is appended to the configured base address.
 const batchesPath = "/v1/collector/batches"
 
-// lateAfter is the age at which a batch first sent now is marked as backfill.
+// lateAfter is how long a batch may wait before its first attempt without being
+// marked as backfill. The wait counts, not the batch's age: the database's clock
+// may differ from this machine's.
 const lateAfter = 5 * time.Minute
 
 // Config says where batches go.
@@ -332,7 +334,7 @@ func (p *Pusher) attempt(ctx context.Context, e entry) outcome {
 	id, body, err := p.spool.freeze(e, func(b *telemetry.Batch) {
 		stamped = true
 		b.SentAt = time.Now().UTC()
-		b.Backfill = b.Backfill || time.Since(b.End) > lateAfter
+		b.Backfill = b.Backfill || time.Since(e.since) > lateAfter
 		b.Coverage.DroppedBatches += unsaid
 	})
 	switch {
