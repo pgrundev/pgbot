@@ -34,6 +34,43 @@ func main() {
 	// separate commands. No two pgbot commands differ only by case.
 	cobra.EnableCaseInsensitive = true
 
+	root := newRootCmd()
+
+	// --ssh-tunnel is global: every command that takes a connection can need it,
+	// and it changes only HOW the DSN is reached, never what is inspected.
+	var sshTunnel string
+	root.PersistentFlags().StringVar(&sshTunnel, "ssh-tunnel", "",
+		"reach the database through this SSH jump host ([user@]host[:port]; a bare alias is resolved via ~/.ssh/config)")
+
+	// enteredRun distinguishes a malformed invocation (bad flags/args/unknown
+	// command — cobra fails before PersistentPreRun) from an execution failure
+	// (a handler ran and returned an error). B5's --fail-on makes exit codes a
+	// public interface, so the two must not share code 3.
+	enteredRun := false
+	root.PersistentPreRun = func(*cobra.Command, []string) {
+		enteredRun = true
+		if sshTunnel == "" {
+			sshTunnel = os.Getenv(conn.SSHTunnelEnv)
+		}
+		conn.SetSSHTunnel(sshTunnel)
+	}
+
+	if err := root.ExecuteContext(ctx); err != nil {
+		fmt.Fprintln(os.Stderr, "pgbot: "+err.Error())
+		// 64 — the invocation was malformed: cobra failed before a handler ran
+		// (bad flags/args/command), OR a handler rejected a flag VALUE (tagged
+		// usageError). 3 otherwise — a real connection/execution failure. The
+		// finding-based codes (1 warn, 2 critical) are set by handlers directly.
+		var ue usageError
+		if !enteredRun || errors.As(err, &ue) {
+			os.Exit(exitUsage)
+		}
+		os.Exit(exitFailure)
+	}
+}
+
+// newRootCmd is the whole command tree. docs/reference.md lists it.
+func newRootCmd() *cobra.Command {
 	root := &cobra.Command{
 		Use:           "pgbot",
 		Short:         "In-database observability for PostgreSQL",
@@ -70,38 +107,7 @@ func main() {
 	root.AddCommand(newMonitorCmd())
 	root.AddCommand(newHistoryCmd())
 	root.AddCommand(newAnalyzeCmd(), newEvaluateCmd(), newPlanCmd(), newWorkbookCmd(), newVerifyCmd(), newPromptCmd())
-
-	// --ssh-tunnel is global: every command that takes a connection can need it,
-	// and it changes only HOW the DSN is reached, never what is inspected.
-	var sshTunnel string
-	root.PersistentFlags().StringVar(&sshTunnel, "ssh-tunnel", "",
-		"reach the database through this SSH jump host ([user@]host[:port]; a bare alias is resolved via ~/.ssh/config)")
-
-	// enteredRun distinguishes a malformed invocation (bad flags/args/unknown
-	// command — cobra fails before PersistentPreRun) from an execution failure
-	// (a handler ran and returned an error). B5's --fail-on makes exit codes a
-	// public interface, so the two must not share code 3.
-	enteredRun := false
-	root.PersistentPreRun = func(*cobra.Command, []string) {
-		enteredRun = true
-		if sshTunnel == "" {
-			sshTunnel = os.Getenv(conn.SSHTunnelEnv)
-		}
-		conn.SetSSHTunnel(sshTunnel)
-	}
-
-	if err := root.ExecuteContext(ctx); err != nil {
-		fmt.Fprintln(os.Stderr, "pgbot: "+err.Error())
-		// 64 — the invocation was malformed: cobra failed before a handler ran
-		// (bad flags/args/command), OR a handler rejected a flag VALUE (tagged
-		// usageError). 3 otherwise — a real connection/execution failure. The
-		// finding-based codes (1 warn, 2 critical) are set by handlers directly.
-		var ue usageError
-		if !enteredRun || errors.As(err, &ue) {
-			os.Exit(exitUsage)
-		}
-		os.Exit(exitFailure)
-	}
+	return root
 }
 
 // usageError tags an error a handler raises for a bad flag VALUE (e.g.

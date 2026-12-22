@@ -23,7 +23,7 @@ import (
 // and `analyze --stdin` give the same findings and the same advice.
 func TestIntegration_analyzeParity(t *testing.T) {
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
-	dsn, db := fixtureDB(t, 150000, `CREATE EXTENSION pg_stat_statements`,
+	dsn, db := fixtureDB(t, 140000, `CREATE EXTENSION pg_stat_statements`,
 		`CREATE TABLE orders (id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, customer_id int NOT NULL, note text) WITH (autovacuum_enabled = false)`,
 		`INSERT INTO orders (customer_id, note) SELECT g%20000, repeat(md5(g::text),3) FROM generate_series(1,200000) g`,
 		`CREATE INDEX orders_note ON orders(md5(note))`, `CREATE INDEX orders_note2 ON orders(md5(note))`,
@@ -106,7 +106,7 @@ func TestIntegration_analyzeParity(t *testing.T) {
 // A role that may see little must not make the database look healthy.
 func TestIntegration_blindRoleIsNotHealthy(t *testing.T) {
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
-	dsn, db := fixtureDB(t, 150000, `CREATE EXTENSION pg_stat_statements`, `CREATE TABLE t (id bigint PRIMARY KEY)`)
+	dsn, db := fixtureDB(t, 140000, `CREATE EXTENSION pg_stat_statements`, `CREATE TABLE t (id bigint PRIMARY KEY)`)
 	role := fmt.Sprintf("pgbot_blind_%d", time.Now().UnixNano())
 	ctx := context.Background()
 	if _, err := db.Exec(ctx, `CREATE ROLE `+role+` LOGIN PASSWORD 'blind'`); err != nil {

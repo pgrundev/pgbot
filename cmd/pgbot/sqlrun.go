@@ -151,6 +151,9 @@ func executeSQLRun(ctx context.Context, connString, input string, f sqlRunFlags)
 	}
 	// Always roll back: nothing here may persist, not even a SET.
 	defer func() { _ = tx.Rollback(context.Background()) }()
+	if err := conn.RestoreJIT(ctx, tx); err != nil {
+		return out, fmt.Errorf("prepare session: %w", err)
+	}
 	for _, s := range []string{
 		fmt.Sprintf("SET LOCAL statement_timeout = %d", f.timeout.Milliseconds()),
 		"SET LOCAL lock_timeout = 5000",

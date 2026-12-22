@@ -107,3 +107,30 @@ func TestIntegration_planningRunsNoUserFunction(t *testing.T) {
 		t.Errorf("%v %+v", err, got.NotPlanned)
 	}
 }
+
+// `sql explain` plans on every version, so its refusal is shown on every version,
+// without an extension.
+func TestIntegration_sqlExplainRunsNoUserFunction(t *testing.T) {
+	dsn, _ := fixtureDB(t, 140000, `CREATE TABLE t AS SELECT g AS id FROM generate_series(1,100) g`, `CREATE SEQUENCE s`,
+		`CREATE FUNCTION counted(int) RETURNS int LANGUAGE plpgsql IMMUTABLE AS $$BEGIN RAISE EXCEPTION 'FUNCTION RAN'; END$$`,
+		`CREATE FUNCTION counted_stable(int) RETURNS int LANGUAGE plpgsql STABLE AS $$BEGIN RAISE EXCEPTION 'FUNCTION RAN'; END$$`)
+	ctx := context.Background()
+	target, err := conn.Connect(ctx, dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer target.Close()
+	for query, refused := range map[string]string{
+		"SELECT id FROM t WHERE id = counted(5)":            "public.counted",
+		"SELECT id FROM t WHERE id = public.\"counted\"(5)": "public.counted",
+		"SELECT id FROM t WHERE id = counted_stable(5)":     "public.counted_stable",
+		"SELECT id FROM t WHERE counted(id) = 1":            "",
+		"SELECT id FROM t WHERE id = abs(-5)":               "",
+	} {
+		_, _, err := plan.Fetch(ctx, target, query)
+		var runs *advisor.RunsFunctionError
+		if got := errors.As(err, &runs); got != (refused != "") || got && runs.Name != refused || !got && err != nil {
+			t.Errorf("%s: %v, want a refusal for %q", query, err, refused)
+		}
+	}
+}

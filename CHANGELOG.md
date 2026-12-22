@@ -15,6 +15,12 @@ separately by `model.SchemaVersion` (currently 1.8.0).
 - Batches carry `pg_connections_usable` and `backend_type` of sessions that are no clients.
   A receiver that checks metric names must know the new one before collectors are updated.
 
+### Changed: faster on large schemas
+- pgbot's own catalog queries run with `jit = off`. On 5,000 tables PostgreSQL spent more
+  time compiling them than running them: an inspection's work beyond its sampling window
+  fell from 1.6 to 0.9 seconds. Statements of `pgbot sql run` keep the server's setting.
+- `docs/reference.md` lists every command, MCP tool, finding, advice, incident rule and metric.
+
 ### Changed severity
 - `blocking_chains` was `critical` for a wait of any length. It is now `info` below 30
   seconds, `warn` from there on or when the wait is not known, and `critical` from 5

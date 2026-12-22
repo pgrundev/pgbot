@@ -53,6 +53,11 @@ func fixtureDB(t *testing.T, minVersion int, stmts ...string) (dsn string, admin
 		t.Fatalf("fixture connect: %v", err)
 	}
 	t.Cleanup(func() { _ = admin.Close() })
+	if version < 150000 { // there a session reports its counters by itself, at most twice a second
+		if _, err := admin.Exec(ctx, `CREATE FUNCTION pg_stat_force_next_flush() RETURNS void LANGUAGE sql AS 'SELECT pg_sleep(1)'`); err != nil {
+			t.Fatal(err)
+		}
+	}
 	for _, s := range stmts {
 		if _, err := admin.Exec(ctx, s); err != nil {
 			if strings.Contains(s, "CREATE EXTENSION") && strings.Contains(err.Error(), "is not available") {

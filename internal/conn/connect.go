@@ -265,7 +265,22 @@ func UnpinLocal(ctx context.Context, tx *pggo.Tx) error {
 			return fmt.Errorf("unpin %s: %w", p.name, err)
 		}
 	}
-	return nil
+	return RestoreJIT(ctx, tx)
+}
+
+// jitOff keeps PostgreSQL from compiling pgbot's catalog queries. Their estimated
+// cost grows with the number of tables, so a large schema crosses jit_above_cost,
+// and compiling then takes longer than the queries themselves. Results are the same.
+const jitOff = "jit = off"
+
+func (c Capabilities) hasJIT() bool { return c.VersionNum >= 110000 }
+
+// RestoreJIT gives the current transaction the server's own setting back: for a
+// statement of the user, and to read the configuration. It has no effect on a
+// server without JIT.
+func RestoreJIT(ctx context.Context, tx *pggo.Tx) error {
+	_, err := tx.Exec(ctx, Tag("SELECT set_config(name, reset_val, true) FROM pg_settings WHERE name = 'jit'"))
+	return err
 }
 
 // applySessionSetup pins every physical connection. statement_timeout and
@@ -280,6 +295,9 @@ func applySessionSetup(ctx context.Context, c *pggo.Conn, caps Capabilities, pin
 		if _, err := c.Exec(ctx, s); err != nil {
 			return fmt.Errorf("session setup %q: %w", s, err)
 		}
+	}
+	if caps.hasJIT() {
+		_, _ = c.Exec(ctx, "SET "+jitOff) // only faster: never a reason to fail
 	}
 	// PG15+ only. Without it, stats views are cached for the transaction's
 	// lifetime and a double-sample inside one transaction would read identical
@@ -406,6 +424,12 @@ func (t *Target) ReadOnlyTx(ctx context.Context, fn func(*pggo.Tx) error) error 
 			if _, err := tx.Exec(ctx, "SET LOCAL "+p.name+" = "+p.value); err != nil {
 				_ = tx.Rollback(context.Background())
 				return fmt.Errorf("pin %s: %w", p.name, err)
+			}
+		}
+		if t.Caps.hasJIT() {
+			if _, err := tx.Exec(ctx, "SET LOCAL "+jitOff); err != nil {
+				_ = tx.Rollback(context.Background())
+				return fmt.Errorf("pin jit: %w", err)
 			}
 		}
 	}

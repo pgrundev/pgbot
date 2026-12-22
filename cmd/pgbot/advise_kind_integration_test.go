@@ -59,7 +59,7 @@ func repeat(t *testing.T, c *pggo.Conn, n int, sql string, arg func(i int) any) 
 // One database with a real workload: what deserves an index gets one proposal,
 // and everything that only looks suspicious stays quiet.
 func TestIntegration_indexAdvisorOnRealWorkload(t *testing.T) {
-	dsn, db := fixtureDB(t, 150000, `CREATE EXTENSION pg_stat_statements`,
+	dsn, db := fixtureDB(t, 140000, `CREATE EXTENSION pg_stat_statements`,
 		`CREATE TABLE orders (id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, customer_id int NOT NULL, ref text NOT NULL,
 			status text NOT NULL, region int NOT NULL, note text, CONSTRAINT orders_ref_key UNIQUE (ref))`,
 		`INSERT INTO orders (customer_id, ref, status, region, note)
@@ -227,7 +227,7 @@ func TestIntegration_queryRegressions(t *testing.T) {
 }
 
 func TestIntegration_vacuumAdvisor(t *testing.T) {
-	dsn, db := fixtureDB(t, 150000,
+	dsn, db := fixtureDB(t, 140000,
 		`CREATE TABLE churn (id int, v int)`, `INSERT INTO churn SELECT g, 0 FROM generate_series(1,100000) g`,
 		`CREATE TABLE patient (id int, v int) WITH (autovacuum_vacuum_scale_factor = 5)`, `INSERT INTO patient SELECT g, 0 FROM generate_series(1,100000) g`,
 		`CREATE TABLE off (id int, v int) WITH (autovacuum_enabled = false)`, `INSERT INTO off SELECT g, 0 FROM generate_series(1,100000) g`,
@@ -271,7 +271,7 @@ func TestIntegration_vacuumAdvisor(t *testing.T) {
 // Through the real store: the foreign key advice is folded into the wider index
 // and returns once that one is dismissed.
 func TestIntegration_foreignKeyAdviceReturnsAfterDismissal(t *testing.T) {
-	dsn, db := fixtureDB(t, 150000, `CREATE EXTENSION pg_stat_statements`,
+	dsn, db := fixtureDB(t, 140000, `CREATE EXTENSION pg_stat_statements`,
 		`CREATE TABLE customers (id int PRIMARY KEY)`, `INSERT INTO customers SELECT generate_series(1,20000)`,
 		`CREATE TABLE orders (id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, customer_id int NOT NULL CONSTRAINT orders_customer REFERENCES customers, created_at timestamptz NOT NULL, note text)`,
 		`INSERT INTO orders (customer_id, created_at, note) SELECT 1+g%20000, now() - g * interval '1 minute', repeat(md5(g::text),3) FROM generate_series(1,200000) g`,
