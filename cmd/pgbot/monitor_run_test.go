@@ -64,6 +64,7 @@ func TestCollectorRefusesUnclearOptions(t *testing.T) {
 	for want, f := range map[string]collectorFlags{
 		"nowhere to put":          {noHistory: true},
 		"not both":                {logs: logSourceFlags{file: "x", server: true}},
+		"--collector-id:":         {collectorID: "a b"},
 		"does not guess":          {host: "linux"},
 		"need --host":             {hostTarget: "x"},
 		"set the token in either": {push: pushTo("https://example.test"), spoolMB: 1},
@@ -113,5 +114,24 @@ func seedHistory(t *testing.T, key string, target telemetry.Target) {
 	}
 	if err := h.RememberConnection(key, target.Fingerprint); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// The status file explains a source that was never reached: without a target
+// there is no batch and no collector-*.json.
+func TestStatusFileBeforeTheFirstConnection(t *testing.T) {
+	t.Setenv("XDG_STATE_HOME", t.TempDir())
+	file := filepath.Join(t.TempDir(), "status.json")
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	if err := runCollector(ctx, "postgres://u:secret-canary@127.0.0.1:1/db", collectorFlags{mode: "eco", every: []string{"activity=1s"}, quiet: true, statusFile: file, collectorID: "sup-1"}); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(raw), telemetry.StatusUnreachable) || !strings.Contains(string(raw), `"collector_id": "sup-1"`) || strings.Contains(string(raw), "canary") {
+		t.Errorf("%s", raw)
 	}
 }

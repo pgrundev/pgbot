@@ -137,4 +137,10 @@ One collector runs per database and user account on a machine; a second one refu
 
 [`docs/examples/monitor`](examples/monitor) has a hardened systemd unit, a settings file
 and a Compose file. `--listen 127.0.0.1:9187` adds `/livez`, `/readyz` and `/status`, on
-loopback only.
+loopback only. `--status-file PATH` writes the same status to a file from the start and at
+every change, for a supervisor. `--collector-id NAME` keeps the name under which batches are
+sent when a supervisor replaces the process or its state directory.
+
+`--connect-socket PATH` sends every database connection through a Unix socket on which
+your own forwarder listens. The connection string still names the real host, and
+`sslmode=verify-full` still checks that name. PGBot never falls back to connecting directly.

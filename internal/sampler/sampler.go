@@ -89,6 +89,9 @@ type Config struct {
 	Logs       func(ctx context.Context, t *conn.Target) (LogResult, error)
 	Host       func(ctx context.Context) (*telemetry.HostSample, error)
 	Sinks      []Sink
+	// OnStatus is told when a category's health changes, also before the first
+	// connection, when there is no batch to carry it. It must not block.
+	OnStatus func(telemetry.CollectorStatus)
 	// OnBatch is told about every batch after the sinks ran.
 	OnBatch func(b *telemetry.Batch, sinkErr error)
 	Logf    func(format string, args ...any)
@@ -144,6 +147,7 @@ type Sampler struct {
 	edges     []telemetry.BlockEdge
 	queries   map[string]*telemetry.QueryDelta
 	texts     map[string]*stmtText
+	hidden    bool   // sessions of other roles were hidden from us; until the role may see them
 	role      uint32 // the role PGBot logs in with
 	hasIDs    bool   // the server computes query ids
 	logs      []telemetry.LogEvent
@@ -594,6 +598,9 @@ func (s *Sampler) setStatus(name, status, reason string) {
 			s.cfg.Logf("%s: %s %s", name, status, reason)
 		}
 		s.status[name] = telemetry.CollectorStatus{Name: name, Status: status, Reason: reason}
+		if s.cfg.OnStatus != nil {
+			s.cfg.OnStatus(s.status[name])
+		}
 	}
 }
 

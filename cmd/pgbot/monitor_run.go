@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
 	"sync"
@@ -44,6 +45,9 @@ type collectorFlags struct {
 	noStore         bool
 	storePath       string
 	listen          string
+	statusFile      string
+	connectSocket   string
+	collectorID     string
 	quiet           bool
 	logs            logSourceFlags
 	host            string
@@ -67,6 +71,9 @@ func (f *collectorFlags) register(fl *pflag.FlagSet) {
 	fl.BoolVar(&f.noStore, "no-store", false, "don't save the periodic inspection as an inspect baseline")
 	fl.StringVar(&f.storePath, "store", "", "baseline store of the periodic inspection (default as for inspect)")
 	fl.StringVar(&f.listen, "listen", "", "serve /livez, /readyz and /status on this loopback address, e.g. 127.0.0.1:9187")
+	fl.StringVar(&f.statusFile, "status-file", "", "also write the collector's status to this file, from the start and at every change")
+	fl.StringVar(&f.collectorID, "collector-id", "", "report under this name instead of a random one, so a receiver recognizes a replacement; only one collector at a time may use it")
+	fl.StringVar(&f.connectSocket, "connect-socket", "", "open every database connection through this Unix socket (a forwarder); TLS still checks the connection string's host")
 	f.logs.register(fl)
 	fl.StringVar(&f.logs.file, "log-file", "", "also read this server log: a file (with its rotated copies), directory or glob on this machine")
 	fl.BoolVar(&f.logs.server, "server-log", false, "also read the server log through the connection (needs EXECUTE on pg_read_binary_file)")
@@ -180,6 +187,8 @@ visible to other users of the machine.`,
 	return cmd
 }
 
+var collectorName = regexp.MustCompile(`^[A-Za-z0-9._-]{1,64}$`)
+
 func collectorConn(args []string) string {
 	return firstNonEmpty(argAt(args, 0), os.Getenv("DATABASE_URL"), os.Getenv("PGBOT_DATABASE_URL"), pgServiceFallback())
 }
@@ -209,6 +218,15 @@ func runCollector(ctx context.Context, connString string, f collectorFlags) erro
 	mode, cadence, err := f.cadence()
 	if err != nil {
 		return err
+	}
+	if f.collectorID != "" && !collectorName.MatchString(f.collectorID) {
+		return usageErrf("--collector-id: 1 to 64 letters, digits, dots, dashes or underscores")
+	}
+	if f.connectSocket != "" {
+		if conn.SSHTunnelActive() {
+			return usageErrf("use --connect-socket or --ssh-tunnel, not both")
+		}
+		conn.SetDialSocket(f.connectSocket)
 	}
 	key, err := connectionKey(connString)
 	if err != nil {
@@ -255,6 +273,9 @@ func runCollector(ctx context.Context, connString string, f collectorFlags) erro
 		}
 		cfg.Sinks = append(cfg.Sinks, hist)
 	}
+	if f.collectorID != "" {
+		cfg.CollectorID = f.collectorID
+	}
 	if f.ndjson {
 		cfg.Sinks = append(cfg.Sinks, ndjsonSink{})
 	}
@@ -287,7 +308,12 @@ func runCollector(ctx context.Context, connString string, f collectorFlags) erro
 		cfg.Sinks = append(cfg.Sinks, pusher)
 	}
 	tracker := sampler.NewTracker(sampler.Status{CollectorID: cfg.CollectorID, Version: version, Mode: mode})
-	cfg.OnBatch = tracker.Batch
+	cfg.OnBatch, cfg.OnStatus = tracker.Batch, tracker.Category
+	if f.statusFile != "" {
+		if err := tracker.Copy(f.statusFile); err != nil {
+			return usageErrf("--status-file: %v", err)
+		}
+	}
 	var unlock func()
 	defer func() {
 		if pusher != nil {

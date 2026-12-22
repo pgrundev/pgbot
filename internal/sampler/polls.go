@@ -169,14 +169,20 @@ func (s *Sampler) activity(ctx context.Context, every time.Duration) error {
 	s.gauge("pg_up", "", h.At, 1)
 	s.gauge("pg_connections_used", "", h.At, float64(h.Used))
 	s.gauge("pg_connections_max", "", h.At, float64(h.MaxConnections))
+	const hidden = "other roles' sessions are hidden; grant pg_monitor"
+	s.hidden = h.Masked > 0 || (s.hidden && !h.SeesAll)
 	if h.Masked > 0 {
 		// Other roles' sessions are hidden: load, states and waits are unknown,
 		// which must not be recorded as an idle database.
 		s.load.Break(h.At)
-		s.setStatus("activity", telemetry.StatusDenied, "other roles' sessions are hidden; grant pg_monitor")
+		s.setStatus("activity", telemetry.StatusDenied, hidden)
 		return nil
 	}
-	if blockErr != nil {
+	if s.hidden {
+		// Nobody else is connected right now, so this sample is complete. The
+		// problem is not solved by that.
+		s.setStatus("activity", telemetry.StatusDenied, hidden)
+	} else if blockErr != nil {
 		st, reason := classify(blockErr)
 		s.setStatus("activity", st, "lock graph: "+reason)
 	} else {

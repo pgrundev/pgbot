@@ -124,7 +124,11 @@ func connect(ctx context.Context, connString, database, host string, limits Limi
 	// the same path as the pool. Installing it here rather than rewriting the DSN
 	// to a local forward is what keeps sslmode= and .pgpass matching on the real
 	// hostname — see sshtunnel.go.
-	if dial := sshDialFunc(); dial != nil {
+	dial := sshDialFunc()
+	if dial == nil {
+		dial = socketDialFunc()
+	}
+	if dial != nil {
 		// pgGo never resolves the host itself: DialFunc receives host:port, so
 		// the SSH server resolves database hostnames.
 		cfg.DialFunc = dial

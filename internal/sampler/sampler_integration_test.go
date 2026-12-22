@@ -310,6 +310,51 @@ func TestIntegration_hiddenSessionsAreNotIdle(t *testing.T) {
 	}
 }
 
+// The refusal does not come and go with the sessions that are hidden; it ends
+// when the role may see them.
+func TestIntegration_missingPrivilegeIsSteady(t *testing.T) {
+	admin, dsn := lab(t)
+	exec(t, admin, `REVOKE pg_monitor FROM pgbot_mt_ro`)
+	busy := open(t, dsn("pgbot_mt_app", "pgbot_mt_a"), "")
+	seen := make(chan string, 100)
+	smp, err := sampler.New(sampler.Config{Mode: "custom", CollectorID: "test", Cadence: sampler.Cadence{Activity: time.Second},
+		Fingerprint: func(*conn.Target) string { return "fp" },
+		Connect: func(ctx context.Context) (*conn.Target, error) {
+			return conn.ConnectLimited(ctx, dsn("pgbot_mt_ro", "pgbot_mt_a"), conn.Limits{MaxConns: 2})
+		},
+		OnStatus: func(c telemetry.CollectorStatus) {
+			if c.Name == "activity" {
+				seen <- c.Status
+			}
+		}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan error, 1)
+	go func() { done <- smp.Run(ctx) }()
+	defer func() { cancel(); <-done }()
+	next := func(d time.Duration) string {
+		select {
+		case s := <-seen:
+			return s
+		case <-time.After(d):
+			return ""
+		}
+	}
+	if got := next(10 * time.Second); got != telemetry.StatusDenied {
+		t.Fatalf("got %q", got)
+	}
+	busy.Close()
+	if got := next(4 * time.Second); got != "" {
+		t.Errorf("alone in the database, the status became %q", got)
+	}
+	exec(t, admin, `GRANT pg_monitor TO pgbot_mt_ro`)
+	if got := next(10 * time.Second); got != telemetry.StatusOK {
+		t.Errorf("after the grant: %q", got)
+	}
+}
+
 // proxy forwards to the test server until it is cut.
 type proxy struct {
 	net.Listener

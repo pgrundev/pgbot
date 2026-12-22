@@ -983,6 +983,9 @@ needs a single extra grant, printed exactly when it's missing:
 GRANT EXECUTE ON FUNCTION pg_read_binary_file(text, bigint, bigint, boolean) TO pgbot_ro;
 ```
 
+Before PostgreSQL 17, `pg_monitor` may not call `pg_current_logfile()` either;
+pgbot then prints all the grants it needs.
+
 (`pgbot init` includes it commented out; `pgbot init --logs` emits it active.)
 
 A server without a log collector (`logging_collector=off` — the Docker image
