@@ -19,7 +19,7 @@ func runCmd(t *testing.T, cmd *cobra.Command, stdin string, args ...string) (str
 	cmd.SilenceErrors, cmd.SilenceUsage = true, true
 	cmd.SetIn(strings.NewReader(stdin))
 	cmd.SetOut(&out)
-	cmd.SetArgs(args)
+	cmd.SetArgs(append([]string{}, args...)) // nil would mean the arguments of the test itself
 	err := cmd.Execute()
 	return out.String(), err
 }

@@ -1,0 +1,303 @@
+package main
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"flag"
+	"math"
+	"os"
+	"path/filepath"
+	"reflect"
+	"slices"
+	"testing"
+	"time"
+
+	"github.com/pgrundev/pgbot/internal/evaluate"
+	"github.com/pgrundev/pgbot/internal/model"
+	"github.com/pgrundev/pgbot/internal/verdict"
+)
+
+// The scenarios in testdata/scenarios are the shared examples of what PGBot
+// concludes. Each file holds one request and the full answer. Every interface
+// has to give that answer, here and in the programs that ask this engine, so a
+// rule that changes shows up as a changed file. To write them again:
+//
+//	go test ./cmd/pgbot -run TestScenarios -update-scenarios
+var updateScenarios = flag.Bool("update-scenarios", false, "write testdata/scenarios again")
+
+const scenarioDir = "../../testdata/scenarios"
+
+type scenario struct {
+	Name    string           `json:"name"`
+	Summary string           `json:"summary"`
+	Request evaluate.Request `json:"request"`
+	Result  json.RawMessage  `json:"result"`
+	// want is what the scenario is about, written by hand: a wrong rule cannot
+	// pass by writing its own answer. For an analysis: "finding_id:severity".
+	want []string
+	// only: nothing but want may be reported.
+	only bool
+}
+
+var scenarioTime = time.Date(2026, 1, 15, 12, 0, 0, 0, time.UTC)
+
+func ptr[T any](v T) *T { return &v }
+
+// healthySnapshot is a mid-sized PostgreSQL 17 server with nothing to report.
+// The other snapshots change what their name says and leave the rest alone.
+func healthySnapshot() *model.Context {
+	ok := model.Section{Exactness: model.ExactnessScraped}
+	at := func(ago time.Duration) *time.Time { return ptr(scenarioTime.Add(-ago)) }
+	const day = 24 * time.Hour
+	table := func(name string, live, dead int64, gb float64) model.TableStat {
+		return model.TableStat{Schema: "public", Name: name, TotalBytes: int64(gb * (1 << 30)), LiveTuples: live, DeadTuples: dead, DeadRatio: float64(dead) / float64(live+dead),
+			SeqScans: 12, IndexScans: 4_800_000, ModsSinceAnalyze: live / 200, LastAutoanalyze: at(5 * time.Hour), LastAutovac: at(6 * time.Hour), AutovacuumCount: 220,
+			Updates: 900_000, HotUpdates: 780_000, RelTuples: ptr(float64(live)), XIDAge: ptr(int64(60_000_000)), MXIDAge: ptr(int64(1_000_000))}
+	}
+	return &model.Context{
+		SchemaVersion: model.SchemaVersion, CollectedAt: scenarioTime, Fingerprint: "scenario00000001",
+		Server: model.ServerInfo{VersionNum: 170002, VersionText: "PostgreSQL 17.2", Database: "shop", StartedAt: at(40 * day), UptimeSeconds: int64((40 * day).Seconds()),
+			Extensions: []string{"pg_stat_statements", "plpgsql"}, Capabilities: []string{}, HasPgMonitor: true},
+		Window: model.Window{SampleSeconds: 10, StatsResetAt: at(20 * day), PostmasterStartAt: at(40 * day), WindowAgeSeconds: ptr(int64((20 * day).Seconds())), StatsWindowDays: ptr(20.0)},
+		Health: &model.Health{Section: ok, Connections: 34, TPS: ptr(420.0), CommitsPerSec: ptr(419.0), RollbacksPerSec: ptr(1.0), RollbackRatio: ptr(0.0024), CacheHitRatio: ptr(0.997),
+			CacheBlocks: ptr(int64(2_400_000)), DeadlocksPerMin: ptr(0.0), DeadlocksTotal: ptr(int64(0)), TempBytesPerSec: ptr(0.0), TupReturnedPerS: ptr(52_000.0), TupWrittenPerS: ptr(310.0)},
+		Activity: &model.Activity{Section: ok, Total: 34, Active: 4, Idle: 30, ByState: map[string]int{"active": 4, "idle": 30}, LongestXactSec: 0.4, LongestIdleXactSec: ptr(0.0), LongestActiveSec: 0.4},
+		Locks:    &model.Locks{Section: ok},
+		Queries: &model.Queries{Section: ok, Enabled: true, TotalExecMS: 9_000_000, PgssCount: 900, PgssMax: 5000, PgssResetAt: at(20 * day), Top: []model.QueryStat{
+			{QueryID: 1001, Query: "SELECT * FROM orders WHERE id = $1", Calls: 40_000_000, TotalMS: 3_200_000, MeanMS: 0.08, MaxMS: 40, Rows: 40_000_000, CacheHit: ptr(0.999)},
+			{QueryID: 1002, Query: "UPDATE orders SET status = $1 WHERE id = $2", Calls: 900_000, TotalMS: 180_000, MeanMS: 0.2, MaxMS: 60, Rows: 900_000, CacheHit: ptr(0.998), WALBytes: 400_000_000}}},
+		Tables: &model.Tables{Section: ok, DBSizeBytes: 18 << 30, Top: []model.TableStat{table("orders", 20_000_000, 400_000, 9), table("customers", 2_000_000, 20_000, 1)}},
+		Indexes: &model.Indexes{Section: ok, Total: 2, Scanned: 2, Catalog: []model.IndexDetail{
+			{Schema: "public", Table: "orders", Name: "orders_pkey", Method: "btree", Keys: []string{"id"}, Unique: true, Primary: true, Valid: true, Scans: 4_800_000, Bytes: 450 << 20, Definition: "CREATE UNIQUE INDEX orders_pkey ON public.orders USING btree (id)"},
+			{Schema: "public", Table: "customers", Name: "customers_pkey", Method: "btree", Keys: []string{"id"}, Unique: true, Primary: true, Valid: true, Scans: 4_800_000, Bytes: 45 << 20, Definition: "CREATE UNIQUE INDEX customers_pkey ON public.customers USING btree (id)"}}},
+		WAL:         &model.WAL{Section: ok, BytesPerSec: ptr(180_000.0), RecordsPerSec: ptr(900.0), DirBytes: ptr(int64(1 << 30)), DirFiles: 64},
+		IO:          &model.IO{Section: ok, CheckpointsTimed: 9_800, CheckpointsReq: 12, BuffersWrittenPerS: ptr(20.0)},
+		Replication: &model.Replication{Section: ok},
+		Settings: &model.Settings{Section: ok, Overrides: map[string]string{}, Params: map[string]string{"max_connections": "200", "shared_buffers": "1048576", "work_mem": "16384", "track_io_timing": "on",
+			"autovacuum": "on", "fsync": "on", "full_page_writes": "on", "synchronous_commit": "on", "max_wal_size": "8192", "wal_level": "replica", "autovacuum_freeze_max_age": "200000000"}},
+		Limits:    &model.Limits{Section: ok, ConnectionsUsed: 34, ConnectionsMax: 200, ConnectionsUsable: 197, ConnectionsReserved: 3, MaxXIDAge: 60_000_000, MaxMXIDAge: 1_000_000},
+		Horizon:   &model.VacuumHorizon{Section: ok},
+		Sequences: &model.Sequences{Section: ok},
+		Archiver:  &model.Archiver{Section: ok},
+		Checksums: &model.Checksums{Section: ok},
+		Collation: &model.Collation{Section: ok},
+		WaitProfile: &model.WaitProfile{Available: true, Samples: 400, WindowSeconds: 40, Buckets: []model.WaitBucket{
+			{Type: "CPU", Count: 340, Share: 0.85}, {Type: "IO", Count: 60, Share: 0.15, Events: []model.WaitEvent{{Event: "DataFileRead", Count: 60, Share: 0.15}}}}},
+	}
+}
+
+func analysisScenario(name, summary string, want []string, only bool, change func(c *model.Context, in map[string]any)) scenario {
+	c := healthySnapshot()
+	in := map[string]any{"analyze_schema_version": "1.0.0", "snapshot": c}
+	if change != nil {
+		change(c, in)
+	}
+	return evaluation(name, summary, "analysis", in, want, only)
+}
+
+func evaluation(name, summary, kind string, input any, want []string, only bool) scenario {
+	raw, err := json.Marshal(input)
+	if err != nil {
+		panic(err)
+	}
+	return scenario{Name: name, Summary: summary, want: want, only: only, Request: evaluate.Request{SchemaVersion: evaluate.SchemaVersion, ID: name, Kind: kind, Input: raw}}
+}
+
+func scenarios() []scenario {
+	hour := func(from int, ms float64) map[string]any {
+		f := scenarioTime.Add(time.Duration(from) * time.Hour)
+		return map[string]any{"from": f, "to": f.Add(time.Hour), "covered_seconds": 3600, "queries": []map[string]any{
+			{"query_id": "1001", "top_level": true, "text": "SELECT * FROM orders WHERE id = $1", "calls": 50_000, "total_ms": 50_000 * ms, "rows": 50_000, "shared_blks_hit": 200_000},
+			{"query_id": "2002", "top_level": true, "text": "SELECT count(*) FROM orders WHERE customer_id = $1", "calls": 4_000, "total_ms": 4_000 * ms * 20, "rows": 4_000, "shared_blks_hit": 800_000}}}
+	}
+	measured := func(controlMS, candidateMS float64, correctness string) map[string]any {
+		var rounds []map[string]any
+		for i := range 15 {
+			var a, b []float64
+			for j := range 20 {
+				f := 1 + 0.02*float64((i*7+j*3)%5-2) // a repeatable wobble of four percent
+				a, b = append(a, math.Round(controlMS*f*1e4)/1e4), append(b, math.Round(candidateMS*f*1e4)/1e4)
+			}
+			rounds = append(rounds, map[string]any{"control_ms": a, "candidate_ms": b})
+		}
+		status := "pass"
+		if correctness == "different" {
+			rounds, status = nil, "fail"
+		}
+		return map[string]any{"policy": verdict.DefaultPlan.Policy, "seed": 1, "checks": []map[string]string{{"name": "change_applies", "status": "pass"}, {"name": "identical_results", "status": status}},
+			"queries": []map[string]any{{"id": "orders_by_customer", "role": "target", "kind": "read", "correctness": correctness, "rounds": rounds}}}
+	}
+	return []scenario{
+		evaluation("change_faster", "A tested index makes the query four times as fast, with the same rows.", "verify", measured(8, 2, "identical"), []string{"verdict:pass", "performance:improved"}, false),
+		evaluation("change_slower", "A tested change makes the query slower.", "verify", measured(2, 3, "identical"), []string{"verdict:fail", "performance:regressed"}, false),
+		evaluation("change_wrong_rows", "A rewrite returns other rows: it fails, however fast it is.", "verify", measured(8, 2, "different"), []string{"verdict:fail", "performance:inconclusive"}, false),
+		analysisScenario("healthy_database", "Nothing is wrong, and nothing is reported.", nil, true, nil),
+		analysisScenario("slow_queries", "Two statements take four times as long as in the hour before, with the same number of calls.", []string{"advice:query.slower_per_call"}, false, func(_ *model.Context, in map[string]any) {
+			in["query_windows"] = map[string]any{"source": "monitor_history", "baseline": hour(-2, 0.5), "current": hour(-1, 2)}
+		}),
+		analysisScenario("query_regressions", "Between two inspections the mean time of one statement went from 0.2 ms to 1.5 ms.", []string{"advice:query.slower_per_call"}, false, func(c *model.Context, in map[string]any) {
+			was := healthySnapshot()
+			was.CollectedAt = scenarioTime.Add(-time.Hour)
+			in["previous_snapshot"] = was
+			q := &c.Queries.Top[1]
+			q.Calls, q.TotalMS = q.Calls+100_000, q.TotalMS+150_000
+			q.MeanMS = q.TotalMS / float64(q.Calls)
+			c.Queries.TotalExecMS += 150_000
+		}),
+		analysisScenario("missing_indexes", "A large table is read from end to end, over and over, for one column without an index.", []string{"seq_scan_heavy:warn"}, false, func(c *model.Context, _ map[string]any) {
+			c.Tables.Top[0].SeqScans, c.Tables.Top[0].IndexScans = 90_000, 2_000
+			c.Indexes.UnindexedFKs = []model.UnindexedFK{{Schema: "public", Table: "orders", Constraint: "orders_customer_id_fkey", Columns: "customer_id", ChildBytes: 9 << 30}}
+		}),
+		analysisScenario("high_connection_usage", "190 of 197 usable connections are taken.", []string{"connection_saturation:critical"}, true, func(c *model.Context, _ map[string]any) {
+			c.Limits.ConnectionsUsed, c.Health.Connections, c.Activity.Total, c.Activity.Idle = 190, 190, 190, 186
+			c.Activity.ByState = map[string]int{"active": 4, "idle": 186}
+		}),
+		analysisScenario("blocking_chains", "A session idle in its transaction for seven minutes holds up two others.", []string{"blocking_chains:critical", "idle_in_transaction:warn"}, false, func(c *model.Context, _ map[string]any) {
+			c.Activity.IdleInTransaction, c.Activity.Waiting, c.Activity.LongestIdleXactSec, c.Activity.LongestXactSec = 1, 2, ptr(420.0), 420
+			c.Locks = &model.Locks{Section: model.Section{Exactness: model.ExactnessScraped}, BlockedCount: 2, Roots: []model.BlockingRoot{{PID: 4100, Blocks: 2, State: "idle in transaction", AppName: "[application 1]", XactSeconds: 420}},
+				Chains: []model.BlockingRow{{BlockedPID: 4201, BlockingPIDs: []int64{4100}, WaitEvent: "transactionid", WaitSeconds: 380, BlockedQuery: "UPDATE orders SET status = $1 WHERE id = $2"},
+					{BlockedPID: 4202, BlockingPIDs: []int64{4201}, WaitEvent: "tuple", WaitSeconds: 310, BlockedQuery: "UPDATE orders SET status = $1 WHERE id = $2"}}}
+		}),
+		analysisScenario("deadlocks", "240 deadlocks in the hour since the previous inspection.", []string{"deadlocks:warn"}, true, func(c *model.Context, in map[string]any) {
+			was := healthySnapshot()
+			was.CollectedAt = scenarioTime.Add(-time.Hour)
+			in["previous_snapshot"] = was
+			c.Health.DeadlocksPerMin, c.Health.DeadlocksTotal = ptr(4.0), ptr(int64(240))
+		}),
+		analysisScenario("replication_lag", "One replica replays ten minutes and 6 GB behind; an abandoned slot keeps 40 GB of WAL.", []string{"replica_lag_time:critical", "replication_slot_inactive:critical"}, false, func(c *model.Context, _ map[string]any) {
+			c.Replication.Replicas = []model.ReplicaRow{{ClientAddr: "[address 1]", AppName: "[application 2]", State: "streaming", SyncState: "async", ReplayLagSec: ptr(600.0), WriteLagB: 1 << 20, FlushLagB: 2 << 20, ReplayLagB: 6 << 30}}
+			c.Replication.Slots = []model.ReplicationSlot{{Name: "old_reader", Type: "logical", Active: false, RetainedBytes: 40 << 30, WALStatus: "extended"}}
+		}),
+		analysisScenario("autovacuum_problems", "Half of a large table is dead rows, and autovacuum is off for it.", []string{"table_bloat:warn", "autovacuum_disabled_on_table:critical"}, false, func(c *model.Context, _ map[string]any) {
+			t := &c.Tables.Top[0]
+			t.DeadTuples, t.DeadRatio, t.AutovacuumDisabled, t.LastAutovac, t.AutovacuumCount = 20_000_000, 0.5, true, nil, 0
+		}),
+		analysisScenario("transaction_id_age", "The oldest table is 1.9 billion transactions old.", []string{"txid_wraparound:critical"}, false, func(c *model.Context, _ map[string]any) {
+			c.Limits.MaxXIDAge, c.Tables.Top[0].XIDAge = 1_900_000_000, ptr(int64(1_900_000_000))
+		}),
+		analysisScenario("temporary_file_spills", "Sorts write 60 MB of temporary files a second with 4 MB of work_mem.", []string{"work_mem_low:warn"}, false, func(c *model.Context, _ map[string]any) {
+			c.Health.TempBytesPerSec, c.Settings.Params["work_mem"] = ptr(60.0*(1<<20)), "4096"
+		}),
+		analysisScenario("excessive_wal", "Checkpoints are forced by WAL volume instead of the timer.", []string{"checkpoints_forced:warn"}, false, func(c *model.Context, _ map[string]any) {
+			c.WAL.BytesPerSec, c.IO.CheckpointsTimed, c.IO.CheckpointsReq, c.Settings.Params["max_wal_size"] = ptr(90.0*(1<<20)), 300, 2_400, "1024"
+		}),
+		analysisScenario("missing_permissions", "The role may not read other roles' statements, replication or WAL: the gaps are named, and nothing is guessed.", []string{"unchecked:query workload"}, false, func(c *model.Context, _ map[string]any) {
+			no := model.Section{Exactness: model.ExactnessUnavailable, Reason: "permission denied"}
+			c.Server.HasPgMonitor = false
+			c.Queries.Top, c.Queries.TotalExecMS, c.Queries.PgssHidden = nil, 0, 900
+			c.Replication, c.WAL = &model.Replication{Section: no}, &model.WAL{Section: no}
+			c.WaitProfile = &model.WaitProfile{Reason: "needs pg_monitor"}
+		}),
+		analysisScenario("insufficient_history", "Statistics are five minutes old, and the earlier window is almost empty: no comparison and no claim about unused indexes.", nil, false, func(c *model.Context, in map[string]any) {
+			c.Window.WindowAgeSeconds, c.Window.StatsWindowDays, c.Window.StatsResetAt = ptr(int64(300)), ptr(300.0/86400), ptr(scenarioTime.Add(-5*time.Minute))
+			old := hour(-2, 0.5)
+			old["covered_seconds"] = 60
+			in["query_windows"] = map[string]any{"source": "monitor_history", "baseline": old, "current": hour(-1, 2)}
+			c.Indexes.Unused = []model.IndexStat{{Schema: "public", Table: "orders", Name: "orders_status_idx", Bytes: 200 << 20, Columns: []string{"status"}, Method: "btree"}}
+		}),
+	}
+}
+
+func TestScenarios(t *testing.T) {
+	list := scenarios()
+	var files []string
+	for _, s := range list {
+		files = append(files, s.Name+".json")
+		t.Run(s.Name, func(t *testing.T) {
+			r := evaluate.Do(s.Request, "test")
+			if r.Error != nil {
+				t.Fatal(r.Error)
+			}
+			s.Result, _ = json.Marshal(r.Result)
+			s.check(t)
+			path := filepath.Join(scenarioDir, s.Name+".json")
+			var b bytes.Buffer
+			enc := json.NewEncoder(&b)
+			enc.SetEscapeHTML(false)
+			enc.SetIndent("", " ")
+			if err := enc.Encode(s); err != nil {
+				t.Fatal(err)
+			}
+			if *updateScenarios {
+				if err := os.WriteFile(path, b.Bytes(), 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if was, err := os.ReadFile(path); err != nil || !bytes.Equal(was, b.Bytes()) {
+				t.Errorf("the answer is not the one on file (%v); if the rule was meant to change, write the scenarios again and review the difference", err)
+			}
+			s.interfaces(t)
+		})
+	}
+	have, _ := filepath.Glob(filepath.Join(scenarioDir, "*.json"))
+	for _, f := range have {
+		if !slices.Contains(files, filepath.Base(f)) {
+			t.Errorf("%s belongs to no scenario", f)
+		}
+	}
+}
+
+// check holds the answer against what was written by hand.
+func (s scenario) check(t *testing.T) {
+	var r struct {
+		Findings             []model.Finding
+		NotChecked           []model.Unchecked `json:"not_checked"`
+		Advice               []struct{ Rule, Severity string }
+		Verdict, Performance string
+	}
+	if err := json.Unmarshal(s.Result, &r); err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, f := range r.Findings {
+		got = append(got, f.ID+":"+f.Severity)
+	}
+	for _, a := range r.Advice {
+		got = append(got, "advice:"+a.Rule)
+	}
+	n := len(got) // a gap is not a finding
+	for _, u := range r.NotChecked {
+		got = append(got, "unchecked:"+u.Area)
+	}
+	if r.Verdict != "" {
+		got = append(got, "verdict:"+r.Verdict, "performance:"+r.Performance)
+	}
+	for _, w := range s.want {
+		if !slices.Contains(got, w) {
+			t.Errorf("no %s in %s", w, got)
+		}
+	}
+	if s.only && n != len(s.want) {
+		t.Errorf("only %s was expected: %s", s.want, got)
+	}
+	t.Log(got)
+}
+
+// interfaces asks the same question in every other way there is.
+func (s scenario) interfaces(t *testing.T) {
+	same := func(where, answer, field string) {
+		t.Helper()
+		var got, want any
+		if err := json.Unmarshal([]byte(answer), &got); err != nil {
+			t.Fatalf("%s: %v", where, err)
+		}
+		if field != "" {
+			got = got.(map[string]any)[field]
+		}
+		_ = json.Unmarshal(s.Result, &want)
+		if !reflect.DeepEqual(got, want) {
+			t.Errorf("%s gives another answer", where)
+		}
+	}
+	req, _ := json.Marshal(s.Request)
+	out, err := runCmd(t, newEvaluateCmd(), string(req))
+	same("pgbot evaluate", must(t, out, err), "result")
+	args, _ := json.Marshal(map[string]any{"kind": s.Request.Kind, "input": s.Request.Input})
+	out, err = evaluateTool(context.Background(), args)
+	same("MCP evaluate", must(t, out, err), "result")
+	if s.Request.Kind == "analysis" {
+		out, err = runCmd(t, newAnalyzeCmd(), string(s.Request.Input), "--stdin")
+		same("pgbot analyze", must(t, out, err), "")
+	}
+}

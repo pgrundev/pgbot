@@ -26,7 +26,7 @@ diagnoses or act on the database.
 
 These read the local store only and open no connection: `list_advice` (stored
 recommendations and their state), `review_brief` (Markdown for one recommendation
-or finding), `list_plans`, `show_plan`, `diff_plans`, and `workbook`. They take ids,
+or finding), `list_plans`, `show_plan`, `diff_plans`, `workbook`, and `evaluate`. They take ids (`evaluate` takes the evidence itself),
 never file paths. (`history`, `logs`, `waits`, `activity`, `erd`, `report` and
 everything that writes a local file are CLI-only.)
 
