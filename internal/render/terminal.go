@@ -537,7 +537,15 @@ func renderInfra(b *strings.Builder, st styler, c *model.Context) {
 	}
 	if c.Replication != nil && c.Replication.Exactness == model.ExactnessScraped {
 		if c.Replication.IsReplica {
-			fmt.Fprintf(b, "%s  %s   replica · receiver lag %s\n", st.head("REPLICATION"), st.dim("scraped"), f2(c.Replication.ReceiverLagSec, func(v float64) string { return fmt.Sprintf("%.1fs", v) }))
+			lag := "receiver lag " + f2(c.Replication.ReceiverLagSec, func(v float64) string { return fmt.Sprintf("%.1fs", v) })
+			// All received WAL is replayed: the clock only measures an idle primary.
+			if bh := c.Replication.ReplayBehindBytes; bh != nil && *bh == 0 {
+				lag = "caught up with everything received"
+			}
+			if s := c.Replication.ReceiverStatus; s != "" {
+				lag += " · receiver " + s
+			}
+			fmt.Fprintf(b, "%s  %s   replica · %s\n", st.head("REPLICATION"), st.dim("scraped"), lag)
 		} else if len(c.Replication.Replicas) > 0 {
 			fmt.Fprintf(b, "%s  %s   %d standby(s) connected\n", st.head("REPLICATION"), st.dim("scraped"), len(c.Replication.Replicas))
 		}

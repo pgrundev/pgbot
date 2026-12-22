@@ -322,6 +322,17 @@ func sev(s string) int {
 	}
 }
 
+// rootEvidence names the session at the head of a blocking chain.
+func rootEvidence(r model.BlockingRoot) string {
+	switch {
+	case r.PID == 0:
+		return fmt.Sprintf("held by a prepared transaction (blocks %d) — see pg_prepared_xacts", r.Blocks)
+	case r.OtherDB:
+		return fmt.Sprintf("held by pid %d in another database (blocks %d)", r.PID, r.Blocks)
+	}
+	return fmt.Sprintf("held by pid %d (blocks %d): %s, transaction open %.0fs", r.PID, r.Blocks, orText(r.State, "state not visible"), r.XactSeconds)
+}
+
 func blockingChains(c *model.Context, add func(model.Finding)) {
 	if c.Locks == nil || c.Locks.BlockedCount == 0 {
 		return
@@ -329,6 +340,9 @@ func blockingChains(c *model.Context, add func(model.Finding)) {
 	ev := make([]string, 0, len(c.Locks.Chains))
 	for _, ch := range c.Locks.Chains {
 		ev = append(ev, fmt.Sprintf("pid %d blocked %.0fs", ch.BlockedPID, ch.WaitSeconds))
+	}
+	for _, r := range c.Locks.Roots {
+		ev = append(ev, rootEvidence(r))
 	}
 	var maxWait float64
 	for _, ch := range c.Locks.Chains {
@@ -1153,6 +1167,12 @@ func connectionSaturation(c *model.Context, add func(model.Finding)) {
 		return
 	}
 	used, max := c.Limits.ConnectionsUsed, c.Limits.ConnectionsMax
+	basis := "client sessions / max_connections"
+	// Ordinary roles are refused before max_connections: some slots are reserved.
+	if u := c.Limits.ConnectionsUsable; u > 0 && u < max {
+		basis = fmt.Sprintf("client sessions / slots open to ordinary roles (max_connections %d minus %d reserved)", max, max-u)
+		max = u
+	}
 	frac := float64(used) / float64(max)
 	if frac < connSaturationWarn {
 		return
@@ -1176,7 +1196,7 @@ func connectionSaturation(c *model.Context, add func(model.Finding)) {
 		Remediation: "Put a pooler (PgBouncer) in front, lower per-service pool sizes, or raise max_connections. The breakdown above points at the biggest contributor.",
 		Impact: impact(model.DimRisk, frac*100,
 			fmt.Sprintf("%d of %d slots", used, max),
-			"count(pg_stat_activity) / max_connections"),
+			basis),
 		Confidence: 1.0,
 	})
 }

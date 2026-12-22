@@ -26,4 +26,11 @@ package model
 // increment, cycle and column_limited (direction- and column-aware bounds); a
 // collation mismatch gains `unreferenced` (nothing uses that collation). New keys
 // are omitted when unset, so a 1.5.0 consumer still parses 1.6.0 output.
-const SchemaVersion = "1.6.0"
+//
+// 1.7.0: additive only — evidence for the advisors: per-query blocks, spills and
+// I/O time; per-table vacuum inputs, ages and storage options, plus tables.watch;
+// indexes.catalog; usable connection capacity; deadlock total; blocking roots;
+// replication positions, slot horizons and subscription errors; the advice and
+// not_checked summaries. Every new key is omitted when unknown, so a missing
+// value is never a zero and a 1.6.0 consumer still parses 1.7.0 output.
+const SchemaVersion = "1.7.0"

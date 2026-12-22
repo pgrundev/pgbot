@@ -17,6 +17,11 @@ JOIN pg_class ib ON ib.oid = b.indexrelid
 JOIN pg_class t  ON t.oid  = a.indrelid
 JOIN pg_namespace n ON n.oid = t.relnamespace
 WHERE ia.relam = ib.relam
+  -- an invalid index serves no reads, so it covers nothing; keys must also agree
+  -- on collation and, for composite keys, on sort direction.
+  AND b.indisvalid AND b.indisready
+  AND (b.indcollation::text || ' ') LIKE (a.indcollation::text || ' %')
+  AND (a.indnkeyatts = 1 OR (b.indoption::text || ' ') LIKE (a.indoption::text || ' %'))
   AND (
         (b.indkey::text LIKE a.indkey::text || ' %'
            AND b.indclass::text LIKE a.indclass::text || ' %')                       -- a is a strict prefix of b

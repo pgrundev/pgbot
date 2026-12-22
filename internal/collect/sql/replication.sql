@@ -11,5 +11,9 @@ SELECT coalesce(client_addr::text, 'local')                      AS client_addr,
        extract(epoch FROM replay_lag)::float8                    AS replay_lag_sec,
        coalesce(pg_wal_lsn_diff(sent_lsn, write_lsn), 0)::bigint  AS write_lag_bytes,
        coalesce(pg_wal_lsn_diff(sent_lsn, flush_lsn), 0)::bigint  AS flush_lag_bytes,
-       coalesce(pg_wal_lsn_diff(sent_lsn, replay_lsn), 0)::bigint AS replay_lag_bytes
-FROM pg_stat_replication;
+       coalesce(pg_wal_lsn_diff(sent_lsn, replay_lsn), 0)::bigint AS replay_lag_bytes,
+       -- NULL (never 0) when this role may not read the positions
+       pg_wal_lsn_diff(CASE WHEN pg_is_in_recovery() THEN pg_last_wal_receive_lsn()
+                            ELSE pg_current_wal_lsn() END, sent_lsn)::bigint AS send_lag_bytes,
+       extract(epoch FROM now() - (to_jsonb(r) ->> 'reply_time')::timestamptz)::float8 AS reply_age_sec
+FROM pg_stat_replication r;

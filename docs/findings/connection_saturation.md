@@ -17,7 +17,9 @@ related: [connections_overprovisioned, idle_in_transaction]
 ## What pgbot observed
 
 Open connections have reached a high fraction of `max_connections`. pgbot computes
-`frac = connectionsUsed / connectionsMax` and fires at **`connSaturationWarn` = 0.85
+`frac = connectionsUsed / connectionsUsable`, where usable is `max_connections` minus
+`superuser_reserved_connections` and `reserved_connections` (ordinary roles are refused
+at that lower limit), and fires at **`connSaturationWarn` = 0.85
 (85%)** as `warn`, escalating to `critical` at **`connSaturationCrit` = 0.95 (95%)**.
 Confidence is `1.0` — it is a direct count against a hard ceiling — and the impact
 score is the utilization percentage itself. When session detail is available, the
@@ -41,10 +43,11 @@ pressure tend to arrive together.
 
 ```sql
 SELECT count(*)                                              AS used,
-       current_setting('max_connections')::int              AS max,
-       round(100.0 * count(*)
-             / current_setting('max_connections')::int, 1)  AS pct_used
-FROM pg_stat_activity;
+       current_setting('max_connections')::int
+         - current_setting('superuser_reserved_connections')::int
+         - coalesce(current_setting('reserved_connections', true), '0')::int AS usable
+FROM pg_stat_activity
+WHERE backend_type = 'client backend';
 ```
 
 Then see **where** the connections come from — the breakdown that turns the warning
