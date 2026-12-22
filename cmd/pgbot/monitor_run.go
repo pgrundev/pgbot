@@ -386,6 +386,14 @@ func runCollector(ctx context.Context, connString string, f collectorFlags) erro
 		return usageErrf("%v", err)
 	}
 	if err := s.Run(ctx); err != nil {
+		if errors.Is(err, sampler.ErrTargetChanged) && hist != nil {
+			// Stop once, so that nobody overlooks it, but let the next start follow
+			// the address: a database created anew is a target of its own.
+			if ferr := hist.ForgetConnection(key); ferr != nil {
+				return fmt.Errorf("%w; history: %w", err, ferr)
+			}
+			return fmt.Errorf("%w; the next start will collect it as a new target, and the old history is kept", err)
+		}
 		return err
 	}
 	info("stopped; the last samples are saved")

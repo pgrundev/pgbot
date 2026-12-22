@@ -246,9 +246,9 @@ func (s *Sampler) activity(ctx context.Context, every time.Duration) error {
 
 // setClock follows the source's clock. The estimate is late by the network delay.
 func (s *Sampler) setClock(at time.Time) {
-	if s.offset = time.Until(at); !s.synced {
-		s.synced = true
-		if d := s.offset.Abs(); d > 2*time.Second || s.cover.FailedPolls == 0 {
+	first := s.syncedAt.IsZero()
+	if s.source, s.syncedAt = at, time.Now(); first {
+		if d := time.Until(at).Abs(); d > 2*time.Second || s.cover.FailedPolls == 0 {
 			s.start = at // the open batch was started on the local clock
 		}
 	}

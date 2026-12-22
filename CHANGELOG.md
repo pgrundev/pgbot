@@ -51,6 +51,22 @@ or the base report. The new failures are real.
 - `workbook`: timings of a replaced text no longer count for the new one.
 - `verify request` also asks before it exports constants in the rollback.
 - Names from the server can no longer send control characters to the terminal.
+- `monitor run` lost the log records of a poll, uncounted, when a later read of the same
+  poll failed, for example at a timeout while working off a backlog.
+- History put the load and coverage totals of each batch (`pg_load`, `pg_covered`) into
+  the following minute. Average active sessions were not affected.
+- A jump of the local clock no longer deletes the collected history as expired.
+- Load is no longer counted twice when the database server's clock is set back.
+- A correction of the collector machine's clock no longer produces a batch in the future.
+- `--push`: batches of a database whose clock is minutes behind were all marked as late,
+  which receivers ignore for alerts, and dropped when it was a day behind.
+- `--push`: large captured plans no longer cost the whole batch.
+- `monitor run` refused to start for ever after its database had been created anew at the
+  same address. It now stops once and then collects it as a new target.
+- Plain text server logs written with `log_error_verbosity = verbose` are classified; before,
+  every record in them was of unknown kind and no plan was captured.
+- A new baseline store is created readable by its owner only, as the history file was already.
+  An existing file keeps its mode.
 - Text, SARIF and JUnit name the objects of a finding, up to ten. With
   `--fail-on-new` they name and count only the new ones: "1 new foreign key(s)
   without a supporting index, new: public.refunds" instead of "2 foreign key(s)"

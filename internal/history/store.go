@@ -143,6 +143,12 @@ func (s *Store) RememberConnection(key, target string) error {
 	return err
 }
 
+// ForgetConnection drops that link; what was collected stays.
+func (s *Store) ForgetConnection(key string) error {
+	_, err := s.db.Exec(`DELETE FROM connections WHERE key = ?`, key)
+	return err
+}
+
 // KnownTarget returns the target a connection key reached last time, or nil.
 func (s *Store) KnownTarget(key string) (*telemetry.Target, error) {
 	var raw string
@@ -224,7 +230,11 @@ func (s *Store) Write(_ context.Context, e sampler.Envelope) error {
 		for _, v := range m.Dims {
 			dim = v
 		}
-		w.exec(sqlAddMetric, target, minuteRes, m.At.Unix()/minuteRes*minuteRes, m.Name, dim, m.Value, m.Value, 1, m.IntervalSeconds)
+		at := m.At
+		if m.Kind == telemetry.KindDelta {
+			at = at.Add(-time.Nanosecond) // it covers the time before At, exclusively
+		}
+		w.exec(sqlAddMetric, target, minuteRes, at.Unix()/minuteRes*minuteRes, m.Name, dim, m.Value, m.Value, 1, m.IntervalSeconds)
 	}
 	for _, x := range b.Sessions {
 		w.json(`INSERT OR REPLACE INTO sessions VALUES (?, ?, ?, ?, ?)`, x, target, x.At.UnixMilli(), x.PID, x.BackendStart.UnixMicro())
@@ -249,7 +259,8 @@ func (s *Store) Write(_ context.Context, e sampler.Envelope) error {
 	}
 	if s.now().Sub(s.pruned) >= 30*time.Minute {
 		s.pruned = s.now()
-		return s.Prune()
+		// Not later than the data itself: a wrong clock here must not expire it.
+		return s.prune(earlier(s.now(), b.End))
 	}
 	return nil
 }
@@ -333,8 +344,16 @@ func (w *writer) plans(target string, plans []telemetry.PlanRecord) (n int64) {
 
 // Prune folds old minutes into hours, deletes what is past retention, and keeps
 // the file within its size limit by dropping the oldest data first.
-func (s *Store) Prune() error {
-	now := s.now()
+func (s *Store) Prune() error { return s.prune(s.now()) }
+
+func earlier(a, b time.Time) time.Time {
+	if a.Before(b) {
+		return a
+	}
+	return b
+}
+
+func (s *Store) prune(now time.Time) error {
 	if err := s.expire(now.Add(-s.limits.Detail), now.Add(-s.limits.Retention)); err != nil {
 		return err
 	}

@@ -121,7 +121,8 @@ func (c *Counts) add(o Counts) {
 }
 
 // Read returns the records completed since the last call, reading at most about
-// limit bytes. more says that there is a backlog.
+// limit bytes. more says that there is a backlog. An error after some records were
+// read is left to the next call: the position is already behind them.
 func (t *Tail) Read(ctx context.Context, limit int64) (out []Record, more bool, err error) {
 	files, err := t.files.List(ctx)
 	if err != nil {
@@ -143,12 +144,18 @@ func (t *Tail) Read(ctx context.Context, limit int64) (out []Record, more bool, 
 			t.resync = false
 		}
 		if err := t.identify(ctx, f); err != nil {
-			return out, false, err
+			if grew {
+				return out, true, nil
+			}
+			return nil, false, err
 		}
 		if t.cur.Offset < f.Size {
 			b, err := t.files.ReadAt(ctx, f.Name, t.cur.Offset, min(maxReadChunk, limit, f.Size-t.cur.Offset))
 			if err != nil {
-				return out, false, err
+				if grew {
+					return out, true, nil
+				}
+				return nil, false, err
 			}
 			if len(b) == 0 {
 				return out, false, nil // truncated just now; the next read sees it

@@ -186,3 +186,45 @@ func TestBusyCommitIsListed(t *testing.T) {
 		t.Errorf("%+v", r.Queries)
 	}
 }
+
+// A delta covers the time before its stamp. One measured up to the end of a batch
+// belongs to that batch's minute, not to the next.
+func TestDeltaAtTheEndOfABatchStaysInItsMinute(t *testing.T) {
+	at := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
+	s := open(t, filepath.Join(t.TempDir(), "h.db"), at.Add(2*time.Minute), Limits{})
+	for i, v := range []float64{30, 60} {
+		b := minute(at.Add(time.Duration(i)*time.Minute), 1, 60)
+		b.Metrics = []telemetry.Metric{{Name: "pg_covered", Kind: "delta", Unit: "seconds", At: b.End, IntervalSeconds: 60, Value: v},
+			{Name: "pg_up", Kind: "gauge", Unit: "bool", At: b.Start, Value: 1}}
+		write(t, s, b)
+	}
+	r, err := s.Report(Options{From: at.Add(time.Minute), To: at.Add(2 * time.Minute), Section: "overview"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, m := range r.Overview {
+		if m.Name == "pg_covered" && *m.Total != 60 {
+			t.Errorf("the second minute has %v covered seconds, want its own 60", *m.Total)
+		}
+	}
+	if len(r.Overview) != 2 {
+		t.Errorf("%+v", r.Overview)
+	}
+}
+
+// A wrong local clock must not cost the history: retention counts from the data.
+func TestPruneSurvivesAClockJump(t *testing.T) {
+	at := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
+	path := filepath.Join(t.TempDir(), "h.db")
+	s := open(t, path, at.Add(time.Minute), Limits{})
+	write(t, s, minute(at, 1, 60))
+	s.now = func() time.Time { return at.AddDate(10, 0, 0) }
+	write(t, s, minute(at.Add(time.Minute), 1, 60))
+	r, err := s.Report(Options{From: at, To: at.Add(2 * time.Minute)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r.Coverage.CoveredSeconds != 120 || r.ResolutionSeconds != 60 {
+		t.Errorf("%v seconds left at resolution %d", r.Coverage.CoveredSeconds, r.ResolutionSeconds)
+	}
+}
