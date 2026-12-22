@@ -1,0 +1,52 @@
+{
+ "name": "no_evidence",
+ "summary": "Nothing could be measured: no incident opens, and nothing is called healthy.",
+ "request": {
+  "evaluate_schema_version": "1.0.0",
+  "id": "no_evidence",
+  "kind": "incidents",
+  "input": {
+   "now": "2026-01-15T12:01:01Z",
+   "batch": {
+    "telemetry_schema_version": "1.0.0",
+    "batch_id": "00000000-0000-4000-8000-000000000001",
+    "collector_id": "",
+    "epoch": "00000000-0000-4000-8000-000000000000",
+    "seq": 1,
+    "target": {
+     "fingerprint": "scenario00000001",
+     "database": "shop",
+     "version_num": 170002
+    },
+    "mode": "",
+    "start": "2026-01-15T12:00:00Z",
+    "end": "2026-01-15T12:01:00Z",
+    "sent_at": "2026-01-15T12:01:01Z",
+    "coverage": {
+     "wall_seconds": 60,
+     "covered_seconds": 0,
+     "expected_polls": 0,
+     "polls": 0
+    },
+    "collectors": [
+     {
+      "name": "activity",
+      "status": "permission_denied",
+      "reason": "permission denied"
+     }
+    ]
+   }
+  }
+ },
+ "result": {
+  "evaluated": true,
+  "transitions": [],
+  "state": {
+   "last_end": "2026-01-15T12:01:00Z",
+   "observed_seconds": 0,
+   "signals": [],
+   "incidents": [],
+   "baselines": []
+  }
+ }
+}

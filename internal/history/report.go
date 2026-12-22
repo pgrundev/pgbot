@@ -14,10 +14,10 @@ import (
 )
 
 // SchemaVersion versions the `pgbot history --json` document.
-const SchemaVersion = "1.0.0"
+const SchemaVersion = "1.1.0"
 
 // Sections of a report, in display order.
-var Sections = []string{"overview", "load", "waits", "queries", "blocking", "logs", "plans", "host"}
+var Sections = []string{"overview", "incidents", "load", "waits", "queries", "blocking", "logs", "plans", "host"}
 
 // Range is half-open: [From, To).
 type Range struct {
@@ -60,14 +60,15 @@ type Report struct {
 	Collectors          []CollectorStatus `json:"collectors,omitempty"`
 	Notes               []string          `json:"notes,omitempty"`
 
-	Overview []MetricSummary `json:"overview,omitempty"`
-	Load     *Load           `json:"load,omitempty"`
-	Waits    []WaitRow       `json:"waits,omitempty"`
-	Queries  *Queries        `json:"queries,omitempty"`
-	Blocking []BlockChain    `json:"blocking,omitempty"`
-	Logs     *Logs           `json:"logs,omitempty"`
-	Plans    []Plan          `json:"plans,omitempty"`
-	Host     *Host           `json:"host,omitempty"`
+	Overview  []MetricSummary `json:"overview,omitempty"`
+	Incidents []Incident      `json:"incidents,omitempty"`
+	Load      *Load           `json:"load,omitempty"`
+	Waits     []WaitRow       `json:"waits,omitempty"`
+	Queries   *Queries        `json:"queries,omitempty"`
+	Blocking  []BlockChain    `json:"blocking,omitempty"`
+	Logs      *Logs           `json:"logs,omitempty"`
+	Plans     []Plan          `json:"plans,omitempty"`
+	Host      *Host           `json:"host,omitempty"`
 }
 
 // CollectorStatus is the newest status of one category.
@@ -310,7 +311,7 @@ func (s *Store) Report(o Options) (*Report, error) {
 	for _, sec := range []struct {
 		name string
 		fill func(Options, *Report) error
-	}{{"overview", s.overview}, {"load", s.load}, {"waits", s.waits}, {"queries", s.queries}, {"blocking", s.blocking},
+	}{{"overview", s.overview}, {"incidents", s.incidents}, {"load", s.load}, {"waits", s.waits}, {"queries", s.queries}, {"blocking", s.blocking},
 		{"logs", s.logs}, {"plans", s.plans}, {"host", s.host}} {
 		if o.Section == "" || o.Section == sec.name {
 			if err := sec.fill(o, r); err != nil {

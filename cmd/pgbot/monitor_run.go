@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/BurntSushi/toml"
+	"github.com/pgrundev/pgbot/internal/config"
 	"github.com/pgrundev/pgbot/internal/conn"
 	"github.com/pgrundev/pgbot/internal/history"
 	"github.com/pgrundev/pgbot/internal/host"
@@ -24,6 +25,7 @@ import (
 	"github.com/pgrundev/pgbot/internal/sampler"
 	"github.com/pgrundev/pgbot/internal/store"
 	"github.com/pgrundev/pgbot/internal/telemetry"
+	"github.com/pgrundev/pgbot/internal/watch"
 	"github.com/pgrundev/pggo"
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
@@ -49,6 +51,7 @@ type collectorFlags struct {
 	connectSocket   string
 	collectorID     string
 	quiet           bool
+	config          string
 	logs            logSourceFlags
 	host            string
 	hostTarget      string
@@ -87,6 +90,7 @@ func (f *collectorFlags) register(fl *pflag.FlagSet) {
 	fl.StringVar(&f.push.Dir, "spool", "", "where batches wait for --push (default ~/.local/state/pgbot/spool)")
 	fl.Int64Var(&f.spoolMB, "spool-max-disk", 256, "spool size limit in MB; the oldest batches go first")
 	fl.DurationVar(&f.push.MaxAge, "spool-max-age", 24*time.Hour, "discard batches that could not be sent for this long")
+	fl.StringVar(&f.config, "config", "", "path to .pgbot.toml, for the limits of incidents and the periodic inspection (default: discover)")
 	fl.BoolVar(&f.quiet, "quiet", false, "log only problems to stderr")
 }
 
@@ -167,7 +171,8 @@ func newMonitorRunCmd() *cobra.Command {
 		Use:   "run [connection-string]",
 		Short: "Collect continuously in the foreground and keep local history (Linux and macOS)",
 		Long: `Samples one database until stopped and keeps the result in a local history file.
-Read it back with ` + "`pgbot history`" + `. It needs no account, network service, AI key or
+Read it back with ` + "`pgbot history`" + `. It follows problems over time and
+logs one line when an incident opens, gets worse or ends. It needs no account, network service, AI key or
 Docker, connects read-only, and holds at most two connections (two more for a few
 seconds while the periodic inspection runs).
 
@@ -271,7 +276,14 @@ func runCollector(ctx context.Context, connString string, f collectorFlags) erro
 		if cfg.Known, err = hist.KnownTarget(key); err != nil {
 			return fmt.Errorf("history: %w", err)
 		}
-		cfg.Sinks = append(cfg.Sinks, hist)
+		rules, err := config.Load(f.config)
+		if err != nil {
+			return usageErrf("%v", err)
+		}
+		for _, w := range rules.Warnings {
+			logf("%s: %s", rules.Source, w)
+		}
+		cfg.Sinks = append(cfg.Sinks, hist, &watch.Watcher{History: hist, Rules: rules.Incidents, Logf: logf})
 	}
 	if f.collectorID != "" {
 		cfg.CollectorID = f.collectorID
@@ -471,7 +483,7 @@ func collectorInspect(ctx context.Context, connString string, f collectorFlags) 
 	defer t.Close()
 	// The collector samples waits all the time; the inspection need not.
 	c, _, _, err := collectAndAnalyze(ctx, t, inspectFlags{masked: true, interval: time.Second, ashHz: 0, timeout: 50 * time.Second,
-		profile: "full", failOn: "none", noStore: f.noStore, storePath: f.storePath, noHistory: f.noHistory, historyPath: f.history})
+		profile: "full", failOn: "none", noStore: f.noStore, storePath: f.storePath, noHistory: f.noHistory, historyPath: f.history, config: f.config})
 	if err != nil {
 		return nil, err
 	}

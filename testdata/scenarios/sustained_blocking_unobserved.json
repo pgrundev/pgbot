@@ -1,0 +1,101 @@
+{
+ "name": "sustained_blocking_unobserved",
+ "summary": "Sessions could not be read: the blocking is neither over nor worse.",
+ "request": {
+  "evaluate_schema_version": "1.0.0",
+  "id": "sustained_blocking_unobserved",
+  "kind": "incidents",
+  "input": {
+   "now": "2026-01-15T12:02:01Z",
+   "batch": {
+    "telemetry_schema_version": "1.0.0",
+    "batch_id": "00000000-0000-4000-8000-000000000002",
+    "collector_id": "",
+    "epoch": "00000000-0000-4000-8000-000000000000",
+    "seq": 2,
+    "target": {
+     "fingerprint": "scenario00000001",
+     "database": "shop",
+     "version_num": 170002
+    },
+    "mode": "",
+    "start": "2026-01-15T12:01:00Z",
+    "end": "2026-01-15T12:02:00Z",
+    "sent_at": "2026-01-15T12:02:01Z",
+    "coverage": {
+     "wall_seconds": 60,
+     "covered_seconds": 0,
+     "expected_polls": 0,
+     "polls": 0
+    },
+    "collectors": [
+     {
+      "name": "activity",
+      "status": "permission_denied",
+      "reason": "permission denied"
+     }
+    ]
+   },
+   "state": {
+    "last_end": "2026-01-15T12:01:00Z",
+    "observed_seconds": 60,
+    "signals": [
+     {
+      "kind": "sustained_blocking",
+      "key": "4100@1768474800000000",
+      "breach_seconds": 60,
+      "clear_seconds": 0,
+      "quiet_seconds": 0
+     }
+    ],
+    "incidents": [
+     {
+      "kind": "sustained_blocking",
+      "key": "4100@1768474800000000",
+      "active": true,
+      "severity": "warn",
+      "episode": 1,
+      "title": "2 sessions blocked by backend 4100",
+      "opened_at": "2026-01-15T12:01:00Z",
+      "observed": 45,
+      "peak": 45,
+      "expected": 30
+     }
+    ],
+    "baselines": []
+   }
+  }
+ },
+ "result": {
+  "evaluated": true,
+  "transitions": [],
+  "state": {
+   "last_end": "2026-01-15T12:02:00Z",
+   "observed_seconds": 60,
+   "signals": [
+    {
+     "kind": "sustained_blocking",
+     "key": "4100@1768474800000000",
+     "breach_seconds": 60,
+     "clear_seconds": 0,
+     "quiet_seconds": 0
+    }
+   ],
+   "incidents": [
+    {
+     "kind": "sustained_blocking",
+     "key": "4100@1768474800000000",
+     "active": true,
+     "severity": "warn",
+     "episode": 1,
+     "title": "2 sessions blocked by backend 4100",
+     "opened_at": "2026-01-15T12:01:00Z",
+     "observed": 45,
+     "peak": 45,
+     "expected": 30
+    }
+   ],
+   "baselines": []
+  }
+ }
+}

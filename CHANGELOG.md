@@ -7,6 +7,20 @@ separately by `model.SchemaVersion` (currently 1.7.0).
 
 ## [Unreleased]
 
+### Added: incidents
+- `pgbot monitor run` follows problems over time and keeps incidents in `history.db`. It
+  logs one line when one opens, gets worse or ends, and `pgbot history incidents` lists
+  them. Limits are set in `.pgbot.toml` (`[incidents.<kind>]`); `--config` names the file.
+- `pgbot evaluate` has two more kinds: `incidents` and `incident_rules`.
+- Batches carry `pg_connections_usable` and `backend_type` of sessions that are no clients.
+  A receiver that checks metric names must know the new one before collectors are updated.
+
+### Changed severity
+- `blocking_chains` was `critical` for a wait of any length. It is now `info` below 30
+  seconds, `warn` from there on or when the wait is not known, and `critical` from 5
+  minutes. A pipeline with `--fail-on critical` passes where it failed before.
+- `txid_wraparound` and `mxid_wraparound` become `critical` at 1.6 billion.
+
 ### Changed exit code: `--fail-on-new`
 A pipeline that passed can fail after this update, without a change to the migration
 or the base report. The new failures are real.

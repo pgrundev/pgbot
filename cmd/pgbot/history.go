@@ -37,6 +37,7 @@ is shown as "-", never as zero. The previous equal period is compared when it wa
 collected.`,
 		Example: `  pgbot history --last 1h
   pgbot history blocking --from 2026-03-01T02:00:00Z --to 2026-03-01T03:00:00Z
+  pgbot history incidents --last 7d
   pgbot history queries --last 24h --json`,
 		Args:      cobra.MatchAll(cobra.MaximumNArgs(1), cobra.OnlyValidArgs),
 		ValidArgs: history.Sections,
@@ -213,6 +214,9 @@ func (p *historyPrinter) print(r *history.Report, o history.Options) {
 		p.f("%s\n", p.st.Dim("  no comparison: "+r.Previous.Reason))
 	}
 
+	if o.Section == "incidents" || o.Section == "" && len(r.Incidents) > 0 {
+		p.incidents(r.Incidents)
+	}
 	if r.Load != nil {
 		p.load(r.Load, c.CoveredSeconds)
 	}
@@ -261,6 +265,28 @@ func (p *historyPrinter) load(l *history.Load, covered float64) {
 		spark = append(spark, sparkCell(b.AAS, peak))
 	}
 	p.f("  %s %s\n", strings.Join(spark, ""), p.st.Dim(fmt.Sprintf("peak %.2f · blank = not observed", peak)))
+}
+
+func (p *historyPrinter) incidents(list []history.Incident) {
+	p.head("Incidents")
+	if len(list) == 0 {
+		p.f("  none\n")
+	}
+	for _, in := range list {
+		end := "still open when last seen " + p.at(in.SeenAt)
+		if in.ResolvedAt != nil {
+			end = p.at(*in.ResolvedAt) + " (" + strings.ReplaceAll(in.ResolvedReason, "_", " ") + ")"
+		}
+		title := in.Title
+		if in.Episode > 1 {
+			title += fmt.Sprintf(" (episode %d)", in.Episode)
+		}
+		p.f("  %-8s %s\n    %s → %s\n", in.Severity, title, p.at(in.OpenedAt), end)
+		p.f("    last value: %s\n", in.ObservedText)
+		if in.ResolvedAt == nil {
+			p.f("    %s\n", in.NextStep)
+		}
+	}
 }
 
 func waitName(class string) string {

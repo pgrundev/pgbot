@@ -5,6 +5,8 @@ import (
 	"context"
 	"encoding/json"
 	"flag"
+	"fmt"
+	"maps"
 	"math"
 	"os"
 	"path/filepath"
@@ -14,7 +16,9 @@ import (
 	"time"
 
 	"github.com/pgrundev/pgbot/internal/evaluate"
+	"github.com/pgrundev/pgbot/internal/incident"
 	"github.com/pgrundev/pgbot/internal/model"
+	"github.com/pgrundev/pgbot/internal/telemetry"
 	"github.com/pgrundev/pgbot/internal/verdict"
 )
 
@@ -34,7 +38,8 @@ type scenario struct {
 	Request evaluate.Request `json:"request"`
 	Result  json.RawMessage  `json:"result"`
 	// want is what the scenario is about, written by hand: a wrong rule cannot
-	// pass by writing its own answer. For an analysis: "finding_id:severity".
+	// pass by writing its own answer. For an analysis: "finding_id:severity",
+	// for incidents: "rule:severity:open" or "rule:severity:resolved".
 	want []string
 	// only: nothing but want may be reported.
 	only bool
@@ -104,14 +109,108 @@ func evaluation(name, summary, kind string, input any, want []string, only bool)
 	return scenario{Name: name, Summary: summary, want: want, only: only, Request: evaluate.Request{SchemaVersion: evaluate.SchemaVersion, ID: name, Kind: kind, Input: raw}}
 }
 
+// followed is one database followed through batches: a scenario for each step, with
+// the state that the step before answered.
+func followed(steps ...struct {
+	name, summary string
+	want          []string
+	batch         func(b *telemetry.Batch)
+}) (out []scenario) {
+	var state *incident.State
+	for i, step := range steps {
+		start := scenarioTime.Add(time.Duration(i) * time.Minute)
+		b := &telemetry.Batch{SchemaVersion: telemetry.SchemaVersion, BatchID: fmt.Sprintf("00000000-0000-4000-8000-%012d", i+1), Epoch: "00000000-0000-4000-8000-000000000000", Seq: int64(i + 1),
+			Start: start, End: start.Add(time.Minute), SentAt: start.Add(61 * time.Second), Target: telemetry.Target{Fingerprint: "scenario00000001", Database: "shop", VersionNum: 170002},
+			Coverage:   telemetry.Coverage{WallSeconds: 60, CoveredSeconds: 60, Polls: 6},
+			Collectors: []telemetry.CollectorStatus{{Name: "activity", Status: telemetry.StatusOK}}}
+		b.Metrics = measured(b, map[string]float64{"pg_up": 1, "pg_connections_used": 34, "pg_connections_usable": 197, "pg_connections_max": 200, "pg_replication_lag": 4096, "pg_deadlocks": 0})
+		if step.batch != nil {
+			step.batch(b)
+		}
+		in := incident.Input{Now: b.SentAt, Batch: b, State: state}
+		out = append(out, evaluation(step.name, step.summary, "incidents", in, step.want, true))
+		r, err := incident.Evaluate(in)
+		if err != nil {
+			panic(err)
+		}
+		state = r.State
+	}
+	return out
+}
+
+// measured gives a batch these values and no others.
+func measured(b *telemetry.Batch, values map[string]float64) (out []telemetry.Metric) {
+	for _, name := range slices.Sorted(maps.Keys(values)) {
+		m := telemetry.Metric{Name: name, Kind: telemetry.Metrics[name].Kind, Unit: telemetry.Metrics[name].Unit, At: b.End.Add(-5 * time.Second), Value: values[name]}
+		if m.Kind == telemetry.KindDelta {
+			m.IntervalSeconds = 60
+		}
+		out = append(out, m)
+	}
+	return out
+}
+
+func incidentScenarios() (out []scenario) {
+	type step = struct {
+		name, summary string
+		want          []string
+		batch         func(b *telemetry.Batch)
+	}
+	down := func(b *telemetry.Batch) {
+		b.Metrics = measured(b, map[string]float64{"pg_up": 0})
+		b.Coverage = telemetry.Coverage{WallSeconds: 60, FailedPolls: 6}
+		b.Collectors[0] = telemetry.CollectorStatus{Name: "activity", Status: telemetry.StatusUnreachable, Reason: "connection refused"}
+	}
+	unknown := func(b *telemetry.Batch) { // the collector says nothing about the database
+		b.Metrics, b.Collectors, b.Coverage = nil, []telemetry.CollectorStatus{{Name: "activity", Status: telemetry.StatusDenied, Reason: "permission denied"}}, telemetry.Coverage{WallSeconds: 60}
+	}
+	value := func(name string, v float64) func(*telemetry.Batch) {
+		return func(b *telemetry.Batch) {
+			for i := range b.Metrics {
+				if b.Metrics[i].Name == name {
+					b.Metrics[i].Value = v
+				}
+			}
+		}
+	}
+	blocked := func(wait float64) func(*telemetry.Batch) {
+		return func(b *telemetry.Batch) {
+			at, began := b.End.Add(-5*time.Second), scenarioTime.Add(-time.Hour)
+			b.Sessions = []telemetry.SessionSample{{PID: 4100, BackendStart: began, At: at, State: "idle in transaction", QueryID: "1002", XactSeconds: wait + 20, QuerySeconds: wait + 10}}
+			b.Blocking = []telemetry.BlockEdge{{At: at, WaiterPID: 4201, WaiterBackendStart: began, BlockerPID: 4100, BlockerBackendStart: began, WaitSeconds: wait, LockType: "transactionid"},
+				{At: at, WaiterPID: 4202, WaiterBackendStart: began, BlockerPID: 4201, BlockerBackendStart: began, WaitSeconds: wait - 20, LockType: "tuple"}}
+		}
+	}
+	outage := followed(
+		step{"outage_opens", "No connection succeeds for a minute.", []string{"source_unreachable:critical:open"}, down},
+		step{"outage_without_evidence", "The next batch says nothing about the database: the outage stays open.", []string{"source_unreachable:critical:open"}, unknown},
+		step{"outage_ends", "A connection succeeds again.", []string{"source_unreachable:critical:resolved"}, nil})
+	blocking := followed(
+		step{"sustained_blocking", "Two sessions wait behind one idle transaction, the longest for 45 seconds.", []string{"sustained_blocking:warn:open"}, blocked(45)},
+		step{"sustained_blocking_unobserved", "Sessions could not be read: the blocking is neither over nor worse.", []string{"sustained_blocking:warn:open"}, unknown},
+		step{"sustained_blocking_escalates", "The same sessions wait for more than five minutes.", []string{"sustained_blocking:critical:open"}, blocked(330)},
+		step{"sustained_blocking_ends", "Sessions were read, and none waits.", []string{"sustained_blocking:critical:resolved"}, nil})
+	connections := followed(
+		step{"connections_high", "170 of the 197 slots open to ordinary roles were taken for a minute.", []string{"connection_saturation:warn:open"}, value("pg_connections_used", 170)})
+	lag := followed(
+		step{"replica_behind_at_first", "A replica is 1 GB behind for one minute, which is too short to report.", nil, value("pg_replication_lag", 1<<30)},
+		step{"replica_stays_behind", "It is still 1 GB behind a minute later.", []string{"replication_lag:warn:open"}, value("pg_replication_lag", 1<<30)})
+	nothing := followed(step{"no_evidence", "Nothing could be measured: no incident opens, and nothing is called healthy.", nil, unknown})
+	return slices.Concat(outage, blocking, connections, lag, nothing)
+}
+
 func scenarios() []scenario {
+	return append(baseScenarios(), incidentScenarios()...)
+}
+
+func baseScenarios() []scenario {
 	hour := func(from int, ms float64) map[string]any {
 		f := scenarioTime.Add(time.Duration(from) * time.Hour)
 		return map[string]any{"from": f, "to": f.Add(time.Hour), "covered_seconds": 3600, "queries": []map[string]any{
 			{"query_id": "1001", "top_level": true, "text": "SELECT * FROM orders WHERE id = $1", "calls": 50_000, "total_ms": 50_000 * ms, "rows": 50_000, "shared_blks_hit": 200_000},
 			{"query_id": "2002", "top_level": true, "text": "SELECT count(*) FROM orders WHERE customer_id = $1", "calls": 4_000, "total_ms": 4_000 * ms * 20, "rows": 4_000, "shared_blks_hit": 800_000}}}
 	}
-	measured := func(controlMS, candidateMS float64, correctness string) map[string]any {
+	timed := func(controlMS, candidateMS float64, correctness string) map[string]any {
 		var rounds []map[string]any
 		for i := range 15 {
 			var a, b []float64
@@ -129,9 +228,9 @@ func scenarios() []scenario {
 			"queries": []map[string]any{{"id": "orders_by_customer", "role": "target", "kind": "read", "correctness": correctness, "rounds": rounds}}}
 	}
 	return []scenario{
-		evaluation("change_faster", "A tested index makes the query four times as fast, with the same rows.", "verify", measured(8, 2, "identical"), []string{"verdict:pass", "performance:improved"}, false),
-		evaluation("change_slower", "A tested change makes the query slower.", "verify", measured(2, 3, "identical"), []string{"verdict:fail", "performance:regressed"}, false),
-		evaluation("change_wrong_rows", "A rewrite returns other rows: it fails, however fast it is.", "verify", measured(8, 2, "different"), []string{"verdict:fail", "performance:inconclusive"}, false),
+		evaluation("change_faster", "A tested index makes the query four times as fast, with the same rows.", "verify", timed(8, 2, "identical"), []string{"verdict:pass", "performance:improved"}, false),
+		evaluation("change_slower", "A tested change makes the query slower.", "verify", timed(2, 3, "identical"), []string{"verdict:fail", "performance:regressed"}, false),
+		evaluation("change_wrong_rows", "A rewrite returns other rows: it fails, however fast it is.", "verify", timed(8, 2, "different"), []string{"verdict:fail", "performance:inconclusive"}, false),
 		analysisScenario("healthy_database", "Nothing is wrong, and nothing is reported.", nil, true, nil),
 		analysisScenario("slow_queries", "Two statements take four times as long as in the hour before, with the same number of calls.", []string{"advice:query.slower_per_call"}, false, func(_ *model.Context, in map[string]any) {
 			in["query_windows"] = map[string]any{"source": "monitor_history", "baseline": hour(-2, 0.5), "current": hour(-1, 2)}
@@ -245,6 +344,7 @@ func (s scenario) check(t *testing.T) {
 		NotChecked           []model.Unchecked `json:"not_checked"`
 		Advice               []struct{ Rule, Severity string }
 		Verdict, Performance string
+		State                incident.State
 	}
 	if err := json.Unmarshal(s.Result, &r); err != nil {
 		t.Fatal(err)
@@ -255,6 +355,13 @@ func (s scenario) check(t *testing.T) {
 	}
 	for _, a := range r.Advice {
 		got = append(got, "advice:"+a.Rule)
+	}
+	for _, in := range r.State.Incidents {
+		state := "resolved"
+		if in.Active {
+			state = "open"
+		}
+		got = append(got, in.Kind+":"+in.Severity+":"+state)
 	}
 	n := len(got) // a gap is not a finding
 	for _, u := range r.NotChecked {

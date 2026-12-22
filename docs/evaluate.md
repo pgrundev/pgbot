@@ -36,11 +36,29 @@ request got a result.
 | Kind | Answers |
 |---|---|
 | `analysis` | findings, advice and what could not be checked, from an inspection; the same document as `pgbot analyze --stdin` |
+| `incidents` | what opened, got worse or ended, from one telemetry batch and the state of the step before |
+| `incident_rules` | the incident rules in effect after overrides, and the overrides that cannot be used |
 | `verify` | verdict and performance outcome of a tested change, from the timings and checks a runner recorded |
 | `verify_plan` | the policy and sample sizes for such a test, to be fixed before measuring |
 | `verify_request` | the request document that asks a runner to test a recommendation |
 
 `pgbot evaluate --describe` is the complete list for the version you have.
+
+## Following a database
+
+`incidents` takes one step at a time. Give it `now`, and either a `batch` as `pgbot monitor run
+--ndjson` prints it or a `silence` (`{"seconds": 240}`) when none came; hand back the `state` of
+the last answer. The answer lists `transitions` (`opened`, `recurred`, `escalated`, `updated`,
+`resolved`) and the new `state`.
+
+- Send every batch once, in order. An old or repeated one is not evaluated; `skipped` says why.
+- Missing evidence is unknown: it neither opens nor resolves an incident.
+- `state` may be kept in tables. Of the baselines, only those of the batch's queries (their keys
+  begin with the query id and a slash) and the keys without a slash are needed; the answer
+  returns what it was given and what it learned.
+- `rules` changes limits; the keys are those of `[incidents.<kind>]` in
+  [configuration.md](configuration.md#incident-rules). One that cannot be used is left out and
+  named in `problems`.
 
 ## A verdict is not a policy
 
