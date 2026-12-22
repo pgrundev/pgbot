@@ -69,7 +69,7 @@ func main() {
 	root.AddCommand(newSchemaCmd())
 	root.AddCommand(newMonitorCmd())
 	root.AddCommand(newHistoryCmd())
-	root.AddCommand(newAnalyzeCmd(), newPlanCmd(), newWorkbookCmd(), newVerifyCmd(), newPromptCmd())
+	root.AddCommand(newAnalyzeCmd(), newEvaluateCmd(), newPlanCmd(), newWorkbookCmd(), newVerifyCmd(), newPromptCmd())
 
 	// --ssh-tunnel is global: every command that takes a connection can need it,
 	// and it changes only HOW the DSN is reached, never what is inspected.
