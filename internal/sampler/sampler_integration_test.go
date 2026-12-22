@@ -180,6 +180,13 @@ func TestIntegration_collectsOneDatabasePrivately(t *testing.T) {
 		t.Fatal(err)
 	}
 	wg.Wait()
+	mon := open(t, dsn("pgbot_mt_ro", "pgbot_mt_a"), "") // stands for PGBot's pooler and inspection transactions
+	for _, x := range []*pggo.Conn{busy, mon} {
+		for range 20 {
+			_, _ = x.Exec(ctx, `BEGIN`)
+			_, _ = x.Exec(ctx, `COMMIT`)
+		}
+	}
 	for _, x := range []*pggo.Conn{a, b, c} {
 		x.Close() // the evidence must outlive the sessions
 	}
@@ -205,6 +212,21 @@ func TestIntegration_collectsOneDatabasePrivately(t *testing.T) {
 	}
 	if r.Load == nil || r.Load.AAS == nil || *r.Load.AAS <= 0 || r.Waits[0].Class != "Lock" {
 		t.Errorf("load %+v waits %+v", r.Load, r.Waits)
+	}
+	// PGBot's role commits too. That must not hide the application's own.
+	all, err := hist.Report(history.Options{From: r.Range.From, To: r.Range.To, Section: "queries", All: true, Limit: 100})
+	if err != nil {
+		t.Fatal(err)
+	}
+	begins := int64(0)
+	for _, q := range all.Queries.Top {
+		if strings.EqualFold(q.Text, "BEGIN") {
+			begins += q.Calls
+		}
+	}
+	// 22 were issued. Before PostgreSQL 17 the two seen first only set the base.
+	if begins < 20 || begins > 22 {
+		t.Errorf("%d BEGINs counted, want the application's 20 to 22 and not the monitoring role's 20 more", begins)
 	}
 	found := false
 	for _, q := range r.Queries.Top {

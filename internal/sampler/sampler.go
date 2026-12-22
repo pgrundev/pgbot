@@ -104,6 +104,7 @@ type sessionKey struct {
 type stmtText struct {
 	text      string
 	own, sent bool
+	control   bool // BEGIN, COMMIT, SET: PGBot's own only when its role ran it
 	final     bool // from pg_stat_statements, not a possibly truncated sample
 }
 
@@ -143,7 +144,8 @@ type Sampler struct {
 	edges     []telemetry.BlockEdge
 	queries   map[string]*telemetry.QueryDelta
 	texts     map[string]*stmtText
-	hasIDs    bool // the server computes query ids
+	role      uint32 // the role PGBot logs in with
+	hasIDs    bool   // the server computes query ids
 	logs      []telemetry.LogEvent
 	plans     []telemetry.PlanRecord
 	cursor    string

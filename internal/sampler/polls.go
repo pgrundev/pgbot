@@ -486,13 +486,14 @@ func (s *Sampler) pollStatements(ctx context.Context, every time.Duration) error
 	defer s.mu.Unlock()
 	for _, x := range texts {
 		text := clip(strings.TrimSpace(conn.ScrubQueryText(x.Query)), telemetry.MaxTextBytes)
-		s.remember(strconv.FormatInt(x.QueryID, 10), stmtText{text: text, own: x.Own, final: true})
+		s.remember(strconv.FormatInt(x.QueryID, 10), stmtText{text: text, own: x.Own, control: x.Control, final: true})
+		s.role = x.Role
 	}
 	iv := interval.Seconds()
 	var calls, ms float64
 	for _, d := range deltas {
 		id := strconv.FormatInt(d.Key.QueryID, 10)
-		if t := s.texts[id]; t != nil && t.own {
+		if t := s.texts[id]; t != nil && (t.own || t.control && d.Key.UserID == s.role) {
 			continue
 		}
 		calls, ms = calls+float64(d.Calls), ms+d.TotalMS
