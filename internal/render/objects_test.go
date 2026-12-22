@@ -1,7 +1,9 @@
 package render
 
 import (
+	"bytes"
 	"fmt"
+	"regexp"
 	"testing"
 
 	"github.com/pgrundev/pgbot/internal/model"
@@ -33,5 +35,28 @@ func TestHeadlineAndObjectNames(t *testing.T) {
 		if got := objectNames(&c.f); got != c.names {
 			t.Errorf("names %q, want %q", got, c.names)
 		}
+	}
+}
+
+// The alert must stay the same one while an aggregate finding gains objects.
+func TestSARIF_alertIdentity(t *testing.T) {
+	print := func(f model.Finding) string {
+		t.Helper()
+		var b bytes.Buffer
+		if err := SARIF(&b, &model.Context{Findings: []model.Finding{f}}); err != nil {
+			t.Fatal(err)
+		}
+		m := regexp.MustCompile(`"primaryLocationLineHash": "([0-9a-f]{16}:1)"`).FindStringSubmatch(b.String())
+		if m == nil {
+			t.Fatalf("no fingerprint: %s", b.String())
+		}
+		return m[1]
+	}
+	a := print(model.Finding{ID: "fk_unindexed", Title: "1 key", Objects: []string{"a"}})
+	if b := print(model.Finding{ID: "fk_unindexed", Title: "2 keys", Objects: []string{"a", "b"}, NewObjects: []string{"b"}, NewNames: []string{"b"}}); a != b {
+		t.Errorf("another object made it another alert: %s %s", a, b)
+	}
+	if b := print(model.Finding{ID: "replication_slot_inactive", Object: "slot:a"}); b == a || b == print(model.Finding{ID: "replication_slot_inactive", Object: "slot:b"}) {
+		t.Error("different problems share an identity")
 	}
 }

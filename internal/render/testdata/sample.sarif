@@ -76,7 +76,10 @@
                 }
               ]
             }
-          ]
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "68e92225dadf5901:1"
+          }
         },
         {
           "ruleId": "unused_indexes",
@@ -98,7 +101,10 @@
                 }
               ]
             }
-          ]
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "81042454fc013b68:1"
+          }
         },
         {
           "ruleId": "io_timing_off",
@@ -116,7 +122,10 @@
                 }
               ]
             }
-          ]
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "4c8f55886d3771d8:1"
+          }
         },
         {
           "ruleId": "checksums_disabled",
@@ -135,6 +144,9 @@
               ]
             }
           ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "29d310c048a34f3f:1"
+          },
           "suppressions": [
             {
               "kind": "external",

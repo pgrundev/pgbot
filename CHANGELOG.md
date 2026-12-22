@@ -39,6 +39,11 @@ or the base report. The new failures are real.
   without a supporting index, new: public.refunds" instead of "2 foreign key(s)"
   at "cluster". JSON keeps every field and adds `new_objects`. Space to reclaim is
   added up for the new indexes only.
+- SARIF results carry `partialFingerprints.primaryLocationLineHash`, made of the
+  finding and its single object. GitHub documents that it recognizes an alert by this
+  value and the rule id, so an alert now stays the same when a finding gains an object.
+  Earlier versions sent none, and GitHub does not document how it matches those:
+  existing alerts may be closed and opened once more after the update.
 - The lock wait gauge no longer says `ok` when sampled sessions waited on locks but
   none was blocked at the end of the window.
 - `pgbot advise` finds the index missing behind `ORDER BY … LIMIT`, looks only at
