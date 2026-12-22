@@ -3,6 +3,7 @@ package analysis
 import (
 	"errors"
 	"fmt"
+	"math"
 	"strconv"
 	"time"
 
@@ -179,9 +180,17 @@ func deltaWindow(a, b *model.Context) *QueryWindow {
 			w.Queries = append(w.Queries, delta(model.QueryStat{}, now)) // the entry itself is new
 		case !seen && floor != nil:
 			// It existed or not, but below the old list's cut: the movement is at
-			// least total − cut. Too vague for a per-call mean, so mark it partial.
+			// least total − cut. Everything shrinks alike, so its means stay those of
+			// all its calls.
 			d := delta(model.QueryStat{}, now)
-			d.Partial, d.TotalMS = true, max(0, d.TotalMS-*floor)
+			d.Partial = true
+			if d.TotalMS > 0 {
+				part := max(0, d.TotalMS-*floor) / d.TotalMS
+				d.TotalMS *= part
+				for _, n := range []*int64{&d.Calls, &d.Rows, &d.SharedHit, &d.SharedRead, &d.TempBlocks, &d.WALBytes} {
+					*n = int64(math.Round(float64(*n) * part))
+				}
+			}
 			w.Queries = append(w.Queries, d)
 		case now.Calls < was.Calls || now.TotalMS < was.TotalMS-0.01:
 			// Evicted and re-entered: the counters restarted, so this is a floor.

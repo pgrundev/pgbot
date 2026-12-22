@@ -499,6 +499,9 @@ func at(list []string, i int) string {
 	return ""
 }
 
+// mirrored is the order a backward scan reads: a single key serves both.
+var mirrored = map[string]string{"": "DESC", "DESC": "", "NULLS FIRST": "DESC NULLS LAST", "DESC NULLS LAST": "NULLS FIRST"}
+
 // covers reports whether b can answer everything a can: same access method and
 // predicate, a's keys leading b's with equal order, class and collation, and a's
 // payload inside b.
@@ -511,7 +514,7 @@ func covers(b, a model.IndexDetail) bool {
 		if a.Keys[i] != b.Keys[i] || at(a.Opclasses, i) != at(b.Opclasses, i) || at(a.Collations, i) != at(b.Collations, i) {
 			return false
 		}
-		if len(a.Keys) > 1 && at(a.Options, i) != at(b.Options, i) {
+		if x, y := at(a.Options, i), at(b.Options, i); x != y && (len(a.Keys) > 1 || mirrored[x] != y) {
 			return false
 		}
 	}
@@ -624,14 +627,15 @@ func littleUsed(c *model.Context, ix model.IndexDetail) (a advice.Advice, ok boo
 	}
 	a = advice.Advice{
 		Rule: "index.unused", Severity: model.SeverityInfo, Object: ix.Schema + "." + ix.Name, Confidence: 0.55,
-		Title: fmt.Sprintf("%s has not been used in %.0f days", ix.Name, days),
+		Title: fmt.Sprintf("%s has no recorded scan; statistics cover %.0f days", ix.Name, days),
 		Evidence: []advice.Evidence{
 			num("scans", float64(ix.Scans), "scans", model.ExactnessCumulative),
 			num("days counted", days, "days", model.ExactnessScraped),
 			num("size", float64(ix.Bytes), "bytes", model.ExactnessScraped),
 			text("definition", ix.Definition),
 		},
-		Limitations: []string{"a job that runs less often than the counted period would not show"},
+		Limitations: []string{"a job that runs less often than the counted period would not show",
+			"PostgreSQL does not record when an index was built: a new one has had less time to be used"},
 	}
 	if low {
 		a.Rule, a.Confidence = "index.low_use", 0.4

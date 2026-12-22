@@ -267,12 +267,30 @@ func oldestHolder(c *model.Context) *model.HorizonHolder {
 	if c.Horizon == nil {
 		return nil
 	}
-	for i := range c.Horizon.Holders { // sorted by age, oldest first
-		if h := &c.Horizon.Holders[i]; h.XminAge >= horizonBlockedXIDs {
-			return h
+	var oldest *model.HorizonHolder
+	for _, h := range c.Horizon.Holders {
+		if h.XminAge = userRowAge(c, h); h.XminAge >= horizonBlockedXIDs && (oldest == nil || h.XminAge > oldest.XminAge) {
+			oldest = &h
 		}
 	}
-	return nil
+	return oldest
+}
+
+// userRowAge is how far a holder keeps back the rows of ordinary tables. A slot's
+// catalog_xmin, all that a logical slot normally has, protects system catalogs only.
+func userRowAge(c *model.Context, h model.HorizonHolder) int64 {
+	if h.Source == "replication_slot" && c.Replication != nil {
+		for _, s := range c.Replication.Slots {
+			switch {
+			case s.Name != h.Holder:
+			case s.XminAge != nil:
+				return *s.XminAge
+			case s.CatalogXminAge != nil:
+				return 0
+			}
+		}
+	}
+	return h.XminAge
 }
 
 func overdueAdvice(c *model.Context, t model.TableStat, tr Trigger) (advice.Advice, bool) {

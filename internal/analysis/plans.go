@@ -1,6 +1,8 @@
 package analysis
 
 import (
+	"fmt"
+
 	"github.com/pgrundev/pgbot/internal/advice"
 	"github.com/pgrundev/pgbot/internal/model"
 	"github.com/pgrundev/pgbot/internal/plan"
@@ -16,7 +18,7 @@ func Plans(docs []*plan.Document) []advice.Advice {
 			continue
 		}
 		seen[d.StructureHash+d.QueryID] = true
-		for _, o := range d.Observations() {
+		for i, o := range d.Observations() {
 			a := advice.Advice{
 				Advisor: advice.AdvisorPlan, Rule: "plan." + o.Rule, Severity: model.SeverityInfo, Title: o.Title,
 				Object: o.Object, QueryID: d.QueryID, Basis: advice.BasisWorkload, Confidence: 0.6,
@@ -29,7 +31,12 @@ func Plans(docs []*plan.Document) []advice.Advice {
 			for _, v := range o.Values {
 				a.Evidence = append(a.Evidence, num(v.Name, v.Value, v.Unit, model.ExactnessScraped))
 			}
-			out = append(out, finish(a))
+			// A step without a table, or a plan without a query, names no subject by
+			// itself: the plan's shape and the step's place in the list do.
+			if a = finish(a); o.Object == "" || d.QueryID == "" {
+				a.ID = advice.StableID(a.Rule, o.Object, fmt.Sprint(d.QueryID, "/", d.StructureHash, "/", i))
+			}
+			out = append(out, a)
 		}
 	}
 	return out

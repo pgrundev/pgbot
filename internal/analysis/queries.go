@@ -408,7 +408,7 @@ func changeAdvice(ch QueryChange, cmpr *QueryComparison, windowMS float64) (advi
 	switch ch.Kind {
 	case ChangeSlower:
 		a.Rule = "query.slower_per_call"
-		a.Title = fmt.Sprintf("Each call is %.1f times slower (%s to %s ms)", c.MeanMS/b.MeanMS, ms(b.MeanMS), ms(c.MeanMS))
+		a.Title = fmt.Sprintf("Each call is %.1f times slower (%s to %s ms)", c.MeanMS/max(b.MeanMS, 1e-4), ms(b.MeanMS), ms(c.MeanMS))
 		a.Action = nextStep(ch.Causes)
 	case ChangeMoreCalls:
 		a.Rule = "query.more_calls"
@@ -418,7 +418,8 @@ func changeAdvice(ch QueryChange, cmpr *QueryComparison, windowMS float64) (advi
 		} else if ch.LatencyMS > 0 && c.MeanMS >= latencyRatio*b.MeanMS {
 			speed = "each call is also slower"
 		}
-		a.Title = fmt.Sprintf("Runs %.1f times as often; %s", c.CallsPerSec/b.CallsPerSec, speed)
+		// From the counts: the shown rate of a rare query rounds to zero.
+		a.Title = fmt.Sprintf("Runs %.1f times as often; %s", float64(c.Calls)/c.secs/(float64(b.Calls)/b.secs), speed)
 		a.Action = "Look at the caller, not the SQL: a retry loop, a missing cache, one query per row, or real growth."
 	default:
 		return a, false
