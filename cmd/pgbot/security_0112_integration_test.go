@@ -50,7 +50,7 @@ func securityDB(t *testing.T, stmts ...string) (context.Context, string, *pggo.C
 	})
 	for _, s := range stmts {
 		if _, err := db.Exec(ctx, s); err != nil {
-			if strings.Contains(err.Error(), "is not available") {
+			if strings.Contains(err.Error(), "is not available") || strings.Contains(err.Error(), "extension control file") {
 				t.Skipf("%s: %v", s, err)
 			}
 			t.Fatalf("%s: %v", s, err)
@@ -96,7 +96,7 @@ func TestIntegration_planningRunsNoUserFunction(t *testing.T) {
 			t.Errorf("%s: %v, want a refusal for %q", query, err, refused)
 		}
 	}
-	args, _ := json.Marshal(map[string]string{"dsn": dsn, "query": `SELECT id FROM t WHERE id = loud(5)`})
+	args, _ := json.Marshal(map[string]string{"connection_string": dsn, "query": `SELECT id FROM t WHERE id = loud(5)`})
 	if _, err := explainPlanTool(ctx, args); err == nil || strings.Contains(err.Error(), "FUNCTION RAN") || !strings.Contains(err.Error(), "public.loud") {
 		t.Errorf("explain_plan: %v", err)
 	}
