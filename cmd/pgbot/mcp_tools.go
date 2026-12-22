@@ -137,7 +137,7 @@ func schemaOfTool(ctx context.Context, args json.RawMessage) (string, error) {
 		return nil
 	})
 	if err != nil {
-		return "", fmt.Errorf("schema_of %s: %s", a.Table, conn.RedactConnString(err.Error()))
+		return "", fmt.Errorf("schema_of %s: %s", a.Table, conn.ScrubErrorText(conn.RedactConnString(err.Error())))
 	}
 	return marshal(out)
 }

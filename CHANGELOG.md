@@ -26,6 +26,12 @@ server, or if you share, store or send pgbot's output.
   short inside a literal. pgbot now reads quotes the way the server does and masks a cut
   literal to its end. Numbers such as `1e10`, `1_000_000` and `0xFF` are masked too.
   Baselines stored by an earlier version are not rewritten.
+- `pgbot logs --json`, and the errors of `pgbot sql explain` and of the MCP tools
+  `explain_plan` and `schema_of`, could show values that the server quotes in its own
+  error text, such as `Key (email)=(...) already exists` or `invalid input syntax for
+  type integer: "..."`. They are masked now; column and constraint names stay. Text that
+  a function raises itself (`RAISE`) has no known form: only its literals and numbers
+  are masked. `pgbot logs` without `--json` prints the server's lines unchanged, as before.
 
 ## [0.11.1] - 2026-11-24
 

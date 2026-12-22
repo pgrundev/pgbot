@@ -233,11 +233,11 @@ func parseLevels(s string) (map[pglog.Level]bool, error) {
 }
 
 // jsonLogLine renders one entry as a single scrubbed NDJSON line — the
-// machine contract. Message and detail pass through the same literal scrubber
-// as every other query text pgbot emits.
+// machine contract. Message and detail lose their literals, as all query text pgbot
+// emits, and the row values that server errors quote.
 func jsonLogLine(e pglog.Entry) string {
-	e.Message = conn.ScrubQueryText(e.Message)
-	e.Detail = conn.ScrubQueryText(e.Detail)
+	e.Message = conn.ScrubErrorText(e.Message)
+	e.Detail = conn.ScrubErrorText(e.Detail)
 	e.Detail = strings.ReplaceAll(e.Detail, "\n", " ")
 	b, err := json.Marshal(e)
 	if err != nil {

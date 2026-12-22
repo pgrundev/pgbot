@@ -46,7 +46,7 @@ func Fetch(ctx context.Context, target *conn.Target, query string) (planJSON []b
 		return nil, generic, runs
 	}
 	if err != nil {
-		return nil, generic, fmt.Errorf("explain: %s", conn.RedactConnString(err.Error()))
+		return nil, generic, fmt.Errorf("explain: %s", conn.ScrubErrorText(conn.RedactConnString(err.Error())))
 	}
 	return planJSON, generic, nil
 }
