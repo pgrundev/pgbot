@@ -24,7 +24,7 @@ or the base report. The new failures are real.
 ### Added
 - `pgbot evaluate` has the kind `history`: a program that keeps collected batches in a
   store of its own sends grouped rows and gets the sections of `pgbot history` back. The
-  request and the defaults are described in `docs/monitor-run.md` and `--describe`.
+  request is described in `docs/evaluate.md`, the defaults in `--describe`.
 - `pgbot history --json` (schema 1.1.0) says when a statement ran inside a function
   (`top_level`), which plan a statement had before its shape changed
   (`previous_plan_id`), and gives each gap and missing comparison a `code`.

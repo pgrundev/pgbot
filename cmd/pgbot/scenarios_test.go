@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"flag"
+	"fmt"
 	"math"
 	"os"
 	"path/filepath"
@@ -15,6 +16,7 @@ import (
 
 	"github.com/pgrundev/pgbot/internal/evaluate"
 	"github.com/pgrundev/pgbot/internal/model"
+	"github.com/pgrundev/pgbot/internal/timeline"
 	"github.com/pgrundev/pgbot/internal/verdict"
 )
 
@@ -34,7 +36,8 @@ type scenario struct {
 	Request evaluate.Request `json:"request"`
 	Result  json.RawMessage  `json:"result"`
 	// want is what the scenario is about, written by hand: a wrong rule cannot
-	// pass by writing its own answer. For an analysis: "finding_id:severity".
+	// pass by writing its own answer. For an analysis: "finding_id:severity"; for
+	// the others see check and historyFacts.
 	want []string
 	// only: nothing but want may be reported.
 	only bool
@@ -128,7 +131,53 @@ func scenarios() []scenario {
 		return map[string]any{"policy": verdict.DefaultPlan.Policy, "seed": 1, "checks": []map[string]string{{"name": "change_applies", "status": "pass"}, {"name": "identical_results", "status": status}},
 			"queries": []map[string]any{{"id": "orders_by_customer", "role": "target", "kind": "read", "correctness": correctness, "rounds": rounds}}}
 	}
+	// past asks for the hour before scenarioTime, minute by minute. The hour before it
+	// had one session in IO and commits at 10 a second. Collection began long ago.
+	past := func(change func(q *timeline.Request)) timeline.Request {
+		from := scenarioTime.Add(-time.Hour)
+		q := timeline.Request{Now: scenarioTime, Requested: timeline.Range{From: from, To: scenarioTime},
+			Kept:     timeline.Kept{StartedAt: ptr(from.Add(-240 * time.Hour)), LastEnd: ptr(scenarioTime)},
+			Observed: &timeline.Observed{Previous: &timeline.CoverageRow{At: from.Add(-time.Hour), Covered: 3600, Polls: 360}},
+			Load:     &timeline.LoadRows{Previous: []timeline.LoadRow{{Class: "IO", Seconds: 3600}}},
+			Queries: &timeline.QueryRows{Texts: map[string]string{"1001": "SELECT * FROM orders WHERE id = $1", "1002": "COMMIT"},
+				Load:     []timeline.LoadRow{{Class: "IO", Event: "IO:DataFileRead", QueryID: "1001", Seconds: 6000}, {Class: "none", Seconds: 1200}},
+				Counters: []timeline.CounterRow{{QueryID: "1001", TopLevel: true, Calls: 50_000, TotalMS: 6_000_000, Rows: 50_000, SharedHit: 200_000}, {QueryID: "1002", TopLevel: true, Calls: 50_000, TotalMS: 500}},
+				Previous: []timeline.CounterRow{{QueryID: "1001", TopLevel: true, Calls: 50_000, TotalMS: 3_000_000}}},
+			Metrics: &[]timeline.SeriesRow{{Name: "pg_commits", Value: ptr(72_000.0), Seconds: ptr(3600.0), PreviousValue: ptr(36_000.0), PreviousSeconds: ptr(3600.0)}}}
+		for i := range 60 {
+			q.Observed.Rows = append(q.Observed.Rows, timeline.CoverageRow{At: from.Add(time.Duration(i) * time.Minute), Covered: 60, Polls: 6})
+			q.Load.Rows = append(q.Load.Rows, timeline.LoadRow{Step: i, Class: "IO", Seconds: 100}, timeline.LoadRow{Step: i, Class: "none", Seconds: 20})
+		}
+		if change != nil {
+			change(&q)
+		}
+		return q
+	}
 	return []scenario{
+		evaluation("history_period", "An hour with twice the load, twice the commits and twice the time per call of the hour before.", "history", past(nil),
+			[]string{"coverage:1", "gaps:0", "previous:available", "sessions:2 was 1", "query 1001:120 ms was 60 ms", "hidden:1", "pg_commits:20/s was 10/s"}, true),
+		evaluation("history_gap", "The database could not be reached for ten minutes, and for five more nothing arrived: averages divide by the 45 minutes observed.", "history", past(func(q *timeline.Request) {
+			q.Observed.Rows, q.Load.Rows = append(q.Observed.Rows[:20:20], q.Observed.Rows[35:]...), append(q.Load.Rows[:40:40], q.Load.Rows[70:]...)
+			for i := range 10 {
+				q.Observed.Rows = append(q.Observed.Rows, timeline.CoverageRow{At: q.Requested.From.Add(time.Duration(20+i) * time.Minute), Failed: 6, Reason: "source_unreachable"})
+			}
+			q.Queries.Load[0].Seconds, q.Queries.Load[1].Seconds = 4500, 900
+			q.Queries.Counters[0].Calls, q.Queries.Counters[0].TotalMS, q.Queries.Counters[0].Rows = 37_500, 4_500_000, 37_500
+			(*q.Metrics)[0].Value, (*q.Metrics)[0].Seconds = ptr(54_000.0), ptr(2700.0)
+		}), []string{"coverage:0.75", "gaps:2", "gap 10m0s:source_unreachable", "gap 5m0s:not_running", "sessions:2 was 1", "pg_commits:20/s was 10/s"}, false),
+		evaluation("history_counter_reset", "The statistics were reset within the hour: counters are a minimum, and rates divide by the 50 minutes they were measured.", "history", past(func(q *timeline.Request) {
+			c := &q.Queries.Counters[0]
+			c.Calls, c.TotalMS, c.Rows, c.Partial = 40_000, 4_800_000, 40_000, true
+			(*q.Metrics)[0].Value, (*q.Metrics)[0].Seconds = ptr(60_000.0), ptr(3000.0)
+		}), []string{"coverage:1", "gaps:0", "query 1001:120 ms was 60 ms", "partial 1001", "pg_commits:20/s was 10/s"}, false),
+		evaluation("history_too_short", "Collection began half an hour ago: the time before it is not idle time, and nothing is compared.", "history", past(func(q *timeline.Request) {
+			q.Kept.StartedAt = ptr(q.Requested.From.Add(30 * time.Minute))
+			q.Observed.Rows, q.Observed.Previous, q.Load.Rows = q.Observed.Rows[30:], nil, q.Load.Rows[60:]
+			(*q.Metrics)[0] = timeline.SeriesRow{Name: "pg_commits", Value: ptr(36_000.0), Seconds: ptr(1800.0)}
+			q.Queries.Load[0].Seconds, q.Queries.Load[1].Seconds = 3000, 600
+			q.Queries.Counters[0].Calls, q.Queries.Counters[0].TotalMS, q.Queries.Counters[0].Rows = 25_000, 3_000_000, 25_000
+			q.Queries.Previous, q.Load.Previous = nil, nil
+		}), []string{"coverage:0.5", "gaps:1", "gap 30m0s:not_started", "previous:not_started", "sessions:2", "query 1001:120 ms", "pg_commits:20/s"}, false),
 		evaluation("change_faster", "A tested index makes the query four times as fast, with the same rows.", "verify", measured(8, 2, "identical"), []string{"verdict:pass", "performance:improved"}, false),
 		evaluation("change_slower", "A tested change makes the query slower.", "verify", measured(2, 3, "identical"), []string{"verdict:fail", "performance:regressed"}, false),
 		evaluation("change_wrong_rows", "A rewrite returns other rows: it fails, however fast it is.", "verify", measured(8, 2, "different"), []string{"verdict:fail", "performance:inconclusive"}, false),
@@ -245,6 +294,7 @@ func (s scenario) check(t *testing.T) {
 		NotChecked           []model.Unchecked `json:"not_checked"`
 		Advice               []struct{ Rule, Severity string }
 		Verdict, Performance string
+		Period               *timeline.Period
 	}
 	if err := json.Unmarshal(s.Result, &r); err != nil {
 		t.Fatal(err)
@@ -255,6 +305,9 @@ func (s scenario) check(t *testing.T) {
 	}
 	for _, a := range r.Advice {
 		got = append(got, "advice:"+a.Rule)
+	}
+	if r.Period != nil {
+		got = historyFacts(t, s.Result)
 	}
 	n := len(got) // a gap is not a finding
 	for _, u := range r.NotChecked {
@@ -272,6 +325,44 @@ func (s scenario) check(t *testing.T) {
 		t.Errorf("only %s was expected: %s", s.want, got)
 	}
 	t.Log(got)
+}
+
+// historyFacts puts the numbers a period is about into words.
+func historyFacts(t *testing.T, result []byte) (out []string) {
+	var r timeline.Report
+	if err := json.Unmarshal(result, &r); err != nil {
+		t.Fatal(err)
+	}
+	was := func(now, before *float64, unit string) string {
+		text := "unknown"
+		if now != nil {
+			text = fmt.Sprintf("%.4g%s", *now, unit)
+		}
+		if before != nil {
+			text += fmt.Sprintf(" was %.4g%s", *before, unit)
+		}
+		return text
+	}
+	out = append(out, fmt.Sprintf("coverage:%.4g", r.Period.Coverage.Ratio), fmt.Sprintf("gaps:%d", len(r.Period.Gaps)))
+	for _, g := range r.Period.Gaps {
+		out = append(out, fmt.Sprintf("gap %s:%s", g.To.Sub(g.From), g.Code))
+	}
+	if v := r.Period.Previous; v.Available {
+		out = append(out, "previous:available")
+	} else {
+		out = append(out, "previous:"+v.Code)
+	}
+	out = append(out, "sessions:"+was(r.Load.AAS, r.Load.PreviousAAS, ""), fmt.Sprintf("hidden:%d", r.Queries.HiddenHousekeeping))
+	for _, q := range r.Queries.Top {
+		out = append(out, "query "+q.QueryID+":"+was(q.MeanMS, q.PreviousMeanMS, " ms"))
+		if q.Partial {
+			out = append(out, "partial "+q.QueryID)
+		}
+	}
+	for _, m := range *r.Metrics {
+		out = append(out, m.Name+":"+was(m.Average, m.Previous, "/s"))
+	}
+	return out
 }
 
 // interfaces asks the same question in every other way there is.

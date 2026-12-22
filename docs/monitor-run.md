@@ -46,35 +46,6 @@ skipped are counted. On a serverless database, regular polling keeps the compute
   as existing.
 - WAL, checkpoints, archiving and replication belong to the whole instance.
 
-## The same report over another store
-
-A program that keeps the batches of `--push` or `--ndjson` somewhere else gets the same
-report from `pgbot evaluate`, kind `history`. It asks twice:
-
-1. With `now`, `requested` (`from`, `to`) and `kept`: what the store has (`started_at`,
-   `last_end`, optionally `from` with `clip`, `minutes_from`, `max_minute_seconds`). The
-   answer's `period` names the range, `resolution_seconds`, `step_seconds` and `points`,
-   and the previous period. If `previous` has no `code`, its rows are wanted.
-2. The same again with `observed` (coverage per bucket, and its sum over the previous
-   period) and the input of each section it wants:
-
-| Section | Rows |
-|---|---|
-| `load` | seconds by step and wait class; previous: by class |
-| `waits` | seconds by class and event, of both periods |
-| `queries` | load by statement, class and event; counters by statement and level, of both periods; texts |
-| `statement` | one statement's load and counters by step |
-| `blocking` | blocking edges and samples of their sessions |
-| `plans` | the plans to list, and the last earlier one of each statement |
-| `logs` | counts by scope, category and severity |
-| `metrics` | per series: value, maximum, measured seconds, points; previous value |
-| `host` | the sources of the host numbers |
-
-A step counts from the start of the range. Rows are sums, at most 20,000 per list. A store
-with more statements adds the small ones up under the id `other`: they count in the
-totals and are not listed. `pgbot evaluate --describe` shows the limits, the step table,
-the housekeeping share and the gap reasons.
-
 ## What it adds to `inspect` and `advise`
 
 When a history exists for the target, `pgbot inspect` and `pgbot advise --kind query`
