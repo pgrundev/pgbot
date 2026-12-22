@@ -1,0 +1,54 @@
+[
+  {
+    "Plan": {
+      "Node Type": "Limit",
+      "Parallel Aware": false,
+      "Async Capable": false,
+      "Startup Cost": 14274.24,
+      "Total Cost": 14276.57,
+      "Plan Rows": 20,
+      "Plan Width": 81,
+      "Plans": [
+        {
+          "Node Type": "Gather Merge",
+          "Parent Relationship": "Outer",
+          "Parallel Aware": false,
+          "Async Capable": false,
+          "Startup Cost": 14274.24,
+          "Total Cost": 14277.04,
+          "Plan Rows": 24,
+          "Plan Width": 81,
+          "Workers Planned": 2,
+          "Plans": [
+            {
+              "Node Type": "Sort",
+              "Parent Relationship": "Outer",
+              "Parallel Aware": false,
+              "Async Capable": false,
+              "Startup Cost": 13274.22,
+              "Total Cost": 13274.25,
+              "Plan Rows": 12,
+              "Plan Width": 81,
+              "Sort Key": ["total_cents DESC"],
+              "Plans": [
+                {
+                  "Node Type": "Seq Scan",
+                  "Parent Relationship": "Outer",
+                  "Parallel Aware": true,
+                  "Async Capable": false,
+                  "Relation Name": "orders",
+                  "Alias": "orders",
+                  "Startup Cost": 0.00,
+                  "Total Cost": 13274.00,
+                  "Plan Rows": 12,
+                  "Plan Width": 81,
+                  "Filter": "((note <> 'CANARY_LITERAL'::text) AND (customer_id = 4242))"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  }
+]
