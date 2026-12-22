@@ -31,6 +31,8 @@ SELECT statement_timestamp()                              AS at,
        pg_postmaster_start_time()                     AS started,
        pg_is_in_recovery()                            AS in_recovery,
        current_setting('max_connections')::int        AS max_connections,
+       coalesce(current_setting('superuser_reserved_connections', true), '0')::int
+         + coalesce(current_setting('reserved_connections', true), '0')::int AS reserved,
        (SELECT count(*)::int FROM pg_stat_activity WHERE backend_type = 'client backend') AS used,
        pg_has_role('pg_read_all_stats', 'USAGE')      AS sees_all,
        c.*,

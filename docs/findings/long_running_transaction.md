@@ -16,9 +16,9 @@ related: [idle_in_transaction, vacuum_horizon_blocked]
 
 ## What pgbot observed
 
-The oldest open transaction had been running for at least **`longXactWarnSec` = 300
+The oldest open transaction had been running for at least **`LongXactWarnSec` = 300
 seconds (5 minutes)** when pgbot sampled `pg_stat_activity`
-(`c.Activity.LongestXactSec >= longXactWarnSec`). Age is measured from `xact_start`,
+(`c.Activity.LongestXactSec >= LongXactWarnSec`). Age is measured from `xact_start`,
 so it counts the whole transaction — every statement since `BEGIN` — not just the
 current one. Severity is `warn`; the impact score rises with age
 (`min(85, 55 + longestXactSec÷60)`), and the basis is the longest `xact_start` age

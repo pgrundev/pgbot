@@ -20,7 +20,7 @@ At least one session was in state **`idle in transaction`** when pgbot sampled
 `pg_stat_activity` (`c.Activity.IdleInTransaction > 0`) — it has an open
 transaction but is running no statement, waiting on the client. The finding starts
 at `info`; it **escalates to `warn` once the oldest idle-in-transaction session reaches
-`idleInTxnWarnSec` = 60 seconds**. The impact score grows with
+`IdleInTxnWarnSec` = 60 seconds**. The impact score grows with
 the age of the oldest idle transaction: `min(80, 50 + longestIdleXactSec÷30)` in the escalated case
 (baseline `30`). Ages from active sessions do not escalate this finding;
 `LongestXactSec` still describes the oldest transaction of any state and drives

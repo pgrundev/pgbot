@@ -20,9 +20,6 @@ const (
 	unusedIndexMinBytes   = 1 << 20 // 1 MiB: below this an unused index isn't worth flagging
 	deadRatioWarn         = 0.20    // 20% dead tuples on a sizable table
 	deadRatioTableMinRows = 10000
-	cacheHitWarn          = 0.90 // sustained cache hit below this is disk-bound
-	longXactWarnSec       = 300  // a transaction open > 5 min
-	idleInTxnWarnSec      = 60
 	preparedXactWarnSec   = 300   // a prepared (2PC) transaction open > 5 min is likely abandoned
 	preparedXactCritSec   = 3600  // > 1h — it never times out; blocks vacuum until resolved
 	rollbackRatioWarn     = 0.10  // >10% of transactions rolling back
@@ -44,15 +41,9 @@ const (
 	// Impact/confidence horizons (T9).
 	shortStatsWindowSec = 7 * 24 * 3600 // < 7 days of stats: unused-index confidence capped low
 
-	// Connection saturation (used / max_connections).
-	connSaturationWarn = 0.85
-	connSaturationCrit = 0.95
-
 	// Transaction-ID wraparound: age(datfrozenxid) climbing toward the ~2.1B wall
 	// past which Postgres refuses writes. Healthy clusters stay under autovacuum's
-	// 200M freeze trigger, so these thresholds only fire when vacuum is failing.
-	xidWraparoundWarn = 1_000_000_000
-	xidWraparoundCrit = 1_800_000_000
+	// 200M freeze trigger, so XIDAgeWarn and XIDAgeCrit only fire when vacuum is failing.
 	xidWraparoundWall = 2_147_483_647
 
 	// Vacuum horizon: an xmin held this many transactions behind the current xid
@@ -82,8 +73,7 @@ const (
 	replicaLagCritSec = 300.0
 
 	// Query slowdown vs the baseline (the "what changed" finding).
-	querySlowdownFactor = 2.0  // at least 2× slower
-	querySlowdownMinMs  = 10.0 // and the new mean ≥ 10ms, so micro-queries aren't noise
+	querySlowdownMinMs = 10.0 // the new mean must be ≥ 10ms, so micro-queries aren't noise
 
 	// Replication-slot WAL retention. An inactive slot pins WAL from its restart
 	// point; the retained log grows until the consumer reconnects or the slot is
@@ -93,11 +83,10 @@ const (
 	slotRetainCritBytes int64 = 8 << 30   // 8 GiB → serious disk-fill risk
 
 	// Config-tuning thresholds (the `pgbot tune` findings).
-	tuneTempSpillBytesPerSec = 1 << 20 // 1 MiB/s of temp files → work_mem too small
-	tuneForcedCheckpointFrac = 0.30    // >30% of checkpoints forced by WAL → max_wal_size too small
-	tuneForcedCheckpointMin  = 10      // need enough checkpoints to judge the ratio
-	tuneConnOverprovMax      = 200     // only flag over-provisioning above this max_connections
-	tuneConnOverprovUseFrac  = 0.15    // used < 15% of max → over-provisioned
+	tuneForcedCheckpointFrac = 0.30 // >30% of checkpoints forced by WAL → max_wal_size too small
+	tuneForcedCheckpointMin  = 10   // need enough checkpoints to judge the ratio
+	tuneConnOverprovMax      = 200  // only flag over-provisioning above this max_connections
+	tuneConnOverprovUseFrac  = 0.15 // used < 15% of max → over-provisioned
 )
 
 // TuningIDs identifies the config-recommendation findings, surfaced together by
@@ -171,7 +160,7 @@ func DefaultTunables() Tunables {
 		UnusedIndexMinBytes: unusedIndexMinBytes,
 		DeadRatioWarn:       deadRatioWarn,
 		ReplicaLagWarnSec:   replicaLagWarnSec,
-		ReplicaBehindBytes:  replicaBehindWarnBytes,
+		ReplicaBehindBytes:  ReplicaBehindWarnBytes,
 	}
 }
 
@@ -371,13 +360,17 @@ func blockingChains(c *model.Context, add func(model.Finding)) {
 			maxWait = ch.WaitSeconds
 		}
 	}
+	sev, base := BlockingSeverity(maxWait), 80.0
+	if sev == model.SeverityInfo {
+		base = 40 // an ordinary short wait must not outrank real problems
+	}
 	add(model.Finding{
-		ID: "blocking_chains", Severity: model.SeverityCritical,
+		ID: "blocking_chains", Severity: sev,
 		Title:       fmt.Sprintf("%d session(s) blocked on locks right now", c.Locks.BlockedCount),
 		Detail:      "One or more sessions are waiting on locks held by others. Sustained blocking stalls throughput and can cascade.",
 		Evidence:    ev,
 		Remediation: "Find the lock holder and let it commit, or terminate it with pg_terminate_backend() if it's stuck.",
-		Impact: impact(model.DimRisk, math.Min(100, 80+float64(c.Locks.BlockedCount)*3+maxWait/10),
+		Impact: impact(model.DimRisk, math.Min(100, base+float64(c.Locks.BlockedCount)*3+maxWait/10),
 			fmt.Sprintf("%d blocked, longest %.0fs", c.Locks.BlockedCount, maxWait),
 			"live pg_locks blocked/blocking chains"),
 		Confidence: 1.0, // it is happening right now
@@ -991,7 +984,7 @@ func querySlowdownPresent(c *model.Context) bool {
 	}
 	for i := range c.Deltas.Changes {
 		d := &c.Deltas.Changes[i]
-		if d.ID == "query.mean_ms" && d.Before > 0 && d.After >= querySlowdownMinMs && d.After/d.Before >= querySlowdownFactor {
+		if d.ID == "query.mean_ms" && d.Before > 0 && d.After >= querySlowdownMinMs && d.After/d.Before >= QuerySlowdownFactor {
 			return true
 		}
 	}
@@ -1060,7 +1053,7 @@ func lowCacheHit(c *model.Context, add func(model.Finding)) {
 	if !c.Health.CacheHitUsable() {
 		return
 	}
-	if *c.Health.CacheHitRatio >= cacheHitWarn {
+	if *c.Health.CacheHitRatio >= CacheHitWarn {
 		return
 	}
 	miss := 1 - *c.Health.CacheHitRatio
@@ -1083,7 +1076,7 @@ func idleInTransaction(c *model.Context, add func(model.Finding)) {
 	sevr := model.SeverityInfo
 	score := 30.0
 	age := c.Activity.LongestIdleXactSec
-	if age != nil && *age >= idleInTxnWarnSec {
+	if age != nil && *age >= IdleInTxnWarnSec {
 		sevr = model.SeverityWarn
 		score = math.Min(80, 50+*age/30)
 	}
@@ -1104,7 +1097,7 @@ func idleInTransaction(c *model.Context, add func(model.Finding)) {
 }
 
 func longRunningXact(c *model.Context, add func(model.Finding)) {
-	if c.Activity == nil || c.Activity.LongestXactSec < longXactWarnSec {
+	if c.Activity == nil || c.Activity.LongestXactSec < LongXactWarnSec {
 		return
 	}
 	add(model.Finding{
@@ -1210,11 +1203,11 @@ func connectionSaturation(c *model.Context, add func(model.Finding)) {
 		max = u
 	}
 	frac := float64(used) / float64(max)
-	if frac < connSaturationWarn {
+	if frac < ConnSaturationWarn {
 		return
 	}
 	sev := model.SeverityWarn
-	if frac >= connSaturationCrit {
+	if frac >= ConnSaturationCrit {
 		sev = model.SeverityCritical
 	}
 	// Where the connections come from turns the warning into an action (A13).
@@ -1245,12 +1238,12 @@ func connectionSaturation(c *model.Context, add func(model.Finding)) {
 // wall past which Postgres stops accepting writes — i.e. autovacuum isn't
 // freezing fast enough. One of the few genuine "database goes down" risks.
 func txidWraparound(c *model.Context, add func(model.Finding)) {
-	if c.Limits == nil || c.Limits.MaxXIDAge < xidWraparoundWarn {
+	if c.Limits == nil || c.Limits.MaxXIDAge < XIDAgeWarn {
 		return
 	}
 	age := c.Limits.MaxXIDAge
 	sev := model.SeverityWarn
-	if age >= xidWraparoundCrit {
+	if age >= XIDAgeCrit {
 		sev = model.SeverityCritical
 	}
 	pct := float64(age) / float64(xidWraparoundWall) * 100
@@ -1407,12 +1400,12 @@ func int4IdentityColumn(c *model.Context, add func(model.Finding)) {
 // toward the same ~2.1B wall; they wrap independently of regular transaction ids,
 // so a workload heavy in shared row locks can hit this while datfrozenxid is fine.
 func mxidWraparound(c *model.Context, add func(model.Finding)) {
-	if c.Limits == nil || c.Limits.MaxMXIDAge < xidWraparoundWarn {
+	if c.Limits == nil || c.Limits.MaxMXIDAge < XIDAgeWarn {
 		return
 	}
 	age := c.Limits.MaxMXIDAge
 	sev := model.SeverityWarn
-	if age >= xidWraparoundCrit {
+	if age >= XIDAgeCrit {
 		sev = model.SeverityCritical
 	}
 	pct := float64(age) / float64(xidWraparoundWall) * 100
@@ -1462,7 +1455,7 @@ func vacuumHorizonBlocked(c *model.Context, add func(model.Finding)) {
 	title := "Vacuum horizon pinned by %s %s (%s transactions behind)"
 	detail := "Dead tuples can't be reclaimed past the oldest xmin still in use. Until this holder releases it, VACUUM frees nothing newer — bloat grows, and if it persists, transaction-id age climbs toward wraparound."
 	top := oldestUserRowHolder(c)
-	if top == nil || first.XminAge >= xidWraparoundWarn {
+	if top == nil || first.XminAge >= XIDAgeWarn {
 		top = &first
 	}
 	if c.UserRowAge(first) < vacuumHorizonWarnXIDs && top.Holder == first.Holder && top.Source == first.Source {
@@ -1470,7 +1463,7 @@ func vacuumHorizonBlocked(c *model.Context, add func(model.Finding)) {
 		title = "%s %s keeps vacuum from cleaning the system catalogs (%s transactions behind)"
 		detail = "What is old is this slot's catalog_xmin, normally all that a logical slot holds. Dead rows in the system catalogs stay until its consumer advances, and the catalogs cannot be frozen past it, which in the end threatens transaction-id wraparound. Dead rows of user tables are not affected."
 	}
-	if top.XminAge >= xidWraparoundWarn { // old enough to threaten wraparound
+	if top.XminAge >= XIDAgeWarn { // old enough to threaten wraparound
 		sev = model.SeverityCritical
 		dim = model.DimRisk
 		score = float64(top.XminAge) / float64(xidWraparoundWall) * 100
@@ -2202,7 +2195,7 @@ func querySlowdown(c *model.Context, add func(model.Finding)) {
 		if d.ID != "query.mean_ms" || d.Before <= 0 || d.After < querySlowdownMinMs {
 			continue
 		}
-		if factor := d.After / d.Before; factor >= querySlowdownFactor && factor > worstFactor {
+		if factor := d.After / d.Before; factor >= QuerySlowdownFactor && factor > worstFactor {
 			worst, worstFactor = d, factor
 		}
 	}
@@ -2266,7 +2259,7 @@ func queryTagStr(s string) string { return strings.TrimPrefix(s, "queryid ") }
 // workMemLow — sorts/hashes are spilling to disk because they don't fit in
 // work_mem. A config-tuning recommendation, not a defect.
 func workMemLow(c *model.Context, add func(model.Finding)) {
-	if c.Health == nil || c.Health.TempBytesPerSec == nil || *c.Health.TempBytesPerSec < tuneTempSpillBytesPerSec {
+	if c.Health == nil || c.Health.TempBytesPerSec == nil || *c.Health.TempBytesPerSec < TempSpillWarnBytesPerSec {
 		return
 	}
 	rate := int64(*c.Health.TempBytesPerSec)

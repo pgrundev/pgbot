@@ -19,7 +19,7 @@ related: [work_mem_overcommit, wait_io_bound]
 pgbot does **not** read `work_mem` and compare it to a number — the setting alone
 tells you nothing. It infers that `work_mem` is too small from the *symptom*: sorts
 and hashes spilling to disk. The literal condition is a temporary-file write rate at
-or above **1 MiB/s** (`tuneTempSpillBytesPerSec = 1 << 20`), derived from the
+or above **1 MiB/s** (`TempSpillWarnBytesPerSec = 1 << 20`), derived from the
 `pg_stat_database.temp_bytes` counter across two snapshots. When that rate is
 exceeded, pgbot reports the current `work_mem` value in the title as the likely knob.
 

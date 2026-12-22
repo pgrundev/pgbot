@@ -430,6 +430,10 @@ func (s *Store) expire(detail, keep time.Time) error {
 		w.exec(`DELETE FROM `+table+` WHERE at < ?`, k*1000)
 	}
 	w.exec(`DELETE FROM batches WHERE end_at < ?`, d*1000)
+	w.exec(`DELETE FROM incidents WHERE seen_at < ?`, k*1000)
+	for _, table := range []string{"incident_state", "incident_baselines"} { // of a database nobody collects any more
+		w.exec(`DELETE FROM `+table+` WHERE target IN (SELECT target FROM targets WHERE last_at < ?)`, k*1000)
+	}
 	w.exec(`DELETE FROM query_text WHERE (target, query_id) NOT IN (SELECT target, query_id FROM load UNION SELECT target, query_id FROM queries)`)
 	if w.err != nil {
 		return w.err

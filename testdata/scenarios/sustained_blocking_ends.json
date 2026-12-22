@@ -1,0 +1,159 @@
+{
+ "name": "sustained_blocking_ends",
+ "summary": "Sessions were read, and none waits.",
+ "request": {
+  "evaluate_schema_version": "1.0.0",
+  "id": "sustained_blocking_ends",
+  "kind": "incidents",
+  "input": {
+   "now": "2026-01-15T12:04:01Z",
+   "batch": {
+    "telemetry_schema_version": "1.0.0",
+    "batch_id": "00000000-0000-4000-8000-000000000004",
+    "collector_id": "",
+    "epoch": "00000000-0000-4000-8000-000000000000",
+    "seq": 4,
+    "target": {
+     "fingerprint": "scenario00000001",
+     "database": "shop",
+     "version_num": 170002
+    },
+    "mode": "",
+    "start": "2026-01-15T12:03:00Z",
+    "end": "2026-01-15T12:04:00Z",
+    "sent_at": "2026-01-15T12:04:01Z",
+    "coverage": {
+     "wall_seconds": 60,
+     "covered_seconds": 60,
+     "expected_polls": 0,
+     "polls": 6
+    },
+    "collectors": [
+     {
+      "name": "activity",
+      "status": "ok"
+     }
+    ],
+    "metrics": [
+     {
+      "name": "pg_connections_max",
+      "kind": "gauge",
+      "unit": "connections",
+      "at": "2026-01-15T12:03:55Z",
+      "value": 200
+     },
+     {
+      "name": "pg_connections_usable",
+      "kind": "gauge",
+      "unit": "connections",
+      "at": "2026-01-15T12:03:55Z",
+      "value": 197
+     },
+     {
+      "name": "pg_connections_used",
+      "kind": "gauge",
+      "unit": "connections",
+      "at": "2026-01-15T12:03:55Z",
+      "value": 34
+     },
+     {
+      "name": "pg_deadlocks",
+      "kind": "delta",
+      "unit": "deadlocks",
+      "at": "2026-01-15T12:03:55Z",
+      "interval_seconds": 60,
+      "value": 0
+     },
+     {
+      "name": "pg_replication_lag",
+      "kind": "gauge",
+      "unit": "bytes",
+      "at": "2026-01-15T12:03:55Z",
+      "value": 4096
+     },
+     {
+      "name": "pg_up",
+      "kind": "gauge",
+      "unit": "bool",
+      "at": "2026-01-15T12:03:55Z",
+      "value": 1
+     }
+    ]
+   },
+   "state": {
+    "last_end": "2026-01-15T12:03:00Z",
+    "observed_seconds": 120,
+    "signals": [
+     {
+      "kind": "sustained_blocking",
+      "key": "4100@1768474800000000",
+      "breach_seconds": 120,
+      "clear_seconds": 0,
+      "quiet_seconds": 0
+     }
+    ],
+    "incidents": [
+     {
+      "kind": "sustained_blocking",
+      "key": "4100@1768474800000000",
+      "active": true,
+      "severity": "critical",
+      "episode": 1,
+      "title": "2 sessions blocked by backend 4100",
+      "opened_at": "2026-01-15T12:01:00Z",
+      "observed": 330,
+      "peak": 330,
+      "expected": 30
+     }
+    ],
+    "baselines": []
+   }
+  }
+ },
+ "result": {
+  "evaluated": true,
+  "transitions": [
+   {
+    "action": "resolved",
+    "kind": "sustained_blocking",
+    "key": "4100@1768474800000000",
+    "episode": 1,
+    "severity": "critical",
+    "title": "2 sessions blocked by backend 4100",
+    "unit": "seconds",
+    "observed": 0,
+    "peak": 330,
+    "expected": 30,
+    "at": "2026-01-15T12:04:00Z",
+    "opened_at": "2026-01-15T12:01:00Z",
+    "coverage": 1,
+    "reason": "recovered",
+    "next_step": "Open the blocking chain and decide what its root session should do. PGBot never ends sessions.",
+    "observed_text": "0s",
+    "expected_text": "below 30s",
+    "quality": "good: 100% of the interval observed"
+   }
+  ],
+  "state": {
+   "last_end": "2026-01-15T12:04:00Z",
+   "observed_seconds": 180,
+   "signals": [],
+   "incidents": [
+    {
+     "kind": "sustained_blocking",
+     "key": "4100@1768474800000000",
+     "active": false,
+     "severity": "critical",
+     "episode": 1,
+     "title": "2 sessions blocked by backend 4100",
+     "opened_at": "2026-01-15T12:01:00Z",
+     "resolved_at": "2026-01-15T12:04:00Z",
+     "observed": 0,
+     "peak": 330,
+     "expected": 30
+    }
+   ],
+   "baselines": []
+  }
+ }
+}

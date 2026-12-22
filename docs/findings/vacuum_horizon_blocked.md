@@ -41,7 +41,7 @@ A holder that keeps back your tables is named first, even when a slot with only
 
 The finding **escalates to `critical` and its dimension changes from `storage` to
 `risk`** once the oldest holder's `xmin` is **1,000,000,000** transactions behind
-(`xidWraparoundWarn`), including a slot's `catalog_xmin`, which stops the catalogs from
+(`XIDAgeWarn`), including a slot's `catalog_xmin`, which stops the catalogs from
 being frozen — at that point the pinned horizon is no longer just a bloat
 problem, it is actively feeding [txid_wraparound](txid_wraparound.md). Neither
 threshold is overridable in `[thresholds]`.

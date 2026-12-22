@@ -18,9 +18,9 @@ related: [autovacuum_off, vacuum_horizon_blocked, mxid_wraparound]
 
 The oldest unfrozen transaction-id age in the cluster —
 `max(age(datfrozenxid))` taken across every row of `pg_database` — has reached at
-least **1,000,000,000** transactions (the `xidWraparoundWarn` constant), so the
+least **1,000,000,000** transactions (the `XIDAgeWarn` constant), so the
 finding fires at `warn`. It escalates to `critical` once that age reaches
-**1,800,000,000** (`xidWraparoundCrit`). The percentage in the title is measured
+**1,600,000,000** (`XIDAgeCrit`, where PostgreSQL itself switches to emergency vacuuming). The percentage in the title is measured
 against the wraparound wall itself, **2,147,483,647** (`xidWraparoundWall`) — the
 ~2.1-billion XID that Postgres will not cross.
 

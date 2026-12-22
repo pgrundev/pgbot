@@ -65,6 +65,7 @@ func TestEveryStringOfABatchIsAccountedFor(t *testing.T) {
 		Metric: Name Kind Unit Dims | allowlist in telemetry/metrics.go
 		LoadSample: WaitClass WaitEvent QueryID | PostgreSQL's words
 		SessionSample: State WaitClass WaitEvent QueryID | PostgreSQL's words
+		SessionSample: BackendType | the server's or an extension's name for the process
 		SessionSample: QueryText | conn.ScrubStatement
 		BlockEdge: LockType | PostgreSQL's words
 		QueryDelta: QueryID UserScope | numbers and an opaque scope

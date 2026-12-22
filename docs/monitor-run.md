@@ -12,6 +12,7 @@ pgbot monitor run               # foreground; Ctrl+C or SIGTERM saves the open m
 pgbot monitor health            # from another shell; exit 3 when it is not collecting
 pgbot history --last 1h
 pgbot history blocking --from '2026-03-01 02:00' --to '2026-03-01 03:00'
+pgbot history incidents --last 7d
 pgbot history queries --last 24h --json
 ```
 
@@ -45,6 +46,25 @@ skipped are counted. On a serverless database, regular polling keeps the compute
   proof of which statement took the lock. A blocker in another database is shown only
   as existing.
 - WAL, checkpoints, archiving and replication belong to the whole instance.
+
+## Incidents
+
+Every stored batch is evaluated on this machine. A problem that lasts opens an incident: an
+unreachable database, connections near the limit, blocking, transactions left open or idle,
+queries slower or called far more often than usual, slow queries, a low cache hit ratio, temporary
+files, unusual WAL volume, deadlocks, a replica behind, transaction ID age. One line goes to
+stderr when an incident opens, gets worse or ends; `pgbot history incidents` lists them with
+their evidence.
+
+- A streak counts observed time only. A gap or missing data neither opens nor ends anything.
+- Between the warning value and the recovery value nothing changes, so a value that wavers
+  does not open an incident twice. One that returns within a day is a new episode.
+- "Usual" is learned from calm intervals, for each query and for WAL. The first half hour opens
+  no such incident. A higher rate of calls or WAL that has lasted a day becomes the usual one.
+- A regression ends as `query not seen` when the query has not run for six observed hours.
+- Limits are set in `.pgbot.toml` (`--config`), see
+  [configuration.md](configuration.md#incident-rules). If evaluation fails, stderr says so
+  once and collecting goes on.
 
 ## What it adds to `inspect` and `advise`
 
@@ -138,7 +158,7 @@ machine and keeps the original, because `inspect` compares its own runs with it;
 Everything is in `$XDG_STATE_HOME/pgbot` (default `~/.local/state/pgbot`), readable only
 by you. `history.db` is separate from the inspect baselines and does not change how long
 those are kept. Minute samples, sessions and blocking stay 7 days; hourly summaries, logs
-and plans 30 days; the file is limited to 512 MB, oldest data first
+plans and incidents 30 days; the file is limited to 512 MB, oldest data first
 (`--detail-retention`, `--retention`, `--max-disk`).
 
 One collector runs per database and user account on a machine; a second one refuses to start.

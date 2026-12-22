@@ -1,0 +1,155 @@
+{
+ "name": "replica_stays_behind",
+ "summary": "It is still 1 GB behind a minute later.",
+ "request": {
+  "evaluate_schema_version": "1.0.0",
+  "id": "replica_stays_behind",
+  "kind": "incidents",
+  "input": {
+   "now": "2026-01-15T12:02:01Z",
+   "batch": {
+    "telemetry_schema_version": "1.0.0",
+    "batch_id": "00000000-0000-4000-8000-000000000002",
+    "collector_id": "",
+    "epoch": "00000000-0000-4000-8000-000000000000",
+    "seq": 2,
+    "target": {
+     "fingerprint": "scenario00000001",
+     "database": "shop",
+     "version_num": 170002
+    },
+    "mode": "",
+    "start": "2026-01-15T12:01:00Z",
+    "end": "2026-01-15T12:02:00Z",
+    "sent_at": "2026-01-15T12:02:01Z",
+    "coverage": {
+     "wall_seconds": 60,
+     "covered_seconds": 60,
+     "expected_polls": 0,
+     "polls": 6
+    },
+    "collectors": [
+     {
+      "name": "activity",
+      "status": "ok"
+     }
+    ],
+    "metrics": [
+     {
+      "name": "pg_connections_max",
+      "kind": "gauge",
+      "unit": "connections",
+      "at": "2026-01-15T12:01:55Z",
+      "value": 200
+     },
+     {
+      "name": "pg_connections_usable",
+      "kind": "gauge",
+      "unit": "connections",
+      "at": "2026-01-15T12:01:55Z",
+      "value": 197
+     },
+     {
+      "name": "pg_connections_used",
+      "kind": "gauge",
+      "unit": "connections",
+      "at": "2026-01-15T12:01:55Z",
+      "value": 34
+     },
+     {
+      "name": "pg_deadlocks",
+      "kind": "delta",
+      "unit": "deadlocks",
+      "at": "2026-01-15T12:01:55Z",
+      "interval_seconds": 60,
+      "value": 0
+     },
+     {
+      "name": "pg_replication_lag",
+      "kind": "gauge",
+      "unit": "bytes",
+      "at": "2026-01-15T12:01:55Z",
+      "value": 1073741824
+     },
+     {
+      "name": "pg_up",
+      "kind": "gauge",
+      "unit": "bool",
+      "at": "2026-01-15T12:01:55Z",
+      "value": 1
+     }
+    ]
+   },
+   "state": {
+    "last_end": "2026-01-15T12:01:00Z",
+    "observed_seconds": 60,
+    "signals": [
+     {
+      "kind": "replication_lag",
+      "key": "",
+      "breach_seconds": 60,
+      "clear_seconds": 0,
+      "quiet_seconds": 0
+     }
+    ],
+    "incidents": [],
+    "baselines": []
+   }
+  }
+ },
+ "result": {
+  "evaluated": true,
+  "transitions": [
+   {
+    "action": "opened",
+    "kind": "replication_lag",
+    "key": "",
+    "episode": 1,
+    "severity": "warn",
+    "title": "Replica behind",
+    "unit": "bytes",
+    "observed": 1073741824,
+    "peak": 1073741824,
+    "expected": 268435456,
+    "at": "2026-01-15T12:02:00Z",
+    "opened_at": "2026-01-15T12:02:00Z",
+    "coverage": 1,
+    "evidence": {
+     "lag_bytes": 1073741824
+    },
+    "next_step": "Check the replica's host and network, and long queries there that delay replay.",
+    "observed_text": "1.0 GB",
+    "expected_text": "below 256 MB",
+    "quality": "good: 100% of the interval observed"
+   }
+  ],
+  "state": {
+   "last_end": "2026-01-15T12:02:00Z",
+   "observed_seconds": 120,
+   "signals": [
+    {
+     "kind": "replication_lag",
+     "key": "",
+     "breach_seconds": 120,
+     "clear_seconds": 0,
+     "quiet_seconds": 0
+    }
+   ],
+   "incidents": [
+    {
+     "kind": "replication_lag",
+     "key": "",
+     "active": true,
+     "severity": "warn",
+     "episode": 1,
+     "title": "Replica behind",
+     "opened_at": "2026-01-15T12:02:00Z",
+     "observed": 1073741824,
+     "peak": 1073741824,
+     "expected": 268435456
+    }
+   ],
+   "baselines": []
+  }
+ }
+}

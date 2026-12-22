@@ -1,0 +1,104 @@
+{
+ "name": "replica_behind_at_first",
+ "summary": "A replica is 1 GB behind for one minute, which is too short to report.",
+ "request": {
+  "evaluate_schema_version": "1.0.0",
+  "id": "replica_behind_at_first",
+  "kind": "incidents",
+  "input": {
+   "now": "2026-01-15T12:01:01Z",
+   "batch": {
+    "telemetry_schema_version": "1.0.0",
+    "batch_id": "00000000-0000-4000-8000-000000000001",
+    "collector_id": "",
+    "epoch": "00000000-0000-4000-8000-000000000000",
+    "seq": 1,
+    "target": {
+     "fingerprint": "scenario00000001",
+     "database": "shop",
+     "version_num": 170002
+    },
+    "mode": "",
+    "start": "2026-01-15T12:00:00Z",
+    "end": "2026-01-15T12:01:00Z",
+    "sent_at": "2026-01-15T12:01:01Z",
+    "coverage": {
+     "wall_seconds": 60,
+     "covered_seconds": 60,
+     "expected_polls": 0,
+     "polls": 6
+    },
+    "collectors": [
+     {
+      "name": "activity",
+      "status": "ok"
+     }
+    ],
+    "metrics": [
+     {
+      "name": "pg_connections_max",
+      "kind": "gauge",
+      "unit": "connections",
+      "at": "2026-01-15T12:00:55Z",
+      "value": 200
+     },
+     {
+      "name": "pg_connections_usable",
+      "kind": "gauge",
+      "unit": "connections",
+      "at": "2026-01-15T12:00:55Z",
+      "value": 197
+     },
+     {
+      "name": "pg_connections_used",
+      "kind": "gauge",
+      "unit": "connections",
+      "at": "2026-01-15T12:00:55Z",
+      "value": 34
+     },
+     {
+      "name": "pg_deadlocks",
+      "kind": "delta",
+      "unit": "deadlocks",
+      "at": "2026-01-15T12:00:55Z",
+      "interval_seconds": 60,
+      "value": 0
+     },
+     {
+      "name": "pg_replication_lag",
+      "kind": "gauge",
+      "unit": "bytes",
+      "at": "2026-01-15T12:00:55Z",
+      "value": 1073741824
+     },
+     {
+      "name": "pg_up",
+      "kind": "gauge",
+      "unit": "bool",
+      "at": "2026-01-15T12:00:55Z",
+      "value": 1
+     }
+    ]
+   }
+  }
+ },
+ "result": {
+  "evaluated": true,
+  "transitions": [],
+  "state": {
+   "last_end": "2026-01-15T12:01:00Z",
+   "observed_seconds": 60,
+   "signals": [
+    {
+     "kind": "replication_lag",
+     "key": "",
+     "breach_seconds": 60,
+     "clear_seconds": 0,
+     "quiet_seconds": 0
+    }
+   ],
+   "incidents": [],
+   "baselines": []
+  }
+ }
+}
