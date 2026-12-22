@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/pgrundev/pgbot/internal/analysis"
+	"github.com/pgrundev/pgbot/internal/evaluate"
 	"github.com/pgrundev/pgbot/internal/mcp"
 	"github.com/pgrundev/pgbot/internal/plan"
 	"github.com/pgrundev/pgbot/internal/store"
@@ -61,7 +62,31 @@ func advisorTools() []mcp.Tool {
 				"against the baseline and the notes. A variant that returns other rows never wins, and an unverified " +
 				"one is not a winner; do not present it as one. No connection." + data,
 			InputSchema: obj([]string{}, map[string]any{"workbook_id": str("Id from the list.")})},
+		{Name: "evaluate", Handler: evaluateTool,
+			Description: "Judge evidence you already have, by the same rules as every other PGBot interface: the answer of " +
+				"`pgbot evaluate`. Without arguments: the kinds of evaluation, their versions and default thresholds. " +
+				"The same input always gets the same answer. No connection, nothing is read or stored." + data,
+			InputSchema: obj([]string{}, map[string]any{"kind": str("Kind of evaluation from the list."),
+				"input": map[string]any{"type": "object", "description": "Its evidence document."}})},
 	}
+}
+
+func evaluateTool(_ context.Context, args json.RawMessage) (string, error) {
+	var a struct {
+		Kind  string          `json:"kind"`
+		Input json.RawMessage `json:"input"`
+	}
+	if err := decodeArgs(args, &a); err != nil {
+		return "", err
+	}
+	if a.Kind == "" {
+		return marshal(evaluateKinds())
+	}
+	r := evaluate.Do(evaluate.Request{SchemaVersion: evaluate.SchemaVersion, Kind: a.Kind, Input: a.Input}, version)
+	if r.Error != nil {
+		return "", r.Error
+	}
+	return marshal(r)
 }
 
 // decodeArgs rejects a wrong type instead of quietly using the default.

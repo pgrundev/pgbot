@@ -81,7 +81,7 @@ func newVerifyRequestCmd() *cobra.Command {
 	fl.StringVar(&f.migration, "migration", "", "file with a migration")
 	fl.StringVar(&f.rollback, "rollback", "", "file with the SQL that undoes --migration")
 	fl.StringVar(&f.queryID, "query-id", "", "statement the change is meant to help")
-	fl.Float64Var(&f.minEffect, "min-effect", 0.1, "smallest relative improvement that counts")
+	fl.Float64Var(&f.minEffect, "min-effect", verifydoc.MinEffect, "smallest relative improvement that counts")
 	fl.BoolVar(&f.noImprovement, "no-improvement-needed", false, "pass when nothing gets worse")
 	fl.BoolVar(&f.allowRegression, "allow-regression", false, "accept slower neighbouring queries")
 	fl.BoolVar(&f.keepLiterals, "include-literals", false, "export SQL that holds constants or comments")
@@ -135,12 +135,10 @@ func (f verifyRequestFlags) build(adviceID string, in io.Reader) (*verifydoc.Req
 		}
 		a := rec.Advice
 		fp, queryID = rec.Fingerprint, firstNonEmpty(queryID, a.QueryID)
-		r.AdviceID, r.Evidence, r.Risks, r.Limitations = a.ID, a.Evidence, a.Risks, a.Limitations
-		if r.Change.Kind == "" {
-			if a.Verify.Kind != "create_index" || a.SQL == "" {
-				return nil, usageErrf("%s is not an index to create; a runner can test that, a --rewrite or a --migration", a.ID)
-			}
-			r.Change.Kind, r.Change.SQL, r.Change.Rollback = verifydoc.KindCreateIndex, a.SQL, a.Rollback
+		if err := r.FromAdvice(a); err != nil {
+			return nil, usageErrf("%v; a runner can test that, a --rewrite or a --migration", err)
+		}
+		if r.Change.Kind == verifydoc.KindCreateIndex {
 			table, _, _ = strings.Cut(a.Object, "(")
 			table = strings.TrimSpace(table[strings.LastIndex(table, ".")+1:])
 		}
