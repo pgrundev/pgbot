@@ -1,7 +1,7 @@
 ---
 id: replication_slot_inactive
 severity: warn
-critical_when: "retained WAL past the critical size"
+critical_when: "retained WAL past the critical size, or WAL the slot needs is gone or about to go"
 dimension: risk
 object: slot
 scope: infra
@@ -12,7 +12,7 @@ related: [vacuum_horizon_blocked, replica_disconnected]
 
 # replication_slot_inactive
 
-**Severity:** warn (critical when retained WAL past the critical size) · **Dimension:** risk · **Object identity:** `slot:<name>` (see [configuration](../configuration.md)) · **Requires:** —
+**Severity:** warn (critical when retained WAL past the critical size, or WAL the slot needs is gone or about to go) · **Dimension:** risk · **Object identity:** `slot:<name>` (see [configuration](../configuration.md)) · **Requires:** —
 
 ## What pgbot observed
 
@@ -22,7 +22,9 @@ consumer connected) *and* it is holding back a material amount of WAL: at least
 `critical` when either the retained WAL reaches **8 GiB**
 (`slotRetainCritBytes = 8 << 30`) **or** the slot's `wal_status` is `lost`, which means
 the WAL the slot needed has *already been removed* — the slot is broken and its
-consumer can never resume from it. An active, healthy slot (`active = true`,
+consumer can never resume from it. It is also `critical`, however little is retained, when
+`wal_status` is `unreserved`: the slot is past `max_slot_wal_keep_size` and the next
+checkpoint can remove WAL its consumer still needs. An active, healthy slot (`active = true`,
 `wal_status ≠ lost`) is skipped, and an inactive slot retaining less than 512 MiB is
 treated as a brief reconnection gap and skipped too. pgbot reports the retained size as
 `pg_current_wal_lsn() - restart_lsn`.

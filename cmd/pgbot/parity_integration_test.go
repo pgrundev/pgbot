@@ -4,13 +4,19 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
+	"net/url"
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/pgrundev/pgbot/internal/analysis"
+	"github.com/pgrundev/pgbot/internal/health"
 	"github.com/pgrundev/pgbot/internal/model"
+	"github.com/pgrundev/pgbot/internal/monitor"
 	"github.com/pgrundev/pgbot/internal/render"
+	"github.com/pgrundev/pgbot/internal/report"
 )
 
 // One snapshot, three ways in: the analyzers inside inspect, MCP's advise tool
@@ -44,6 +50,21 @@ func TestIntegration_analyzeParity(t *testing.T) {
 	}
 	if a, b := norm(t, direct.Advice), norm(t, offline.Advice); !reflect.DeepEqual(a, b) || len(offline.Advice) == 0 {
 		t.Errorf("advice differs or is empty:\n%v\n%v", a, b)
+	}
+	// One score: in the document, in the answer to it, and on every surface.
+	if c.HealthScore == nil || c.HealthScore.Score == nil || !reflect.DeepEqual(norm(t, c.HealthScore), norm(t, offline.HealthScore)) {
+		t.Errorf("scores differ:\n%+v\n%+v", c.HealthScore, offline.HealthScore)
+	}
+	shown := health.Text(c.HealthScore)
+	var text bytes.Buffer
+	if err := render.Terminal(&text, c, render.Options{Width: 120}); err != nil || !strings.Contains(text.String(), "Database health: "+shown) {
+		t.Errorf("the terminal does not show %s (%v)", shown, err)
+	}
+	if !strings.Contains(report.Render(c, "test"), ">"+shown+"<") {
+		t.Errorf("the HTML report does not show %s", shown)
+	}
+	if got := monitor.Snapshot(c, nil).ScoreText(); got != shown {
+		t.Errorf("monitor has %s, inspect %s", got, shown)
 	}
 	// What inspect folded in is a subset, with the same ids and wording.
 	for _, r := range c.Advice {
@@ -79,6 +100,27 @@ func TestIntegration_analyzeParity(t *testing.T) {
 	}
 	if len(viaMCP.Findings) == 0 && len(offline.Findings) > 0 {
 		t.Error("MCP lost the findings")
+	}
+}
+
+// A role that may see little must not make the database look healthy.
+func TestIntegration_blindRoleIsNotHealthy(t *testing.T) {
+	t.Setenv("XDG_STATE_HOME", t.TempDir())
+	dsn, db := fixtureDB(t, 150000, `CREATE EXTENSION pg_stat_statements`, `CREATE TABLE t (id bigint PRIMARY KEY)`)
+	role := fmt.Sprintf("pgbot_blind_%d", time.Now().UnixNano())
+	ctx := context.Background()
+	if _, err := db.Exec(ctx, `CREATE ROLE `+role+` LOGIN PASSWORD 'blind'`); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _, _ = db.Exec(ctx, `DROP ROLE `+role) })
+	u, err := url.Parse(dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	u.User = url.UserPassword(role, "blind")
+	h := gatherFixture(t, u.String()).HealthScore
+	if h.State == model.HealthHealthy || h.State == model.HealthGood || h.Completeness == model.HealthComplete || len(h.Gaps) == 0 {
+		t.Errorf("%+v", h)
 	}
 }
 

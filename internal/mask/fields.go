@@ -52,9 +52,12 @@ var rules = func() map[string]rule {
 			WaitBucket: Type
 			WaitEvent: Event
 			QueryWaits: TopType TopEvent
-			ComparedPeriods: Source`,
+			ComparedPeriods: Source
+			SequenceOutlook: Sequence`,
 		derived: `
-			Finding: ID Object Severity Title Detail Evidence Objects Remediation Caveats Related SuppressionRule SeverityRemapped NewObjects RowKeys
+			HealthScore: State Completeness Gaps Other
+			CategoryScore: Category State IDs
+			Finding: ID Object Category Severity Title Detail Evidence Objects Remediation Caveats Related SuppressionRule SeverityRemapped NewObjects RowKeys
 			Impact: Dimension Estimate Basis
 			SafetyGuard: ID Kind Action Text Verify
 			AdviceRef: ID Advisor Rule Severity Title Object QueryID Basis

@@ -20,7 +20,7 @@ func TestReportGuardsPreserveProhibitionsAndEscaping(t *testing.T) {
 				{ID: "prohibition", Kind: model.GuardProhibition, Action: model.ActionVacuumFull, Text: "preserve corruption evidence"},
 			}},
 		}}}
-		out := Render(c, 50, "test")
+		out := Render(c, "test")
 		for _, want := range []string{"Caution before DROP INDEX", "Do not run VACUUM FULL", html.EscapeString(text), html.EscapeString(verify), "preserve corruption evidence"} {
 			if !strings.Contains(out, want) {
 				t.Errorf("suppressed=%v: missing %q", suppressed, want)
@@ -40,7 +40,7 @@ func TestReportWithoutSafetyDoesNotInventGuards(t *testing.T) {
 		c := &model.Context{Findings: []model.Finding{{
 			ID: "fixture", Severity: model.SeverityInfo, Title: "ordinary finding", Safety: safety,
 		}}}
-		out := Render(c, 100, "test")
+		out := Render(c, "test")
 		if strings.Contains(out, `class="guard"`) {
 			t.Fatal("unexpected guard for an unguarded finding")
 		}
