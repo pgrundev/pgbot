@@ -50,6 +50,8 @@ type Stats struct {
 	// PlannedIDs are the queries the planner answered for, with or without a
 	// recommendation: a weaker guess about them would contradict it.
 	PlannedIDs map[int64]bool
+	// Unplanned are the considered queries nobody can say anything about.
+	Unplanned []Unplanned
 }
 
 // advisorConfidence is the ceiling on any recommendation's confidence: it is a
@@ -72,14 +74,16 @@ func Advise(ctx context.Context, p Planner, queries []QueryInput, opts Options) 
 		st.QueriesConsidered++
 		clean := sanitizeQuery(q.Text)
 		if clean == "" {
+			st.Unplanned = append(st.Unplanned, Unplanned{QueryID: q.QueryID, SharePct: q.SharePct, Reason: ReasonNotSelect})
 			continue
 		}
 		baseJS, err := p.GenericPlan(ctx, clean)
-		if err != nil {
-			continue // can't plan it (temp tables, unsupported params) — skip, don't fail
+		var base planNode
+		if err == nil {
+			base, err = parsePlan(baseJS)
 		}
-		base, err := parsePlan(baseJS)
-		if err != nil {
+		if err != nil { // skip it, don't fail — but never silently
+			st.Unplanned = append(st.Unplanned, classify(ctx, q, err))
 			continue
 		}
 		st.QueriesPlanned++
@@ -94,6 +98,7 @@ func Advise(ctx context.Context, p Planner, queries []QueryInput, opts Options) 
 			// as the stats it's computed from.
 			if opts.StaleRelations[cand.Schema+"."+cand.Table] {
 				st.SkippedStaleStats++
+				delete(st.PlannedIDs, q.QueryID) // no answer after all
 				continue
 			}
 			st.CandidatesTested++

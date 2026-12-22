@@ -1,0 +1,195 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pgbot.dev/schema/pgbot-verify-request-1.0.0.json",
+  "$ref": "#/$defs/Request",
+  "$defs": {
+    "AffectedQuery": {
+      "properties": {
+        "query_id": {
+          "type": "string"
+        },
+        "role": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        },
+        "calls": {
+          "type": "integer"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "query_id",
+        "role"
+      ]
+    },
+    "Change": {
+      "properties": {
+        "kind": {
+          "type": "string"
+        },
+        "sql": {
+          "type": "string"
+        },
+        "sha256": {
+          "type": "string"
+        },
+        "rollback": {
+          "type": "string"
+        },
+        "reviewed_by": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "kind",
+        "sql",
+        "sha256",
+        "reviewed_by"
+      ]
+    },
+    "Evidence": {
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "value": {
+          "type": "number"
+        },
+        "baseline": {
+          "type": "number"
+        },
+        "unit": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        },
+        "exactness": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "name",
+        "exactness"
+      ]
+    },
+    "Request": {
+      "properties": {
+        "verify_request_schema_version": {
+          "type": "string"
+        },
+        "request_id": {
+          "type": "string"
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "advice_id": {
+          "type": "string"
+        },
+        "target_alias": {
+          "type": "string"
+        },
+        "version_num": {
+          "type": "integer"
+        },
+        "change": {
+          "$ref": "#/$defs/Change"
+        },
+        "affected_queries": {
+          "items": {
+            "$ref": "#/$defs/AffectedQuery"
+          },
+          "type": "array"
+        },
+        "success_criteria": {
+          "$ref": "#/$defs/Success"
+        },
+        "evidence": {
+          "items": {
+            "$ref": "#/$defs/Evidence"
+          },
+          "type": "array"
+        },
+        "risks": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "limitations": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "provenance": {
+          "$ref": "#/$defs/Source"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "verify_request_schema_version",
+        "request_id",
+        "created_at",
+        "target_alias",
+        "change",
+        "success_criteria",
+        "provenance"
+      ]
+    },
+    "Source": {
+      "properties": {
+        "tool": {
+          "type": "string"
+        },
+        "tool_version": {
+          "type": "string"
+        },
+        "digest": {
+          "type": "string"
+        },
+        "signature": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "tool",
+        "tool_version",
+        "digest"
+      ]
+    },
+    "Success": {
+      "properties": {
+        "min_effect": {
+          "type": "number"
+        },
+        "require_improvement": {
+          "type": "boolean"
+        },
+        "allow_regression": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "min_effect",
+        "require_improvement",
+        "allow_regression"
+      ]
+    }
+  },
+  "description": "What pgbot verify request exports for an external runner."
+}

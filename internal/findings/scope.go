@@ -36,6 +36,7 @@ var clusterWide = map[string]bool{
 	"archiving_failing": true, "archiving_stalled": true, "archiving_disabled": true,
 	"sync_rep_degraded": true, "replica_lag_time": true, "replica_disconnected": true,
 	"replication_slot_inactive": true, "subscription_worker_down": true,
+	"replica_behind": true, "subscription_errors": true,
 	// checksum failures read ALL of pg_stat_database (its own SQL says so), so the
 	// finding is identical from every database — report it once, not N times.
 	"checksum_failures": true,

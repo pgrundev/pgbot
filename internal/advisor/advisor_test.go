@@ -2,8 +2,11 @@ package advisor
 
 import (
 	"context"
+	"fmt"
 	"strings"
 	"testing"
+
+	"github.com/pgrundev/pggo"
 )
 
 func TestFilterColumns_equalityFirstThenRange(t *testing.T) {
@@ -237,5 +240,43 @@ func TestFilterColumns_forms(t *testing.T) {
 		if got := strings.Join(filterColumns(in), ","); got != want {
 			t.Errorf("%s: got %q, want %q", in, got, want)
 		}
+	}
+}
+
+type failingPlanner struct {
+	staticPlanner
+	errs map[string]error
+}
+
+func (f *failingPlanner) GenericPlan(_ context.Context, q string) ([]byte, error) {
+	if err := f.errs[q]; err != nil {
+		return nil, err
+	}
+	return []byte(f.plan), nil
+}
+
+// A query that could not be planned is counted with its reason; the server's
+// text never comes along, because it can quote literals.
+func TestAdvise_countsWhatItCouldNotPlan(t *testing.T) {
+	p := &failingPlanner{staticPlanner: staticPlanner{plan: `[{"Plan":{"Node Type":"Result","Total Cost":1}}]`}, errs: map[string]error{
+		"SELECT 1 FROM a": &pggo.PgError{Code: "42501", Message: "permission denied for table a"},
+		"SELECT 2 FROM b": fmt.Errorf("wrapped: %w", &pggo.PgError{Code: "42501", Message: "Zugriff verweigert: 'secret'"}),
+		"SELECT 3 FROM c": &pggo.PgError{Code: "22P02", Message: `invalid input syntax for type integer: "secret"`},
+	}}
+	_, st := Advise(context.Background(), p, []QueryInput{
+		{QueryID: 1, Text: "SELECT 1 FROM a", SharePct: 50}, {QueryID: 2, Text: "SELECT 2 FROM b", SharePct: 20},
+		{QueryID: 3, Text: "SELECT 3 FROM c", SharePct: 10}, {QueryID: 4, Text: "WITH x AS (SELECT 1) SELECT 1", SharePct: 5},
+		{QueryID: 5, Text: "SELECT 5", SharePct: 15},
+	}, Options{})
+	n := st.NotPlanned()
+	if n == nil || n.Queries != 4 || n.PermissionDenied != 2 || n.OtherError != 1 || n.NotPlainSelect != 1 || n.SelectTimePct != 85 || st.QueriesPlanned != 1 {
+		t.Fatalf("not planned = %+v, stats %+v", n, st)
+	}
+	all := n.Summary() + n.Next + strings.Join(n.Reasons, "")
+	if strings.Contains(all, "secret") || !strings.Contains(all, "permission denied for table a (SQLSTATE 42501)") || strings.Contains(all, "pg_read_all_data") {
+		t.Errorf("wording: %s", all)
+	}
+	if (Stats{QueriesConsidered: 3, QueriesPlanned: 3}).NotPlanned() != nil {
+		t.Error("nothing failed, nothing to report")
 	}
 }

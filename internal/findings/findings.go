@@ -134,8 +134,8 @@ var knownIDs = map[string]bool{
 	"full_page_writes_off": true, "autovacuum_off": true, "random_page_cost_high": true,
 	"work_mem_overcommit": true, "statement_timeout_unset": true, "io_timing_off": true,
 	"high_rollback_ratio": true, "pg_stat_statements_missing": true,
-	"stale_stats_window": true,
-	"pgaudit_silent":     true, "pgaudit_logs_parameters": true, "pgaudit_double_logging": true,
+	"stale_stats_window": true, "deadlocks": true, "replica_behind": true, "subscription_errors": true,
+	"pgaudit_silent": true, "pgaudit_logs_parameters": true, "pgaudit_double_logging": true,
 	// B2 meta-findings (the suppression system reporting on itself).
 	"suppression_expired": true, "suppression_unused": true,
 }
@@ -200,6 +200,9 @@ func ComputeWithTunables(c *model.Context, tun Tunables) []model.Finding {
 	failoverReadiness(c, add, tun)
 	replicationSlotRisk(c, add)
 	subscriptionDown(c, add)
+	subscriptionErrors(c, add)
+	replicaBehind(c, add)
+	deadlocks(c, add)
 	vacuumHorizonBlocked(c, add)
 	preparedXactAbandoned(c, add)
 	querySlowdown(c, add)
@@ -2145,14 +2148,8 @@ func pgssEntriesEvicted(c *model.Context, add func(model.Finding)) {
 	})
 }
 
-// queryTagStr renders a query_id string as the short low-4-hex handle, or a
-// truncated fallback when it isn't numeric.
-func queryTagStr(s string) string {
-	if id, err := strconv.ParseInt(s, 10, 64); err == nil {
-		return queryTag(id)
-	}
-	return truncate(s, 12)
-}
+// queryTagStr is the bare query_id of a delta subject ("queryid 4711").
+func queryTagStr(s string) string { return strings.TrimPrefix(s, "queryid ") }
 
 // workMemLow — sorts/hashes are spilling to disk because they don't fit in
 // work_mem. A config-tuning recommendation, not a defect.
@@ -2495,9 +2492,9 @@ func humanBytes(b int64) string {
 	return fmt.Sprintf("%.1f %ciB", float64(b)/float64(div), "KMGTPE"[exp])
 }
 
-// queryTag is a short stable handle for a query_id (pg_stat_statements prints
-// the full 64-bit id, which is unreadable). We show the low 4 hex digits.
-func queryTag(id int64) string { return fmt.Sprintf("%04x", uint64(id)&0xffff) }
+// queryTag prints a query_id as pg_stat_statements and every pgbot command that
+// takes one spell it. A shortened form could not be looked up anywhere.
+func queryTag(id int64) string { return strconv.FormatInt(id, 10) }
 
 func orNone(s string) string {
 	if s == "" {

@@ -394,6 +394,9 @@ func reviewBrief(storePath, fingerprint, id, object string) (string, error) {
 	if objs, err := st.LoadLatestSchema(c.Fingerprint); err == nil && objs != nil {
 		c.Schema = &model.SchemaFingerprint{Objects: objs}
 	}
+	if p, err := st.Previous(c.Fingerprint, c.CollectedAt, 15*time.Minute); err == nil && p != nil && c.DeltaSuppressedReason == "" {
+		c.Baseline = p.Context
+	}
 	c.Findings = findings.Compute(c)
 	c.NotChecked = analysis.NotChecked(c)
 	var hits []model.Finding

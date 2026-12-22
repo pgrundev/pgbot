@@ -27,7 +27,7 @@ func readRegular(path string, in io.Reader, limit int64) ([]byte, error) {
 		if err != nil {
 			return nil, err
 		}
-		defer f.Close()
+		defer f.Close() //nolint:errcheck // opened for reading
 		if after, err := f.Stat(); err != nil || !os.SameFile(before, after) {
 			return nil, fmt.Errorf("%s changed while it was being opened", path)
 		}
@@ -59,7 +59,7 @@ func writeRegular(path string, data []byte, overwrite bool) error {
 	if err != nil {
 		return err
 	}
-	defer os.Remove(tmp.Name())
+	defer os.Remove(tmp.Name()) //nolint:errcheck // gone after the rename
 	_, err = tmp.Write(data)
 	if err = errors.Join(err, tmp.Close()); err != nil {
 		return err

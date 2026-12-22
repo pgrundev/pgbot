@@ -1,0 +1,405 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pgbot.dev/schema/pgbot-verify-result-1.0.0.json",
+  "$ref": "#/$defs/Result",
+  "$defs": {
+    "Applied": {
+      "properties": {
+        "kind": {
+          "type": "string"
+        },
+        "sha256": {
+          "type": "string"
+        },
+        "sql": {
+          "type": "string"
+        },
+        "schema_diff": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "apply_ms": {
+          "type": "number"
+        },
+        "added_bytes": {
+          "type": "integer"
+        },
+        "reviewed_by": {
+          "type": "string"
+        },
+        "control_drift": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "kind",
+        "sha256"
+      ]
+    },
+    "Check": {
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        },
+        "detail": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "name",
+        "status"
+      ]
+    },
+    "Cleanup": {
+      "properties": {
+        "status": {
+          "type": "string"
+        },
+        "leases": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "detail": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "status"
+      ]
+    },
+    "Manifest": {
+      "properties": {
+        "provider": {
+          "type": "string"
+        },
+        "snapshot": {
+          "type": "string"
+        },
+        "control_lease": {
+          "type": "string"
+        },
+        "candidate_lease": {
+          "type": "string"
+        },
+        "postgres_version": {
+          "type": "string"
+        },
+        "settings": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object"
+        },
+        "host": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object"
+        },
+        "seed": {
+          "type": "integer"
+        },
+        "rounds": {
+          "type": "integer"
+        },
+        "calls_per_round": {
+          "type": "integer"
+        },
+        "concurrency": {
+          "type": "integer"
+        },
+        "warmup_calls": {
+          "type": "integer"
+        },
+        "cache": {
+          "type": "string"
+        },
+        "workload_sha256": {
+          "type": "string"
+        },
+        "policy": {
+          "$ref": "#/$defs/Policy"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "provider",
+        "snapshot",
+        "control_lease",
+        "candidate_lease",
+        "postgres_version",
+        "settings",
+        "host",
+        "seed",
+        "rounds",
+        "calls_per_round",
+        "concurrency",
+        "warmup_calls",
+        "cache",
+        "workload_sha256",
+        "policy"
+      ]
+    },
+    "Policy": {
+      "properties": {
+        "min_effect": {
+          "type": "number"
+        },
+        "min_absolute_ms": {
+          "type": "number"
+        },
+        "min_rounds": {
+          "type": "integer"
+        },
+        "min_calls": {
+          "type": "integer"
+        },
+        "require_improvement": {
+          "type": "boolean"
+        },
+        "allow_regression": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "min_effect",
+        "min_absolute_ms",
+        "min_rounds",
+        "min_calls",
+        "require_improvement",
+        "allow_regression"
+      ]
+    },
+    "Provenance": {
+      "properties": {
+        "runner": {
+          "type": "string"
+        },
+        "runner_revision": {
+          "type": "string"
+        },
+        "repository": {
+          "type": "string"
+        },
+        "pull_request": {
+          "type": "integer"
+        },
+        "base_sha": {
+          "type": "string"
+        },
+        "head_sha": {
+          "type": "string"
+        },
+        "digest": {
+          "type": "string"
+        },
+        "signature": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "runner",
+        "runner_revision",
+        "digest"
+      ]
+    },
+    "Query": {
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "query_id": {
+          "type": "string"
+        },
+        "role": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "outcome": {
+          "type": "string"
+        },
+        "control": {
+          "$ref": "#/$defs/Side"
+        },
+        "candidate": {
+          "$ref": "#/$defs/Side"
+        },
+        "change_pct": {
+          "type": "number"
+        },
+        "ci95_pct": {
+          "items": {
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "rounds": {
+          "type": "integer"
+        },
+        "correctness": {
+          "type": "string"
+        },
+        "note": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "id",
+        "role",
+        "kind",
+        "outcome",
+        "control",
+        "candidate",
+        "rounds",
+        "correctness"
+      ]
+    },
+    "Result": {
+      "properties": {
+        "verify_result_schema_version": {
+          "type": "string"
+        },
+        "job_id": {
+          "type": "string"
+        },
+        "request_id": {
+          "type": "string"
+        },
+        "advice_id": {
+          "type": "string"
+        },
+        "target_alias": {
+          "type": "string"
+        },
+        "verdict": {
+          "type": "string"
+        },
+        "performance": {
+          "type": "string"
+        },
+        "reasons": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "change": {
+          "$ref": "#/$defs/Applied"
+        },
+        "manifest": {
+          "$ref": "#/$defs/Manifest"
+        },
+        "checks": {
+          "items": {
+            "$ref": "#/$defs/Check"
+          },
+          "type": "array"
+        },
+        "queries": {
+          "items": {
+            "$ref": "#/$defs/Query"
+          },
+          "type": "array"
+        },
+        "cleanup": {
+          "$ref": "#/$defs/Cleanup"
+        },
+        "provenance": {
+          "$ref": "#/$defs/Provenance"
+        },
+        "started_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "finished_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "scope": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "verify_result_schema_version",
+        "job_id",
+        "verdict",
+        "performance",
+        "reasons",
+        "change",
+        "manifest",
+        "checks",
+        "queries",
+        "cleanup",
+        "provenance",
+        "started_at",
+        "finished_at",
+        "scope"
+      ]
+    },
+    "Side": {
+      "properties": {
+        "calls": {
+          "type": "integer"
+        },
+        "errors": {
+          "type": "integer"
+        },
+        "median_ms": {
+          "type": "number"
+        },
+        "p95_ms": {
+          "type": "number"
+        },
+        "stddev_ms": {
+          "type": "number"
+        },
+        "calls_per_sec": {
+          "type": "number"
+        },
+        "shared_blocks_per_call": {
+          "type": "number"
+        },
+        "temp_blocks_per_call": {
+          "type": "number"
+        },
+        "plan_shape": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "calls",
+        "errors"
+      ]
+    }
+  },
+  "description": "What pgbot verify result reads from an external runner."
+}

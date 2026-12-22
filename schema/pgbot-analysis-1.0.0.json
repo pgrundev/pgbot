@@ -1,0 +1,539 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pgbot.dev/schema/pgbot-analysis-1.0.0.json",
+  "$ref": "#/$defs/Report",
+  "$defs": {
+    "Advice": {
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "rule": {
+          "type": "string"
+        },
+        "advisor": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "severity": {
+          "type": "string"
+        },
+        "object": {
+          "type": "string"
+        },
+        "query_id": {
+          "type": "string"
+        },
+        "window": {
+          "$ref": "#/$defs/Window"
+        },
+        "comparison": {
+          "$ref": "#/$defs/Window"
+        },
+        "basis": {
+          "type": "string"
+        },
+        "confidence": {
+          "type": "number"
+        },
+        "evidence": {
+          "items": {
+            "$ref": "#/$defs/Evidence"
+          },
+          "type": "array"
+        },
+        "assumptions": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "limitations": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "action": {
+          "type": "string"
+        },
+        "sql": {
+          "type": "string"
+        },
+        "risks": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "rollback": {
+          "type": "string"
+        },
+        "verify": {
+          "$ref": "#/$defs/Verify"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "id",
+        "rule",
+        "advisor",
+        "title",
+        "severity",
+        "basis",
+        "confidence",
+        "evidence",
+        "action",
+        "verify"
+      ]
+    },
+    "Evidence": {
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "value": {
+          "type": "number"
+        },
+        "baseline": {
+          "type": "number"
+        },
+        "unit": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        },
+        "exactness": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "name",
+        "exactness"
+      ]
+    },
+    "Finding": {
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "object": {
+          "type": "string"
+        },
+        "severity": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "detail": {
+          "type": "string"
+        },
+        "evidence": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "objects": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "remediation": {
+          "type": "string"
+        },
+        "impact": {
+          "$ref": "#/$defs/Impact"
+        },
+        "confidence": {
+          "type": "number"
+        },
+        "caveats": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "related": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "safety": {
+          "$ref": "#/$defs/Safety"
+        },
+        "suppressed": {
+          "type": "boolean"
+        },
+        "suppression_reason": {
+          "type": "string"
+        },
+        "suppression_rule": {
+          "type": "string"
+        },
+        "severity_remapped": {
+          "type": "string"
+        },
+        "cluster_scoped": {
+          "type": "boolean"
+        },
+        "preexisting": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "id",
+        "severity",
+        "title",
+        "detail",
+        "impact",
+        "confidence"
+      ]
+    },
+    "Impact": {
+      "properties": {
+        "score": {
+          "type": "number"
+        },
+        "dimension": {
+          "type": "string"
+        },
+        "estimate": {
+          "type": "string"
+        },
+        "basis": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "score",
+        "dimension",
+        "estimate",
+        "basis"
+      ]
+    },
+    "QueryChange": {
+      "properties": {
+        "query_id": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "causes": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "extra_ms": {
+          "type": "number"
+        },
+        "volume_ms": {
+          "type": "number"
+        },
+        "latency_ms": {
+          "type": "number"
+        },
+        "baseline": {
+          "$ref": "#/$defs/QuerySide"
+        },
+        "current": {
+          "$ref": "#/$defs/QuerySide"
+        },
+        "weak": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "plan_from": {
+          "type": "string"
+        },
+        "plan_to": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "query_id",
+        "kind",
+        "extra_ms",
+        "volume_ms",
+        "latency_ms"
+      ]
+    },
+    "QueryComparison": {
+      "properties": {
+        "baseline": {
+          "$ref": "#/$defs/Window"
+        },
+        "current": {
+          "$ref": "#/$defs/Window"
+        },
+        "unavailable": {
+          "type": "string"
+        },
+        "weak": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "changes": {
+          "items": {
+            "$ref": "#/$defs/QueryChange"
+          },
+          "type": "array"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "changes"
+      ]
+    },
+    "QuerySide": {
+      "properties": {
+        "calls": {
+          "type": "integer"
+        },
+        "calls_per_sec": {
+          "type": "number"
+        },
+        "total_ms": {
+          "type": "number"
+        },
+        "mean_ms": {
+          "type": "number"
+        },
+        "rows_per_call": {
+          "type": "number"
+        },
+        "shared_blks_per_call": {
+          "type": "number"
+        },
+        "shared_reads_per_call": {
+          "type": "number"
+        },
+        "temp_blks_per_call": {
+          "type": "number"
+        },
+        "lock_share": {
+          "type": "number"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "calls",
+        "calls_per_sec",
+        "total_ms",
+        "mean_ms",
+        "rows_per_call",
+        "shared_blks_per_call",
+        "shared_reads_per_call",
+        "temp_blks_per_call"
+      ]
+    },
+    "Report": {
+      "properties": {
+        "analysis_schema_version": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "collected_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "target": {
+          "$ref": "#/$defs/Target"
+        },
+        "findings": {
+          "items": {
+            "$ref": "#/$defs/Finding"
+          },
+          "type": "array"
+        },
+        "advice": {
+          "items": {
+            "$ref": "#/$defs/Advice"
+          },
+          "type": "array"
+        },
+        "query_comparison": {
+          "$ref": "#/$defs/QueryComparison"
+        },
+        "not_checked": {
+          "items": {
+            "$ref": "#/$defs/Unchecked"
+          },
+          "type": "array"
+        },
+        "notes": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "states": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "analysis_schema_version",
+        "kind",
+        "collected_at",
+        "target",
+        "findings",
+        "advice"
+      ]
+    },
+    "Safety": {
+      "properties": {
+        "blocking_caveats": {
+          "items": {
+            "$ref": "#/$defs/SafetyGuard"
+          },
+          "type": "array"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "blocking_caveats"
+      ]
+    },
+    "SafetyGuard": {
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "action": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        },
+        "verify": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "id",
+        "kind",
+        "action",
+        "text",
+        "verify"
+      ]
+    },
+    "Target": {
+      "properties": {
+        "database": {
+          "type": "string"
+        },
+        "fingerprint": {
+          "type": "string"
+        },
+        "version_num": {
+          "type": "integer"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "database",
+        "version_num"
+      ]
+    },
+    "Unchecked": {
+      "properties": {
+        "area": {
+          "type": "string"
+        },
+        "missing": {
+          "type": "string"
+        },
+        "next": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "area",
+        "missing",
+        "next"
+      ]
+    },
+    "Verify": {
+      "properties": {
+        "eligible": {
+          "type": "boolean"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "eligible"
+      ]
+    },
+    "Window": {
+      "properties": {
+        "from": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "to": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "coverage": {
+          "type": "number"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "from",
+        "to"
+      ]
+    }
+  },
+  "description": "Output of pgbot analyze --stdin and pgbot advise --kind ... --json."
+}

@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/pgrundev/pgbot/internal/advice"
 	"github.com/pgrundev/pgbot/internal/model"
 )
 
@@ -177,5 +178,44 @@ func TestUnusedIndexWaitsForEnoughHistory(t *testing.T) {
 	as, notes := Indexes(Evidence{Snapshot: c})
 	if len(as) != 0 || len(notes) == 0 || !strings.Contains(notes[0], "last statistics reset") {
 		t.Errorf("an hour after a reset nothing is unused: %+v %v", as, notes)
+	}
+}
+
+// One index that leads with the foreign key's columns does both jobs, so only it
+// is proposed. Turned down, it no longer stands in for the constraint.
+func TestForeignKey_servedByWiderProposal(t *testing.T) {
+	run := func(fkCols string, dismiss bool) (missing, fk []advice.Advice) {
+		c := snap()
+		c.Tables.Top = []model.TableStat{table("orders", 600_000, 0)}
+		c.Queries.Top = []model.QueryStat{heavyQuery(`SELECT id FROM orders WHERE customer_id = $1 ORDER BY created_at DESC LIMIT $2`, 500, 10_000, 12)}
+		c.Queries.TotalExecMS = 20_000
+		c.Indexes.UnindexedFKs = []model.UnindexedFK{{Schema: "public", Table: "orders", Constraint: "orders_fk", Columns: fkCols}}
+		ev := Evidence{Snapshot: c}
+		if dismiss {
+			ev.Dismissed = map[string]bool{advice.StableID("index.missing", "public.orders(customer_id,created_at)", ""): true}
+		}
+		as, _ := Indexes(ev)
+		for _, a := range as {
+			switch a.Rule {
+			case "index.missing":
+				missing = append(missing, a)
+			case "index.foreign_key":
+				fk = append(fk, a)
+			}
+		}
+		return missing, fk
+	}
+	missing, fk := run("customer_id", false)
+	if len(missing) != 1 || len(fk) != 0 {
+		t.Fatalf("want only the wider index, got %v and %v", missing, fk)
+	}
+	if e := missing[0].Evidence[len(missing[0].Evidence)-1]; !strings.Contains(e.Text, "orders_fk") {
+		t.Errorf("the constraint is not named as a benefit: %+v", missing[0].Evidence)
+	}
+	if missing, fk = run("customer_id", true); len(missing) != 1 || len(fk) != 1 {
+		t.Errorf("after dismissing the wider index the foreign key stands alone again: %v %v", missing, fk)
+	}
+	if _, fk = run("created_at", false); len(fk) != 1 {
+		t.Errorf("an index that does not lead with the constraint's column does not serve it: %v", fk)
 	}
 }

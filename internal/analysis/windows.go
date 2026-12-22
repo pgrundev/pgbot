@@ -221,3 +221,10 @@ func delta(was, now model.QueryStat) telemetry.QueryDelta {
 		TempBlocks: sub(was.TempBlocks, now.TempBlocks), WALBytes: now.WALBytes - was.WALBytes,
 	}
 }
+
+func (w *QueryWindow) queries() []telemetry.QueryDelta {
+	if w == nil {
+		return nil
+	}
+	return w.Queries
+}

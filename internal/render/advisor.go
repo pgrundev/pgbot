@@ -18,6 +18,7 @@ type AdvisorInput struct {
 	Planned         int
 	Candidates      int
 	SkippedStale    int
+	NotPlanned      *advisor.NotPlanned
 }
 
 // AdvisorReport renders validated index recommendations. Every line makes the
@@ -32,11 +33,25 @@ func AdvisorReport(w io.Writer, in AdvisorInput) error {
 		st.dim("hypopg validation — nothing was built"))
 
 	if len(in.Recommendations) == 0 {
-		fmt.Fprintln(&b, st.good("✓ no validated index recommendations"))
+		complete := in.Considered > 0 && in.NotPlanned == nil && in.SkippedStale == 0
+		if complete {
+			fmt.Fprintln(&b, st.good("✓ no validated index recommendations"))
+		} else {
+			fmt.Fprintln(&b, st.warn("○ no validated index recommendations, but the check is incomplete"))
+		}
 		fmt.Fprintln(&b, st.dim(fmt.Sprintf(
 			"considered %d slow quer(y/ies), planned %d, tested %d candidate(s) — the planner didn't confirm a cost win for any.",
 			in.Considered, in.Planned, in.Candidates)))
-		fmt.Fprintln(&b, st.dim("That's a good sign: the queries pgbot could plan are already served by existing indexes."))
+		switch {
+		case complete:
+			fmt.Fprintln(&b, st.dim("That's a good sign: the queries pgbot could plan are already served by existing indexes."))
+		case in.Considered == 0:
+			fmt.Fprintln(&b, st.dim("pg_stat_statements holds no SELECT of this database yet, so there was nothing to check."))
+		}
+		if in.SkippedStale > 0 {
+			fmt.Fprintln(&b, st.dim(fmt.Sprintf("%d candidate(s) were skipped because their table's statistics are stale; run ANALYZE and try again.", in.SkippedStale)))
+		}
+		writeNotPlanned(&b, st, in.NotPlanned)
 		return writeTextReport(w, b.String())
 	}
 
@@ -74,6 +89,7 @@ func AdvisorReport(w io.Writer, in AdvisorInput) error {
 		tail += fmt.Sprintf(" %d candidate(s) skipped: table statistics too stale to trust the estimate (ANALYZE first).", in.SkippedStale)
 	}
 	fmt.Fprintln(&b, st.dim(tail))
+	writeNotPlanned(&b, st, in.NotPlanned)
 	return writeTextReport(w, b.String())
 }
 
@@ -102,4 +118,17 @@ func trimCost(c float64) string {
 // split multibyte SQL text into invalid UTF-8.
 func OneLine(s string, max int) string {
 	return truncate(s, max)
+}
+
+// writeNotPlanned says what the report cannot vouch for.
+func writeNotPlanned(b *strings.Builder, st styler, n *advisor.NotPlanned) {
+	if n == nil {
+		return
+	}
+	for i, l := range wrapText(n.Summary()+". An index missing behind them would not show here.", 92) {
+		fmt.Fprintf(b, "%s %s\n", map[bool]string{true: st.warn("⚠"), false: " "}[i == 0], l)
+	}
+	for _, l := range wrapText(n.Next, 90) {
+		fmt.Fprintf(b, "  %s\n", st.dim(l))
+	}
 }

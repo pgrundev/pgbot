@@ -3,11 +3,20 @@
 All notable changes to pgbot are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/), and the project aims for
 [Semantic Versioning](https://semver.org/). The `--json` contract is versioned
-separately by `model.SchemaVersion` (currently 1.6.0).
+separately by `model.SchemaVersion` (currently 1.7.0).
 
 ## [Unreleased]
 
 ### Fixed
+- `pgbot advise` no longer reports "a good sign" when it could not plan some of
+  the slow queries. A role with only `pg_monitor` has no `SELECT` on application
+  tables, and that failure used to be dropped silently. The report, `--json` and
+  MCP `suggest_indexes` now count those queries, their share of SELECT time and
+  the reason (`not_planned`, advise schema 1.1.0).
+- The lock wait gauge no longer says `ok` when sampled sessions waited on locks but
+  none was blocked at the end of the window.
+- `pgbot advise` finds the index missing behind `ORDER BY … LIMIT`, looks only at
+  the connected database, and leaves out pgbot's own statements.
 - `pgbot ask` answers the question that was asked. It used `explain`'s
   whole-report prompt, so every question got the same health summary. It also
   sees the top statements by total time, so questions about a query id can be
@@ -15,6 +24,32 @@ separately by `model.SchemaVersion` (currently 1.6.0).
 
 ### Added
 - `pgbot ask --markdown` formats the answer for chat front ends.
+- `pgbot advise --kind index|query|vacuum|plan|all`: advisors with evidence,
+  confidence, risk, SQL to review and rollback, and a list of what could not be
+  checked. `advise list|show|dismiss|reopen` keep their state. Plain
+  `pgbot advise` keeps its options and output.
+- `pgbot analyze --stdin` runs the same analyzers on a versioned JSON document,
+  without a database or the local store.
+- `pgbot plan import|list|show|diff` for captured plans, with constants removed
+  before anything is stored.
+- `pgbot workbook` records one query's optimization in one file.
+- `pgbot verify request|result` exchange files with an external test runner.
+- `pgbot prompt` writes a review brief for a recommendation or finding, without AI.
+- `pgbot inspect` shows the strongest recommendations its findings do not already
+  tell, and a NOT CHECKED list with the missing privilege and the next command.
+- MCP tools `advise`, `list_advice`, `review_brief`, `list_plans`, `show_plan`,
+  `diff_plans` and `workbook`.
+- Findings `deadlocks`, `replica_behind` and `subscription_errors`.
+- `--json` 1.7.0 (additive): usable connection slots, root blockers, per-query
+  blocks and temp use, vacuum counters and ages, the index catalogue, replication
+  positions with what the role could not read, `advice` and `not_checked`.
+
+### Changed
+- Findings and gauges print the whole query id instead of four hex digits that no
+  command accepted.
+- `connection_saturation` counts against the slots an ordinary role can use.
+- `pgbot vacuum` and MCP `vacuum_health` apply PostgreSQL's own rule: planner row
+  counts, insert-triggered vacuums and the PostgreSQL 18 cap.
 
 ## [0.11.1] - 2026-11-24
 

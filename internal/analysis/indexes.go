@@ -57,7 +57,7 @@ func Indexes(ev Evidence) (out []advice.Advice, notes []string) {
 	}
 	notes = append(notes, skipped...)
 	for _, a := range foreignKeys(c) {
-		if !covered[a.Object] {
+		if !servesForeignKey(out, a, ev.Dismissed) && !covered[a.Object] {
 			add(a)
 		}
 	}
@@ -151,9 +151,36 @@ func missingIndexes(ev Evidence) (out []advice.Advice, notes []string) {
 	}
 	order = foldPrefixes(proposals, order)
 	for _, id := range order {
-		out = append(out, missingAdvice(c, proposals[id]))
+		a := missingAdvice(c, proposals[id])
+		for _, u := range ev.Unplanned {
+			if strconv.FormatInt(u.QueryID, 10) == a.QueryID {
+				a.Limitations = append([]string{"the planner could not check this query: " + u.Why()}, a.Limitations...)
+			}
+		}
+		out = append(out, a)
 	}
 	return out, notes
+}
+
+// unreadable counts the busy statements that read a lot but are written in a way
+// readShape does not follow (CTEs, subqueries, ...). Silence about them is a gap,
+// not a clean bill.
+func unreadable(c *model.Context) (n int, share float64) {
+	if c.Queries == nil || !c.Queries.Enabled || c.Queries.TotalExecMS <= 0 {
+		return 0, 0
+	}
+	for _, q := range mergeByID(c.Queries.Top) {
+		if q.TotalMS < minCandidateShare*c.Queries.TotalExecMS || q.Calls <= 0 || q.SharedHit == nil || q.SharedRead == nil ||
+			(*q.SharedHit+*q.SharedRead)/q.Calls < minIndexTablePages || len(readShape(q.Query).tables) > 0 {
+			continue
+		}
+		ts, ok := tokenize(q.Query)
+		if !ok || slices.ContainsFunc(ts, func(t token) bool { return t.is("where", "join") }) {
+			n++
+			share += q.TotalMS / c.Queries.TotalExecMS
+		}
+	}
+	return n, share
 }
 
 // foldPrefixes merges a proposal into a wider one that starts with its keys, so
@@ -407,6 +434,36 @@ func foreignKeys(c *model.Context) (out []advice.Advice) {
 		out = append(out, a)
 	}
 	return out
+}
+
+// servesForeignKey looks for a proposed index that starts with the constraint's
+// columns, in any order: it does the foreign key's job too, so one index is
+// proposed and the constraint is named as a further benefit.
+func servesForeignKey(proposed []advice.Advice, fk advice.Advice, dismissed map[string]bool) bool {
+	table, want, _ := splitObject(fk.Object)
+	for i := range proposed {
+		p := &proposed[i]
+		t, keys, ok := splitObject(p.Object)
+		if !ok || p.Rule != "index.missing" || t != table || dismissed[p.ID] || len(keys) < len(want) {
+			continue
+		}
+		if !slices.ContainsFunc(keys[:len(want)], func(k string) bool { return !slices.Contains(want, k) }) {
+			p.Evidence = append(p.Evidence, text("also serves", "foreign key "+fk.Evidence[0].Text+", which has no index of its own"))
+			return true
+		}
+	}
+	return false
+}
+
+// splitObject undoes indexObject; sort directions are dropped.
+func splitObject(o string) (table string, keys []string, ok bool) {
+	table, rest, ok := strings.Cut(strings.TrimSuffix(o, ")"), "(")
+	for _, k := range strings.Split(rest, ",") {
+		k, _, _ = strings.Cut(k, " DESC")
+		k, _, _ = strings.Cut(k, " ASC")
+		keys = append(keys, k)
+	}
+	return table, keys, ok
 }
 
 // protected explains why an index must stay, whatever its scan count.

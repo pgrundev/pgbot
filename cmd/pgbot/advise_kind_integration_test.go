@@ -10,6 +10,7 @@ import (
 
 	"github.com/pgrundev/pgbot/internal/advice"
 	"github.com/pgrundev/pgbot/internal/analysis"
+	"github.com/pgrundev/pgbot/internal/store"
 	"github.com/pgrundev/pggo"
 )
 
@@ -103,6 +104,13 @@ func TestIntegration_indexAdvisorOnRealWorkload(t *testing.T) {
 				t.Errorf("%s must be left alone (partial or behind a constraint): %s", name, a.Title)
 			}
 		}
+	}
+
+	if risks := strings.Join(ptrAdvice(r, "index.missing", "public.orders").Risks, "\n"); !strings.Contains(risks, "every insert") {
+		t.Errorf("a write-heavy table needs its upkeep cost stated: %s", risks)
+	}
+	if !strings.Contains(strings.Join(r.Notes, "\n"), "since the last statistics reset") {
+		t.Errorf("a fresh counter must not be read as an unused index, and the report must say so: %v", r.Notes)
 	}
 
 	// The same workload with HypoPG: the planner answers instead of a guess.
@@ -250,5 +258,34 @@ func TestIntegration_vacuumAdvisor(t *testing.T) {
 	}
 	if strings.Contains(strings.ToLower(h.Title), "bloat") {
 		t.Errorf("dead tuples are not bloat: %s", h.Title)
+	}
+}
+
+// Through the real store: the foreign key advice is folded into the wider index
+// and returns once that one is dismissed.
+func TestIntegration_foreignKeyAdviceReturnsAfterDismissal(t *testing.T) {
+	dsn, db := fixtureDB(t, 150000, `CREATE EXTENSION pg_stat_statements`,
+		`CREATE TABLE customers (id int PRIMARY KEY)`, `INSERT INTO customers SELECT generate_series(1,20000)`,
+		`CREATE TABLE orders (id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, customer_id int NOT NULL CONSTRAINT orders_customer REFERENCES customers, created_at timestamptz NOT NULL, note text)`,
+		`INSERT INTO orders (customer_id, created_at, note) SELECT 1+g%20000, now() - g * interval '1 minute', repeat(md5(g::text),3) FROM generate_series(1,200000) g`,
+		`SELECT pg_stat_force_next_flush()`, `ANALYZE orders`, `ANALYZE customers`, `SELECT pg_stat_statements_reset()`)
+	repeat(t, db, 40, `SELECT id FROM orders WHERE customer_id = $1 ORDER BY created_at DESC LIMIT 20`, func(i int) any { return i + 1 })
+	path := filepath.Join(t.TempDir(), "s.db")
+	r := adviseFixture(t, dsn, "index", path)
+	wide := ptrAdvice(r, "index.missing", "public.orders(customer_id")
+	if wide == nil || ptrAdvice(r, "index.foreign_key", "public.orders") != nil {
+		t.Fatalf("want only the wider index:\n%s", listed(r))
+	}
+	st, err := store.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.SetAdviceState("", wide.ID, advice.StateDismissed, "too many writes", time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	_ = st.Close()
+	r = adviseFixture(t, dsn, "index", path)
+	if ptrAdvice(r, "index.foreign_key", "public.orders(customer_id)") == nil || r.States[wide.ID] != advice.StateDismissed {
+		t.Errorf("the foreign key advice did not come back (wider one is %q):\n%s", r.States[wide.ID], listed(r))
 	}
 }

@@ -227,3 +227,21 @@ func (s *Store) ResolveFingerprint(prefix string) (string, error) {
 	}
 	return a, nil
 }
+
+// DismissedAdvice returns the IDs set aside for a target.
+func (s *Store) DismissedAdvice(fingerprint string) (map[string]bool, error) {
+	rows, err := s.db.Query(`SELECT advice_id FROM advice WHERE fingerprint = ? AND state = 'dismissed'`, fingerprint)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string]bool{}
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		out[id] = true
+	}
+	return out, rows.Err()
+}

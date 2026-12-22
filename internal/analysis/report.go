@@ -132,6 +132,13 @@ func ReadInput(r io.Reader) (*Input, Evidence, error) {
 		}
 		ev.Plans = append(ev.Plans, d)
 	}
+	if in.QueryWindows != nil {
+		for _, w := range []*QueryWindow{in.QueryWindows.Baseline, in.QueryWindows.Current} {
+			for i := range w.queries() {
+				w.Queries[i].Text = conn.ScrubQueryText(w.Queries[i].Text)
+			}
+		}
+	}
 	scrub(in.Snapshot)
 	scrub(in.PreviousSnapshot)
 	return &in, ev, nil
@@ -146,6 +153,11 @@ func scrub(c *model.Context) {
 	if c.Queries != nil {
 		for i := range c.Queries.Top {
 			c.Queries.Top[i].Query = conn.ScrubQueryText(c.Queries.Top[i].Query)
+		}
+	}
+	if c.WaitProfile != nil {
+		for i := range c.WaitProfile.ByQuery {
+			c.WaitProfile.ByQuery[i].SampleText = conn.ScrubQueryText(c.WaitProfile.ByQuery[i].SampleText)
 		}
 	}
 	if c.Locks != nil {
@@ -187,6 +199,10 @@ func NotChecked(c *model.Context) []model.Unchecked {
 	if i := c.Indexes; i != nil && unavailable(i.Section) {
 		add("indexes", i.Reason, grant)
 	}
+	if n, share := unreadable(c); share >= 0.1 {
+		add("missing indexes", fmt.Sprintf("%d statement(s) that read a lot (%.0f%% of all execution time) are too complex for the statistics check", n, 100*share),
+			"pgbot advise (asks the planner; needs hypopg and SELECT on their tables)")
+	}
 	if l := c.Limits; l != nil && l.ConnectionsUnclassified > 0 {
 		add("connections", fmt.Sprintf("the state of %d other sessions is hidden; they are only counted", l.ConnectionsUnclassified), grant)
 	}
@@ -216,6 +232,9 @@ func AnalyzeInput(in *Input, ev Evidence) *Report {
 		if c.DeltaSuppressedReason = diff.StatsResetBetween(prev, &c); c.DeltaSuppressedReason == "" {
 			c.Deltas = diff.Compute(&c, &diff.Baseline{CollectedAt: prev.CollectedAt, Context: prev}, nil)
 		}
+	}
+	if c.DeltaSuppressedReason == "" {
+		c.Baseline = in.PreviousSnapshot
 	}
 	c.Findings = findings.Compute(&c)
 	// index_invalid is judged from catalogue state that never leaves the
