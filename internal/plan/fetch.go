@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/pgrundev/pgbot/internal/advisor"
 	"github.com/pgrundev/pgbot/internal/conn"
 	"github.com/pgrundev/pggo"
 )
@@ -16,7 +17,8 @@ var ErrNotSelect = errors.New("only a single plain SELECT can be explained — n
 // FORMAT JSON output. generic reports whether GENERIC_PLAN was used (PG16+),
 // which the caller should say, since those estimates assume unknown parameter
 // values. The query is planned inside a READ ONLY transaction and never
-// executed; Prepare has already refused anything but one plain SELECT.
+// executed; Prepare has already refused anything but one plain SELECT, and a query
+// whose planning would run a user-defined function is refused here.
 func Fetch(ctx context.Context, target *conn.Target, query string) (planJSON []byte, generic bool, err error) {
 	stmt, err := Prepare(query, target.Caps.VersionNum)
 	if err != nil {
@@ -24,6 +26,9 @@ func Fetch(ctx context.Context, target *conn.Target, query string) (planJSON []b
 	}
 	generic = target.Caps.VersionNum >= 160000
 	err = target.ReadOnlyTx(ctx, func(tx *pggo.Tx) error {
+		if e := advisor.RefuseFunctionRun(ctx, tx, query); e != nil {
+			return e
+		}
 		res, e := tx.Conn().SimpleQuery(ctx, stmt)
 		if e != nil {
 			return e
@@ -36,6 +41,10 @@ func Fetch(ctx context.Context, target *conn.Target, query string) (planJSON []b
 		}
 		return fmt.Errorf("no plan returned")
 	})
+	var runs *advisor.RunsFunctionError
+	if errors.As(err, &runs) {
+		return nil, generic, runs
+	}
 	if err != nil {
 		return nil, generic, fmt.Errorf("explain: %s", conn.ScrubErrorText(conn.RedactConnString(err.Error())))
 	}

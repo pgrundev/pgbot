@@ -17,6 +17,7 @@ const (
 	ReasonNotSelect  = "not_plain_select"
 	ReasonTimeout    = "out_of_time"
 	ReasonOther      = "planning_error"
+	ReasonRunsCode   = "runs_function" // counted with the other errors
 )
 
 // Unplanned is one query the planner could not be asked about. It carries the
@@ -34,7 +35,14 @@ func (u Unplanned) Why() string {
 	s := map[string]string{
 		ReasonPermission: "permission denied", ReasonNotSelect: "not one plain SELECT",
 		ReasonTimeout: "ran out of time", ReasonOther: "PostgreSQL could not plan it",
+		ReasonRunsCode: "planning alone would run",
 	}[u.Reason]
+	if u.Reason == ReasonRunsCode {
+		if u.Object == "" {
+			return "a quoted name is unreadable, so planning might run a function"
+		}
+		return s + " the " + u.Object
+	}
 	if u.Object != "" {
 		s += " for " + u.Object
 	}
@@ -51,7 +59,13 @@ var reDenied = regexp.MustCompile(`^permission denied for ((?:foreign |partition
 func classify(ctx context.Context, q QueryInput, err error) Unplanned {
 	u := Unplanned{QueryID: q.QueryID, SharePct: q.SharePct, Reason: ReasonOther}
 	var pg *pggo.PgError
+	var runs *RunsFunctionError
 	switch {
+	case errors.As(err, &runs):
+		u.Reason = ReasonRunsCode
+		if runs.Name != "" {
+			u.Object = "function " + runs.Name
+		}
 	case errors.As(err, &pg):
 		u.SQLState = pg.Code
 		if pg.Code == "42501" {

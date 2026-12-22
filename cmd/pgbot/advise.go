@@ -321,6 +321,9 @@ func (p txPlanner) GenericPlan(ctx context.Context, query string) ([]byte, error
 	// the server byte-for-byte.
 	var js []byte
 	err := p.inSavepoint(ctx, func() error {
+		if err := advisor.RefuseFunctionRun(ctx, p.tx, query); err != nil {
+			return err
+		}
 		res, err := p.tx.Conn().SimpleQuery(ctx, "EXPLAIN (GENERIC_PLAN, VERBOSE, FORMAT JSON) "+query)
 		if err != nil {
 			return err

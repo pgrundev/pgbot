@@ -22,6 +22,11 @@ or the base report. The new failures are real.
   the base report again to compare exactly.
 
 ### Fixed
+- `pgbot advise`, `pgbot sql explain` and the MCP tools `suggest_indexes` and `explain_plan`
+  refuse a query when planning alone would run one of the application's functions:
+  PostgreSQL evaluates `IMMUTABLE` and `STABLE` functions with constant arguments during
+  planning, as pgbot's role. The refusal names the function. What this cannot see is
+  written down in `SECURITY.md`.
 - `pgbot workbook compare` takes the spread of the runs into account. A variant wins, or
   is called slower, only when the difference is larger than its 95% margin. With no
   `--stddev-ms` on one side, or fewer than 5 runs, the answer is "not decided" with the

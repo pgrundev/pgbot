@@ -747,6 +747,9 @@ are case-insensitive).
   placeholders need no values; older servers plan queries with literal values.
 - Only a **single plain SELECT** is accepted — no writes, no `WITH`, no multiple
   statements (exit 64 otherwise). pgbot never uses the executing form of EXPLAIN.
+- A query that calls one of your own functions with constant arguments is refused:
+  [planning alone would run it](SECURITY.md#planning-can-run-functions). On PostgreSQL 16+
+  you can write `$1` in place of the constant.
 - `--json` prints the raw `EXPLAIN (FORMAT JSON)` output; it cannot be combined
   with `--ai` (exit 64).
 - `--ai` appends a model's prose reading of the same rendered plan, behind the
@@ -783,7 +786,9 @@ index advisor · app · postgres 17 · hypopg validation — nothing was built
 Nothing is ever built — the hypothetical indexes live in backend memory and are
 discarded. Everything runs in a READ ONLY transaction; pgbot only *plans* your
 query (`EXPLAIN (GENERIC_PLAN)`), it never executes it and never uses the
-executing form of EXPLAIN. Requires **hypopg**, **pg_stat_statements**, and
+executing form of EXPLAIN. A query for which
+[planning alone would run one of your functions](SECURITY.md#planning-can-run-functions)
+is left out and named in `not_planned`. Requires **hypopg**, **pg_stat_statements**, and
 **PostgreSQL 16+**; when any is missing it prints exactly what to enable and does
 nothing else. `--json` gives structured recommendations for agents (also exposed
 as the MCP `suggest_indexes` tool).
