@@ -224,25 +224,32 @@ func (s *Store) Targets() ([]telemetry.Target, error) {
 	return out, rows.Err()
 }
 
+// Target finds a collected database by fingerprint; "" means the only one.
+func (s *Store) Target(fingerprint string) (telemetry.Target, error) {
+	all, err := s.Targets()
+	if err != nil {
+		return telemetry.Target{}, err
+	}
+	names := make([]string, len(all))
+	for i, t := range all {
+		if t.Fingerprint == fingerprint || fingerprint == "" && len(all) == 1 {
+			return t, nil
+		}
+		names[i] = t.Fingerprint + " (" + t.Database + ")"
+	}
+	if len(all) == 0 || fingerprint != "" {
+		return telemetry.Target{}, ErrNoHistory
+	}
+	return telemetry.Target{}, fmt.Errorf("history holds %d databases; choose one with --target: %s", len(all), strings.Join(names, ", "))
+}
+
 // Report reads one range.
 func (s *Store) Report(o Options) (*Report, error) {
-	if o.Target == "" {
-		all, err := s.Targets()
-		if err != nil {
-			return nil, err
-		}
-		if len(all) == 0 {
-			return nil, ErrNoHistory
-		}
-		if len(all) > 1 {
-			names := make([]string, len(all))
-			for i, t := range all {
-				names[i] = t.Fingerprint + " (" + t.Database + ")"
-			}
-			return nil, fmt.Errorf("history holds %d databases; choose one with --target: %s", len(all), strings.Join(names, ", "))
-		}
-		o.Target = all[0].Fingerprint
+	target, err := s.Target(o.Target)
+	if err != nil {
+		return nil, err
 	}
+	o.Target = target.Fingerprint
 	if o.Limit <= 0 {
 		o.Limit = 20
 	}
@@ -252,7 +259,7 @@ func (s *Store) Report(o Options) (*Report, error) {
 	r := &Report{SchemaVersion: SchemaVersion, Requested: Range{o.From.UTC(), o.To.UTC()}, Gaps: []Gap{}}
 	var identity string
 	var first, last int64
-	err := s.db.QueryRow(`SELECT identity, first_at, last_at FROM targets WHERE target = ?`, o.Target).Scan(&identity, &first, &last)
+	err = s.db.QueryRow(`SELECT identity, first_at, last_at FROM targets WHERE target = ?`, o.Target).Scan(&identity, &first, &last)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNoHistory
 	}

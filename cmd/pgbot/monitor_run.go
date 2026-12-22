@@ -42,6 +42,7 @@ type collectorFlags struct {
 	storePath       string
 	listen          string
 	quiet           bool
+	logs            logSourceFlags
 }
 
 func (f *collectorFlags) register(fl *pflag.FlagSet) {
@@ -58,6 +59,9 @@ func (f *collectorFlags) register(fl *pflag.FlagSet) {
 	fl.BoolVar(&f.noStore, "no-store", false, "don't save the periodic inspection as an inspect baseline")
 	fl.StringVar(&f.storePath, "store", "", "baseline store of the periodic inspection (default as for inspect)")
 	fl.StringVar(&f.listen, "listen", "", "serve /livez, /readyz and /status on this loopback address, e.g. 127.0.0.1:9187")
+	f.logs.register(fl)
+	fl.StringVar(&f.logs.file, "log-file", "", "also read this server log: a file (with its rotated copies), directory or glob on this machine")
+	fl.BoolVar(&f.logs.server, "server-log", false, "also read the server log through the connection (needs EXECUTE on pg_read_binary_file)")
 	fl.BoolVar(&f.quiet, "quiet", false, "log only problems to stderr")
 }
 
@@ -212,6 +216,10 @@ func runCollector(ctx context.Context, connString string, f collectorFlags) erro
 			return conn.ConnectLimited(ctx, connString, collectorLimits())
 		}}
 
+	if f.logs.file != "" && f.logs.server {
+		return usageErrf("use --log-file or --server-log, not both")
+	}
+
 	var hist *history.Store
 	if f.noHistory {
 		cfg.CollectorID = sampler.NewID()
@@ -234,6 +242,14 @@ func runCollector(ctx context.Context, connString string, f collectorFlags) erro
 	}
 	if !f.noInspect {
 		cfg.Inspect = func(ctx context.Context) (json.RawMessage, error) { return collectorInspect(ctx, connString, f) }
+	}
+
+	if f.logs.file != "" || f.logs.server {
+		var saved func(target string) (string, error)
+		if hist != nil {
+			saved = hist.LogCursor
+		}
+		cfg.Logs = (&logPoller{f: f.logs, cursor: saved}).poll
 	}
 
 	stateDir, err := collectorStateDir()
