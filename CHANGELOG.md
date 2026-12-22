@@ -34,6 +34,10 @@ or the base report. The new failures are real.
 - `pgbot advise --json` holds `database` and `available`, as its schema always said,
   and prints a document with the reason when the advisor cannot run. It used to
   print nothing.
+- Query text: a quote inside a quoted identifier or a string (`"it's"`, `'$$'`) could
+  leave a later literal readable in reports, history and sent batches. Literals are now
+  found the way the server reads them. Numbers such as `1e10`, `1_000_000` and `0xFF`
+  are masked too. Text stored by an earlier version is not rewritten.
 - Text, SARIF and JUnit name the objects of a finding, up to ten. With
   `--fail-on-new` they name and count only the new ones: "1 new foreign key(s)
   without a supporting index, new: public.refunds" instead of "2 foreign key(s)"
