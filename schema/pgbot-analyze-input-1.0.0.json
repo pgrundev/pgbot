@@ -653,6 +653,12 @@
         },
         "preexisting": {
           "type": "boolean"
+        },
+        "new_objects": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
         }
       },
       "additionalProperties": false,

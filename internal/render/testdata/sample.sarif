@@ -83,13 +83,17 @@
           "ruleIndex": 1,
           "level": "warning",
           "message": {
-            "text": "2 unused index(es) — Drop with DROP INDEX CONCURRENTLY."
+            "text": "2 unused index(es): public.idx_a, public.idx_b — Drop with DROP INDEX CONCURRENTLY."
           },
           "locations": [
             {
               "logicalLocations": [
                 {
-                  "fullyQualifiedName": "cluster",
+                  "fullyQualifiedName": "public.idx_a",
+                  "kind": "resource"
+                },
+                {
+                  "fullyQualifiedName": "public.idx_b",
                   "kind": "resource"
                 }
               ]

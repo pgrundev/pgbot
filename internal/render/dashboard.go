@@ -101,10 +101,15 @@ func renderGrouped(b *strings.Builder, st styler, c *model.Context, width int) {
 		}
 		fmt.Fprintln(b, paint(header))
 		for _, f := range fs {
-			lines := wrapText(f.Title, width-4)
+			lines := wrapText(headline(&f), width-4)
 			fmt.Fprintf(b, "%s %s\n", paint("●"), lines[0])
 			for _, l := range lines[1:] {
 				fmt.Fprintf(b, "  %s\n", l)
+			}
+			if names := objectNames(&f); names != "" {
+				for _, l := range wrapText(names, width-4) {
+					fmt.Fprintf(b, "  %s\n", l)
+				}
 			}
 			if f.Suppressed { // a rendered-but-suppressed critical
 				fmt.Fprintf(b, "  %s\n", st.dim("suppressed by config: "+suppReason(f)))

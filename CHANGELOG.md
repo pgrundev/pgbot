@@ -16,6 +16,10 @@ separately by `model.SchemaVersion` (currently 1.7.0).
 - `pgbot advise --json` holds `database` and `available`, as its schema always said,
   and prints a document with the reason when the advisor cannot run. It used to
   print nothing.
+- Text, SARIF and JUnit name the objects of a finding, up to ten. With
+  `--fail-on-new` they name and count only the new ones: "1 new foreign key(s)
+  without a supporting index, new: public.refunds" instead of "2 foreign key(s)"
+  at "cluster". JSON keeps every field and adds `new_objects`.
 - The lock wait gauge no longer says `ok` when sampled sessions waited on locks but
   none was blocked at the end of the window.
 - `pgbot advise` finds the index missing behind `ORDER BY … LIMIT`, looks only at

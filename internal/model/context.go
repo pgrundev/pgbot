@@ -851,6 +851,9 @@ type Finding struct {
 	// nothing is hidden) but are excluded from SARIF and the exit code, and not
 	// annotated — only what the change newly introduced is acted on.
 	Preexisting bool `json:"preexisting,omitempty"`
+	// NewObjects are the entries of Objects that --fail-on-new did not find in the
+	// base report, or found there with a lower severity. Since 1.7.0.
+	NewObjects []string `json:"new_objects,omitempty"`
 }
 
 // Impact is why a finding matters and how much, in ONE dimension. Two findings

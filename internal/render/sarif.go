@@ -38,7 +38,7 @@ func SARIF(w io.Writer, c *model.Context) error {
 			seenRule[f.ID] = true
 			rule := run.AddRule(f.ID).
 				WithHelpURI(docsBaseURL + f.ID + ".md").
-				WithDescription(f.Title)
+				WithDescription(headline(f))
 			rule.WithProperties(sarif.Properties{
 				"dimension":         f.Impact.Dimension,
 				"defaultSeverity":   f.Severity,
@@ -52,14 +52,15 @@ func SARIF(w io.Writer, c *model.Context) error {
 
 		// A database object isn't a source file; a logical location is the honest
 		// SARIF shape and GitHub groups results by it.
-		obj := f.Object
-		if obj == "" {
-			obj = "cluster"
+		objs := namedObjects(f)
+		if len(objs) == 0 {
+			objs = []string{strOr(f.Object, "cluster")}
 		}
-		loc := sarif.NewLocation().WithLogicalLocations([]*sarif.LogicalLocation{
-			sarif.NewLogicalLocation().WithFullyQualifiedName(obj).WithKind("resource"),
-		})
-		result.AddLocation(loc)
+		var where []*sarif.LogicalLocation
+		for _, o := range objs[:min(len(objs), objectNamesCap)] {
+			where = append(where, sarif.NewLogicalLocation().WithFullyQualifiedName(o).WithKind("resource"))
+		}
+		result.AddLocation(sarif.NewLocation().WithLogicalLocations(where))
 
 		if f.Suppressed {
 			result.WithSuppression([]*sarif.Suppression{
@@ -98,11 +99,14 @@ func securityScore(f *model.Finding) string {
 	}
 }
 
-// resultMessage is the per-result text: the title, the remediation, and — for a
+// resultMessage is the per-result text: the title, the objects, the remediation, and — for a
 // destructive-action finding — its structured safety guards, so a DROP INDEX /
 // VACUUM FULL warning is never lost on the way to the GitHub Security tab.
 func resultMessage(f *model.Finding) string {
-	msg := f.Title
+	msg := headline(f)
+	if names := objectNames(f); names != "" {
+		msg += ": " + names
+	}
 	if f.Remediation != "" {
 		msg += " — " + f.Remediation
 	}

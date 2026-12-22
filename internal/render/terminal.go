@@ -227,7 +227,7 @@ func renderFindings(b *strings.Builder, st styler, fs []model.Finding, width int
 			icon, color = "⚠", st.warn
 		}
 		// Below 0.5 confidence we present a possibility, not an assertion.
-		title := f.Title
+		title := headline(&f)
 		if f.Confidence > 0 && f.Confidence < 0.5 {
 			title += st.dim(" (possible)")
 		}
@@ -237,6 +237,11 @@ func renderFindings(b *strings.Builder, st styler, fs []model.Finding, width int
 		}
 		if f.Preexisting {
 			fmt.Fprintf(b, "     %s\n", st.dim("preexisting — already in the base report, not introduced by this change"))
+		}
+		if len(f.NewObjects) > 0 {
+			for _, line := range wrapText(objectNames(&f), width-5) {
+				fmt.Fprintf(b, "     %s\n", line)
+			}
 		}
 		for _, line := range wrapText(f.Detail, width-5) {
 			fmt.Fprintf(b, "     %s\n", st.dim(line))

@@ -95,7 +95,9 @@ func markPreexisting(head, base *model.Context) {
 			br, ok := baseRank[k]
 			if !ok || hr > br { // absent from base, or severity escalated (regression)
 				anyNew = true
-				break
+				if len(f.Objects) > 0 {
+					f.NewObjects = append(f.NewObjects, k.object)
+				}
 			}
 		}
 		f.Preexisting = !anyNew
