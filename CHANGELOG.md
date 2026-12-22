@@ -52,6 +52,8 @@ or the base report. The new failures are real.
   same address. It now stops once and then collects it as a new target.
 - Plain text server logs written with `log_error_verbosity = verbose` are classified; before,
   every record in them was of unknown kind and no plan was captured.
+- A new baseline store is created readable by its owner only, as the history file was already.
+  An existing file keeps its mode.
 - Text, SARIF and JUnit name the objects of a finding, up to ten. With
   `--fail-on-new` they name and count only the new ones: "1 new foreign key(s)
   without a supporting index, new: public.refunds" instead of "2 foreign key(s)"
