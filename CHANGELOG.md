@@ -47,6 +47,7 @@ or the base report. The new failures are real.
 - A correction of the collector machine's clock no longer produces a batch in the future.
 - `--push`: batches of a database whose clock is minutes behind were all marked as late,
   which receivers ignore for alerts, and dropped when it was a day behind.
+- `--push`: large captured plans no longer cost the whole batch.
 - Text, SARIF and JUnit name the objects of a finding, up to ten. With
   `--fail-on-new` they name and count only the new ones: "1 new foreign key(s)
   without a supporting index, new: public.refunds" instead of "2 foreign key(s)"

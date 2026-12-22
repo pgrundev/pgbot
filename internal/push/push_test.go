@@ -383,6 +383,27 @@ func TestLateMeansWaitedNotAnotherClock(t *testing.T) {
 	}
 }
 
+// Plans are the other part of a batch that can be huge.
+func TestOversizedBatchKeepsItsNumbers(t *testing.T) {
+	r := newReceiver(t)
+	p, _ := pusher(t, r.URL+"/base", t.TempDir(), func(c *Config) { c.MaxBytes = 1 << 30 })
+	start(t, p)
+	e := batch("big", "e", 1, time.Now())
+	e.Load = []telemetry.LoadSample{{WaitClass: "none", Seconds: 60, Samples: 1}}
+	for range 12 {
+		e.Plans = append(e.Plans, telemetry.PlanRecord{Plan: json.RawMessage(`"` + strings.Repeat("x", 1<<20) + `"`)})
+	}
+	_ = p.Write(context.Background(), e)
+	s := waitFor(t, p, "done", func(s Status) bool { return s.Sent+s.Dropped == 1 })
+	if s.Sent != 1 {
+		t.Fatalf("the whole batch was lost: %+v", s)
+	}
+	b := decode(t, r.attempts()[0])
+	if len(b.Load) != 1 || len(b.Plans) != 0 || b.Coverage.DroppedItems != 12 || len(e.Plans) != 12 {
+		t.Errorf("load %d, plans %d, dropped %d, caller's plans %d", len(b.Load), len(b.Plans), b.Coverage.DroppedItems, len(e.Plans))
+	}
+}
+
 func decode(t *testing.T, a attempt) (b telemetry.Batch) {
 	t.Helper()
 	if err := json.Unmarshal(a.body, &b); err != nil {

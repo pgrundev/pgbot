@@ -178,7 +178,11 @@ func (p *Pusher) Start(target string) error {
 func (p *Pusher) Write(_ context.Context, e sampler.Envelope) error {
 	b := *e.Batch
 	if raw, err := json.Marshal(&b); err == nil && len(raw) > telemetry.MaxBatchBytes-1024 {
-		b.Snapshot = nil // the only part that can be this large
+		b.Snapshot = nil // the largest part, and a new one comes
+		if raw, err = json.Marshal(&b); err == nil && len(raw) > telemetry.MaxBatchBytes-1024 {
+			b.Coverage.DroppedItems += int64(len(b.Plans))
+			b.Plans = nil // up to 1 MB each
+		}
 	}
 	p.mu.Lock()
 	s := p.spool
