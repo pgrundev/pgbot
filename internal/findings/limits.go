@@ -43,6 +43,11 @@ const (
 	ReplicaBehindWarnBytes     = 1 << 30
 	ReplicaBehindIncidentBytes = 256 << 20
 
+	// Temporary files. work_mem_low is advice, worth giving at 1 MiB/s. Reports sort
+	// on disk all day at that rate, so an incident needs ten times as much.
+	TempSpillWarnBytesPerSec     = 1 << 20
+	TempSpillIncidentBytesPerSec = 10 << 20
+
 	// Time per call against the query's own past.
 	QuerySlowdownFactor = 2.0
 )

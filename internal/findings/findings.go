@@ -74,11 +74,10 @@ const (
 	slotRetainCritBytes int64 = 8 << 30   // 8 GiB → serious disk-fill risk
 
 	// Config-tuning thresholds (the `pgbot tune` findings).
-	tuneTempSpillBytesPerSec = 1 << 20 // 1 MiB/s of temp files → work_mem too small
-	tuneForcedCheckpointFrac = 0.30    // >30% of checkpoints forced by WAL → max_wal_size too small
-	tuneForcedCheckpointMin  = 10      // need enough checkpoints to judge the ratio
-	tuneConnOverprovMax      = 200     // only flag over-provisioning above this max_connections
-	tuneConnOverprovUseFrac  = 0.15    // used < 15% of max → over-provisioned
+	tuneForcedCheckpointFrac = 0.30 // >30% of checkpoints forced by WAL → max_wal_size too small
+	tuneForcedCheckpointMin  = 10   // need enough checkpoints to judge the ratio
+	tuneConnOverprovMax      = 200  // only flag over-provisioning above this max_connections
+	tuneConnOverprovUseFrac  = 0.15 // used < 15% of max → over-provisioned
 )
 
 // TuningIDs identifies the config-recommendation findings, surfaced together by
@@ -2220,7 +2219,7 @@ func queryTagStr(s string) string { return strings.TrimPrefix(s, "queryid ") }
 // workMemLow — sorts/hashes are spilling to disk because they don't fit in
 // work_mem. A config-tuning recommendation, not a defect.
 func workMemLow(c *model.Context, add func(model.Finding)) {
-	if c.Health == nil || c.Health.TempBytesPerSec == nil || *c.Health.TempBytesPerSec < tuneTempSpillBytesPerSec {
+	if c.Health == nil || c.Health.TempBytesPerSec == nil || *c.Health.TempBytesPerSec < TempSpillWarnBytesPerSec {
 		return
 	}
 	rate := int64(*c.Health.TempBytesPerSec)
