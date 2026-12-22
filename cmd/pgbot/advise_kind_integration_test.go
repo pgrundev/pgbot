@@ -155,7 +155,8 @@ func TestIntegration_queryRegressions(t *testing.T) {
 			nb = 80
 		}
 		repeat(t, db, nb, `SELECT max(pad) FROM b WHERE k = $1`, k)
-		repeat(t, db, 200, `SELECT count(*) FROM generate_series(1,20000) WHERE $1::int IS NOT NULL`, k)
+		// The control sleeps: work for the CPU takes longer when the machine is busy.
+		repeat(t, db, 200, `SELECT pg_sleep(0.004) WHERE $1::int IS NOT NULL`, k)
 		for i := range 25 {
 			released := make(chan error, 1)
 			if locked {
@@ -200,7 +201,7 @@ func TestIntegration_queryRegressions(t *testing.T) {
 	if c := find("FROM b WHERE"); c.Kind != analysis.ChangeFaster {
 		t.Errorf("faster query at doubled volume must not look like a regression: %+v", c)
 	}
-	if c := find("generate_series"); c.Kind != "" && c.Kind != analysis.ChangeNone {
+	if c := find("pg_sleep"); c.Kind != "" && c.Kind != analysis.ChangeNone {
 		t.Errorf("control moved: %+v (base %+v cur %+v)", c, c.Baseline, c.Current)
 	}
 	if c := find("UPDATE l"); c.Kind != analysis.ChangeSlower {
