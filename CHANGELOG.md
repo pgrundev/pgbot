@@ -7,6 +7,26 @@ separately by `model.SchemaVersion` (currently 1.6.0).
 
 ## [Unreleased]
 
+## [0.11.2] - UNRELEASED
+
+Security release. Update if you use `pgbot sql explain`, `pgbot advise` or the MCP
+server, or if you share, store or send pgbot's output.
+
+### Security
+- `pgbot sql explain`, `pgbot advise` and the MCP tools `explain_plan` and
+  `suggest_indexes` could run functions of the inspected database. PostgreSQL evaluates
+  `IMMUTABLE` and `STABLE` functions with constant arguments while it plans a query, so
+  the plan-only `EXPLAIN` ran them with the rights of pgbot's role. Such a query is now
+  refused and the function is named. `advise` says which queries it left out for this
+  reason. `SECURITY.md` lists what the check cannot see. Connect with a `pg_monitor`
+  role, not as a superuser.
+- Query text could keep a literal value readable in reports, `--json`, the baseline
+  store and text sent to an AI provider: after a quote inside a quoted identifier
+  (`"it's"`) or inside another kind of quote, and when PostgreSQL had cut the statement
+  short inside a literal. pgbot now reads quotes the way the server does and masks a cut
+  literal to its end. Numbers such as `1e10`, `1_000_000` and `0xFF` are masked too.
+  Baselines stored by an earlier version are not rewritten.
+
 ## [0.11.1] - 2026-11-24
 
 ### Fixed
@@ -865,6 +885,7 @@ separately by `model.SchemaVersion` (currently 1.6.0).
   1.25.13, and golang.org/x/text to v0.39.0; `govulncheck` now runs in CI and
   reports no vulnerabilities.
 
+[0.11.2]: https://github.com/pgrundev/pgbot/releases/tag/v0.11.2
 [0.11.1]: https://github.com/pgrundev/pgbot/releases/tag/v0.11.1
 [0.11.0]: https://github.com/pgrundev/pgbot/releases/tag/v0.11.0
 [0.10.0]: https://github.com/pgrundev/pgbot/releases/tag/v0.10.0
