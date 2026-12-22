@@ -176,7 +176,7 @@ func storedPlans(ids ...string) (out []*plan.Document, err error) {
 		if !rePlanID.MatchString(id) {
 			return nil, fmt.Errorf("%q is not a plan id; list_plans returns them", id)
 		}
-		d, err := st.GetPlan(id)
+		d, err := findPlan(st, "", id)
 		if err != nil {
 			return nil, err
 		}

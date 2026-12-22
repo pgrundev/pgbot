@@ -205,3 +205,27 @@ func (s *Store) queryTexts(target string) (map[string]string, error) {
 	}
 	return texts, rows.Err()
 }
+
+// PlansAround returns, for every query with captured plans, the last one before
+// split and the first of each structure in [from, split) and in [split, to).
+func (s *Store) PlansAround(target string, from, split, to time.Time) ([]telemetry.PlanRecord, error) {
+	return decodeAll[telemetry.PlanRecord](s, `SELECT record FROM (
+		SELECT record, at,
+			row_number() OVER (PARTITION BY query_id, at < ?2 ORDER BY at DESC, plan_id) AS newest,
+			row_number() OVER (PARTITION BY query_id, structure_hash, at < ?2, at < ?1 ORDER BY at, plan_id) AS oldest
+		FROM plans WHERE target = ?3 AND at < ?4 AND query_id <> '')
+		WHERE at < ?2 AND newest = 1 OR at >= ?1 AND oldest = 1
+		ORDER BY at DESC LIMIT 1000`, from.UnixMilli(), split.UnixMilli(), target, to.UnixMilli())
+}
+
+// Plan finds one captured plan by id or unique prefix; nil when there is none.
+func (s *Store) Plan(id string) (*telemetry.PlanRecord, error) {
+	recs, err := decodeAll[telemetry.PlanRecord](s, `SELECT record FROM plans WHERE substr(plan_id, 1, length(?1)) = ?1 LIMIT 2`, id)
+	switch {
+	case err != nil || len(recs) == 0 || id == "":
+		return nil, err
+	case len(recs) > 1:
+		return nil, fmt.Errorf("%q matches more than one plan; use more characters", id)
+	}
+	return &recs[0], nil
+}

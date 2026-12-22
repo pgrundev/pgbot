@@ -37,6 +37,10 @@ separately by `model.SchemaVersion` (currently 1.7.0).
 - `inspect` and `advise --kind query` compare periods of the `pgbot monitor run`
   history when there is one, say so, and state how much of each period was
   observed. `--no-store` reads no history; `--history` names another file.
+- For a query that got slower or busier, the advice names the last captured plan
+  before the change and the first after it, says whether the structure changed,
+  and prints the `pgbot plan diff` command. `plan show` and `plan diff` also find
+  the plans `monitor run` captured.
 - `pgbot prompt` writes a review brief for a recommendation or finding, without AI.
 - `pgbot inspect` shows the strongest recommendations its findings do not already
   tell, and a NOT CHECKED list with the missing privilege and the next command.

@@ -1,10 +1,12 @@
 package history
 
 import (
+	"encoding/json"
 	"errors"
 	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -113,6 +115,41 @@ func TestWindows_foldedHours(t *testing.T) {
 	}
 	if len(base.Gaps)+len(cur.Gaps) != 0 {
 		t.Errorf("hours look like gaps: %v %v", base.Gaps, cur.Gaps)
+	}
+}
+
+func TestPlansAround(t *testing.T) {
+	s := open(t, filepath.Join(t.TempDir(), "h.db"), t0, Limits{})
+	rec := func(id string, min int, q, hash string) telemetry.PlanRecord {
+		return telemetry.PlanRecord{PlanID: id, ObservedAt: t0.Add(time.Duration(min) * time.Minute), QueryID: q, StructureHash: hash, Plan: json.RawMessage(`{}`)}
+	}
+	if _, _, err := s.ImportLogs(telemetry.Target{Fingerprint: "f1"}, nil, []telemetry.PlanRecord{
+		rec("plan_old", 1, "7", "a"), rec("plan_a", 12, "7", "a"), rec("plan_a2", 13, "7", "a"), rec("plan_last", 18, "7", "a"),
+		rec("plan_n1", 21, "7", "a"), rec("plan_n2", 22, "7", "a"), rec("plan_new", 25, "7", "b"), rec("plan_new2", 26, "7", "b"),
+		rec("plan_late", 41, "7", "c"), rec("plan_8", 2, "8", "x"), rec("plan_unlinked", 19, "", "z"),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	at := func(m int) time.Time { return t0.Add(time.Duration(m) * time.Minute) }
+	recs, err := s.PlansAround("f1", at(10), at(20), at(40))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var ids []string
+	for _, r := range recs {
+		ids = append(ids, r.PlanID)
+	}
+	if want := []string{"plan_new", "plan_n1", "plan_last", "plan_a", "plan_8"}; !slices.Equal(ids, want) {
+		t.Errorf("got %v, want %v", ids, want)
+	}
+	if p, err := s.Plan("plan_late"); err != nil || p == nil || p.StructureHash != "c" {
+		t.Errorf("%+v %v", p, err)
+	}
+	if _, err := s.Plan("plan_n"); err == nil {
+		t.Error("an ambiguous prefix was accepted")
+	}
+	if p, err := s.Plan("plan_zz"); p != nil || err != nil {
+		t.Errorf("%+v %v", p, err)
 	}
 }
 

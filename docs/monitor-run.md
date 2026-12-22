@@ -59,6 +59,9 @@ of execution time, and what each query waited for. `--since` changes the length 
   or a history that ended long ago, stored inspect runs are compared and the reason is
   given.
 - Stored inspect runs are also used when the history missed more than half of a period.
+- Plans the collector captured are linked to a query that got slower or busier: the last
+  one before the recent period and the first after it, whether the structure changed, and
+  the `pgbot plan diff` command. With only one side captured, it says so.
 - `--no-store` reads neither. `--history FILE` names another file.
 
 ## Server logs and plans

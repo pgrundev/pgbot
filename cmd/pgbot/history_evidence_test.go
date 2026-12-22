@@ -12,6 +12,7 @@ import (
 	"github.com/pgrundev/pgbot/internal/analysis"
 	"github.com/pgrundev/pgbot/internal/history"
 	"github.com/pgrundev/pgbot/internal/model"
+	"github.com/pgrundev/pgbot/internal/plan"
 	"github.com/pgrundev/pgbot/internal/sampler"
 	"github.com/pgrundev/pgbot/internal/telemetry"
 )
@@ -41,8 +42,8 @@ func gatherWith(t *testing.T, dsn string, f inspectFlags) *model.Context {
 	return c
 }
 
-// A collected regression reaches advise and inspect, with its source;
-// --no-store reads none of it.
+// A collected regression reaches advise and inspect, with its source, the plans
+// around it and a command that works; --no-store reads none of it.
 func TestIntegration_monitorHistoryFeedsTheQueryAdvisor(t *testing.T) {
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
 	dsn, _ := fixtureDB(t, 140000, `CREATE EXTENSION pg_stat_statements`)
@@ -59,6 +60,22 @@ func TestIntegration_monitorHistoryFeedsTheQueryAdvisor(t *testing.T) {
 			ms = 2000
 		}
 		collectedMinute(t, h, target, begin.Add(time.Duration(i)*time.Minute), ms)
+	}
+	var records []telemetry.PlanRecord
+	for i, node := range []string{"Index Scan", "Seq Scan"} {
+		d, err := plan.Import([]byte(`[{"Plan":{"Node Type":"`+node+`","Relation Name":"orders","Total Cost":10,"Plan Rows":1}}]`),
+			plan.ImportOptions{ObservedAt: begin.Add(time.Duration(60+10*i) * time.Minute), QueryID: "4711"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		r, err := d.Record()
+		if err != nil {
+			t.Fatal(err)
+		}
+		records = append(records, r)
+	}
+	if _, _, err := h.ImportLogs(target, nil, records); err != nil {
+		t.Fatal(err)
 	}
 	h.Close()
 
@@ -79,6 +96,15 @@ func TestIntegration_monitorHistoryFeedsTheQueryAdvisor(t *testing.T) {
 	if b := r.Comparison.Baseline; b.From.Before(begin) || !b.To.Equal(begin.Add(65*time.Minute)) {
 		t.Errorf("baseline %+v, the change was at %s", b, begin.Add(65*time.Minute))
 	}
+	cmd := r.Advice[0].Command
+	if want := "pgbot plan diff " + records[0].PlanID + " " + records[1].PlanID; cmd != want {
+		t.Fatalf("command %q, want %q", cmd, want)
+	}
+	out, err := runCmd(t, newPlanCmd(), "", strings.Fields(cmd)[2:]...)
+	if must(t, out, err); !strings.Contains(out, "structure changed") {
+		t.Errorf("the printed command says: %s", out)
+	}
+
 	c := gatherWith(t, dsn, inspectFlags{})
 	if q := c.QueryComparison; q == nil || q.Source != analysis.SourceHistory {
 		t.Errorf("inspect compared %+v", c.QueryComparison)
@@ -141,5 +167,13 @@ func TestReadHistoryWindows_choosesTheSource(t *testing.T) {
 	cmpr := analysis.CompareQueries(got.windows, nil)
 	if cov := *cmpr.Current.Coverage; cov > 0.4 || len(cmpr.Weak) < 2 {
 		t.Errorf("coverage %v, weak %v", cov, cmpr.Weak)
+	}
+}
+
+func TestShellArg(t *testing.T) {
+	for in, want := range map[string]string{"/tmp/a-b.db": "/tmp/a-b.db", "/tmp/my dir/x": "'/tmp/my dir/x'", "it's": `'it'\''s'`} {
+		if got := shellArg(in); got != want {
+			t.Errorf("%q: %s", in, got)
+		}
 	}
 }

@@ -290,7 +290,7 @@ func (f *variantFlags) apply(cmd *cobra.Command, w *workbook.Workbook, name, sto
 		v.SQL = string(raw)
 	}
 	if f.plan != "" {
-		ds, err := loadPlans(storePath, cmd.InOrStdin(), f.plan)
+		ds, err := loadPlans(storePath, "", cmd.InOrStdin(), f.plan)
 		if err != nil {
 			return err
 		}

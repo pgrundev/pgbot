@@ -41,6 +41,9 @@ type Evidence struct {
 	// are derived from Previous and Snapshot.
 	Windows *WindowPair
 	Plans   []*plan.Document
+	// PlanFlags are appended to the plan diff commands: where the plans are kept
+	// when that is not the default place.
+	PlanFlags string
 	// Validated are index candidates the planner confirmed with HypoPG, and
 	// Planned the queries it was asked about: for those the workload guess is
 	// dropped, because the planner has already answered.
@@ -86,6 +89,11 @@ func Analyze(ev Evidence, kind string) *Report {
 			pair = WindowsFromSnapshots(nil, ev.Previous, c)
 		}
 		cmpr := CompareQueries(pair, ev.Plans)
+		for i := range cmpr.Changes {
+			if p := cmpr.Changes[i].Plans; p != nil && p.Diff != "" {
+				p.Diff += ev.PlanFlags
+			}
+		}
 		r.Comparison = cmpr
 		add(Queries(c, cmpr))
 	}

@@ -117,6 +117,8 @@ func adviseKind(ctx context.Context, connString string, f adviseFlags) (*analysi
 	if ev.Plans, err = st.PlansFor(c.Fingerprint); err != nil {
 		return nil, err
 	}
+	ev.Plans = append(ev.Plans, collected.plans...)
+	ev.PlanFlags = planFlags(f.deep.storePath, f.deep.history)
 	if ev.Dismissed, err = st.DismissedAdvice(c.Fingerprint); err != nil {
 		return nil, err
 	}

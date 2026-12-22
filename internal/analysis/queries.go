@@ -85,6 +85,8 @@ type QueryChange struct {
 	Weak      []string   `json:"weak,omitempty"` // why to trust this less, or not at all
 	PlanFrom  string     `json:"plan_from,omitempty"`
 	PlanTo    string     `json:"plan_to,omitempty"`
+	// Plans are the captured plans on either side of the current window's start.
+	Plans *PlanEvidence `json:"plans,omitempty"`
 }
 
 // QueryComparison ranks every change by extra execution time.
@@ -143,6 +145,9 @@ func CompareQueries(pair *WindowPair, plans []*plan.Document) *QueryComparison {
 			ch.PlanFrom, ch.PlanTo = planChange(plans, id, b, c)
 			if ch.PlanFrom != "" {
 				ch.Causes = append([]string{CausePlan}, ch.Causes...)
+			}
+			if ch.Kind == ChangeSlower || ch.Kind == ChangeMoreCalls {
+				ch.Plans = plansAround(plans, id, b, c)
 			}
 		}
 		ch.Text = texts(id, c, b)
@@ -397,6 +402,9 @@ func changeAdvice(ch QueryChange, cmpr *QueryComparison, windowMS float64) (advi
 	if ch.PlanFrom != "" {
 		a.Evidence = append(a.Evidence, text("plan structure", ch.PlanFrom+" -> "+ch.PlanTo))
 	}
+	if ch.Plans != nil {
+		a.Evidence = append(a.Evidence, text("captured plans", ch.Plans.Summary))
+	}
 	switch ch.Kind {
 	case ChangeSlower:
 		a.Rule = "query.slower_per_call"
@@ -414,6 +422,9 @@ func changeAdvice(ch QueryChange, cmpr *QueryComparison, windowMS float64) (advi
 		a.Action = "Look at the caller, not the SQL: a retry loop, a missing cache, one query per row, or real growth."
 	default:
 		return a, false
+	}
+	if ch.Plans != nil {
+		a.Command = ch.Plans.Diff
 	}
 	if len(ch.Causes) > 0 {
 		names := make([]string, len(ch.Causes))

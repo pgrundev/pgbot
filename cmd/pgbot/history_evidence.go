@@ -3,17 +3,22 @@ package main
 import (
 	"errors"
 	"fmt"
+	"os"
+	"strings"
 	"time"
 
 	"github.com/pgrundev/pgbot/internal/analysis"
 	"github.com/pgrundev/pgbot/internal/history"
 	"github.com/pgrundev/pgbot/internal/model"
+	"github.com/pgrundev/pgbot/internal/plan"
+	"github.com/pgrundev/pgbot/internal/store"
 )
 
 // collectedEvidence is what the monitor history adds to the query advisor.
 type collectedEvidence struct {
 	windows *analysis.WindowPair // the comparison to use, of either source
-	note    string               // which source was used, or why not this one
+	plans   []*plan.Document
+	note    string // which source was used, or why not this one
 }
 
 // readHistoryWindows compares the last length of `pgbot monitor run` with the
@@ -52,6 +57,18 @@ func readHistoryWindows(path string, c *model.Context, length time.Duration, sto
 			}
 		}
 	}
+	// Plans matter for whichever comparison was chosen.
+	if w := out.windows; w != nil && w.Baseline != nil && w.Current != nil {
+		recs, err := h.PlansAround(c.Fingerprint, w.Baseline.From, w.Current.From, w.Current.To)
+		if err != nil {
+			out.note = strings.TrimPrefix(out.note+"; captured plans cannot be read: "+err.Error(), "; ")
+		}
+		for _, r := range recs {
+			if d, err := plan.DecodeDocument(r.Plan); err == nil {
+				out.plans = append(out.plans, d)
+			}
+		}
+	}
 	return out
 }
 
@@ -77,5 +94,49 @@ func queryWindow(w *history.Window) *analysis.QueryWindow {
 // when there is no usable history.
 func historyEvidence(f inspectFlags, c *model.Context) analysis.Evidence {
 	got := readHistoryWindows(f.historyPath, c, 15*time.Minute, analysis.WindowsFromSnapshots(nil, c.Baseline, c))
-	return analysis.Evidence{Windows: got.windows}
+	ev := analysis.Evidence{Windows: got.windows, Plans: got.plans, PlanFlags: planFlags(f.storePath, f.historyPath)}
+	if st, err := store.Open(f.storePath); err == nil {
+		defer st.Close()
+		if ps, err := st.PlansFor(c.Fingerprint); err == nil {
+			ev.Plans = append(ev.Plans, ps...)
+		}
+	}
+	return ev
+}
+
+// planFlags repeats non-default places, so that a printed command finds the
+// same plans.
+func planFlags(storePath, historyPath string) string {
+	var b strings.Builder
+	for _, f := range [][2]string{{"--store", storePath}, {"--history", historyPath}} {
+		if f[1] != "" {
+			fmt.Fprintf(&b, " %s %s", f[0], shellArg(f[1]))
+		}
+	}
+	return b.String()
+}
+
+// shellArg quotes s for a POSIX shell when it needs it.
+func shellArg(s string) string {
+	if strings.Trim(s, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_./:@%+=-") == "" {
+		return s
+	}
+	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
+}
+
+// historyPlan looks a plan id up in the monitor history; nil when it is not there.
+func historyPlan(path, id string) (*plan.Document, error) {
+	h, err := history.OpenExisting(path)
+	if errors.Is(err, history.ErrNoHistory) || errors.Is(err, os.ErrPermission) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	defer h.Close() //nolint:errcheck // nothing was written
+	r, err := h.Plan(id)
+	if err != nil || r == nil {
+		return nil, err
+	}
+	return plan.DecodeDocument(r.Plan)
 }

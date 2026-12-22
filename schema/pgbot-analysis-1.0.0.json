@@ -59,6 +59,9 @@
         "action": {
           "type": "string"
         },
+        "command": {
+          "type": "string"
+        },
         "sql": {
           "type": "string"
         },
@@ -225,6 +228,55 @@
         "basis"
       ]
     },
+    "PlanEvidence": {
+      "properties": {
+        "before": {
+          "$ref": "#/$defs/PlanRef"
+        },
+        "after": {
+          "$ref": "#/$defs/PlanRef"
+        },
+        "structure_changed": {
+          "type": "boolean"
+        },
+        "summary": {
+          "type": "string"
+        },
+        "diff_command": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "summary"
+      ]
+    },
+    "PlanRef": {
+      "properties": {
+        "plan_id": {
+          "type": "string"
+        },
+        "observed_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "mode": {
+          "type": "string"
+        },
+        "structure_hash": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "plan_id",
+        "observed_at",
+        "mode",
+        "structure_hash"
+      ]
+    },
     "QueryChange": {
       "properties": {
         "query_id": {
@@ -268,6 +320,9 @@
         },
         "plan_to": {
           "type": "string"
+        },
+        "plans": {
+          "$ref": "#/$defs/PlanEvidence"
         }
       },
       "additionalProperties": false,

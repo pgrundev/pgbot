@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"regexp"
@@ -17,7 +18,7 @@ import (
 // newPlanCmd keeps captured plans: import, list, show, diff. None of them
 // connects to a database, and none of them runs a query.
 func newPlanCmd() *cobra.Command {
-	var storePath, fingerprint string
+	var storePath, historyPath, fingerprint string
 	cmd := &cobra.Command{
 		Use:   "plan",
 		Short: "Import, show and compare captured query plans (offline)",
@@ -27,6 +28,7 @@ func newPlanCmd() *cobra.Command {
 			"To plan a query without running it, use `pgbot sql explain`.",
 	}
 	cmd.PersistentFlags().StringVar(&storePath, "store", "", "baseline DB path (default: XDG state dir)")
+	cmd.PersistentFlags().StringVar(&historyPath, "history", "", "history file of `pgbot monitor run`, where show and diff also look for a plan id")
 
 	var f planImportFlags
 	imp := &cobra.Command{
@@ -133,7 +135,7 @@ func newPlanCmd() *cobra.Command {
 	show := &cobra.Command{
 		Use: "show <plan-id|file>", Short: "Show one plan as a tree", Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			ds, err := loadPlans(storePath, cmd.InOrStdin(), args...)
+			ds, err := loadPlans(storePath, historyPath, cmd.InOrStdin(), args...)
 			if err != nil {
 				return err
 			}
@@ -153,7 +155,7 @@ func newPlanCmd() *cobra.Command {
 			"the structure changed, only the time changed, or the evidence to tell is missing.",
 		Args: cobra.ExactArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			ds, err := loadPlans(storePath, cmd.InOrStdin(), args...)
+			ds, err := loadPlans(storePath, historyPath, cmd.InOrStdin(), args...)
 			if err != nil {
 				return err
 			}
@@ -204,9 +206,9 @@ func parsePlan(raw []byte, opt plan.ImportOptions) (*plan.Document, error) {
 
 var rePlanID = regexp.MustCompile(`^plan_[0-9a-f]+$`)
 
-// loadPlans resolves each argument: plan_… is looked up in the store, anything
-// else is a file.
-func loadPlans(storePath string, in io.Reader, args ...string) ([]*plan.Document, error) {
+// loadPlans resolves each argument: plan_… is looked up among the imported plans,
+// then among those `pgbot monitor run` captured; anything else is a file.
+func loadPlans(storePath, historyPath string, in io.Reader, args ...string) ([]*plan.Document, error) {
 	out := make([]*plan.Document, len(args))
 	var st *store.Store
 	for i, a := range args {
@@ -223,11 +225,22 @@ func loadPlans(storePath string, in io.Reader, args ...string) ([]*plan.Document
 			}
 			defer st.Close()
 		}
-		if out[i], err = st.GetPlan(a); err != nil {
+		if out[i], err = findPlan(st, historyPath, a); err != nil {
 			return nil, err
 		}
 	}
 	return out, nil
+}
+
+func findPlan(st *store.Store, historyPath, id string) (*plan.Document, error) {
+	d, err := st.GetPlan(id)
+	if errors.Is(err, store.ErrNotFound) {
+		if h, herr := historyPlan(historyPath, id); h != nil || herr != nil {
+			return h, herr
+		}
+		err = fmt.Errorf("plan %q: %w (pgbot plan list and pgbot history plans show what is stored)", id, store.ErrNotFound)
+	}
+	return d, err
 }
 
 func planText(d *plan.Document) string {

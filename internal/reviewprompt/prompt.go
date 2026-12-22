@@ -148,11 +148,13 @@ func ForAdvice(a advice.Advice, x Context) string {
 	query(w, x)
 	w.section("Missing context", append(append(texts(a.Limitations), texts(a.Assumptions)...), gaps(x)...)...)
 
-	w.section("Proposed investigation",
-		"Confirm the evidence is current: run `pgbot advise --kind "+a.Advisor+"` again and compare the numbers.",
-		text(a.Action),
+	steps := []string{"Confirm the evidence is current: run `pgbot advise --kind " + a.Advisor + "` again and compare the numbers.", text(a.Action)}
+	if a.Command != "" {
+		steps = append(steps, "Compare the captured plans: `"+text(a.Command)+"`. It reads stored plans and runs no query.")
+	}
+	w.section("Proposed investigation", append(steps,
 		"Look in the application code for every caller of the affected statement or object, including jobs that run rarely.",
-		"List at least one other explanation for the evidence and say what would tell the two apart.")
+		"List at least one other explanation for the evidence and say what would tell the two apart.")...)
 	if a.SQL != "" {
 		fmt.Fprint(w, "\n## SQL to review\n\nNot executed by PGBot.\n")
 		w.code("sql", a.SQL)

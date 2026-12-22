@@ -50,7 +50,8 @@ type Advice struct {
 	Limitations []string   `json:"limitations,omitempty"`
 
 	Action   string   `json:"action"`
-	SQL      string   `json:"sql,omitempty"` // for review; PGBot never runs it
+	Command  string   `json:"command,omitempty"` // a pgbot command that shows more; it runs no query
+	SQL      string   `json:"sql,omitempty"`     // for review; PGBot never runs it
 	Risks    []string `json:"risks,omitempty"`
 	Rollback string   `json:"rollback,omitempty"`
 	Verify   Verify   `json:"verify"`

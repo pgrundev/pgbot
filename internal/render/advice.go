@@ -88,6 +88,9 @@ func writeAdvice(b *strings.Builder, st styler, a advice.Advice, state string, w
 		}
 	}
 	item("do", a.Action)
+	if a.Command != "" { // not wrapped: it is there to be copied
+		fmt.Fprintf(b, "  %-9s %s\n", "compare", st.head(a.Command))
+	}
 	if a.SQL != "" {
 		for i, l := range strings.Split(a.SQL, "\n") {
 			fmt.Fprintf(b, "  %-9s %s\n", map[bool]string{true: "sql"}[i == 0], st.head(l))
