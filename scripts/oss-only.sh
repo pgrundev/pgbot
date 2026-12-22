@@ -69,6 +69,7 @@ in_cli pkill -INT pgbot || true; wait "$M" 2>/dev/null || true
 expect history-overview 'sessions|coverage|observed' $P history --last 10m
 expect history-blocking 'customers' $P history blocking --last 10m
 expect history-queries 'orders' $P history queries --last 10m
+expect history-incidents 'eadlock' $P history incidents --last 10m
 expect judge-evidence '"analysis"' $P evaluate --describe
 expect mcp 'evaluate' bash -c "printf '%s\n' '{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/list\"}' | $P mcp"
 [ $rc = 0 ] && echo "pgbot alone: complete" || echo "pgbot alone: NOT complete"
