@@ -103,6 +103,7 @@ pgbot inspect "postgres://pgbot_ro@host:5432/db"
 
 → [All install options](#install): Go, Docker, AUR, pnpm, Yarn, bun, Windows
 → [Quickstart on a sample database](docs/quickstart.md): from the first report to a reviewed change, in ten minutes
+→ [What pgbot answers on its own](docs/on-its-own.md): every diagnosis, with no account, AI key or other service
 
 <sub>Click any section below to expand it.</sub>
 

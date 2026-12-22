@@ -22,6 +22,8 @@ or the base report. The new failures are real.
   the base report again to compare exactly.
 
 ### Fixed
+- The "checked" line of `inspect` no longer lists a subsystem the role could not read, or
+  deadlocks when the server counted some and no earlier run says when.
 - The periodic inspection inside the batches of `monitor run` (`--push`, `--ndjson`, the
   spool and `history.db`) held role names, application names, standby addresses, constants
   of index and constraint definitions, and setting values such as `primary_conninfo`. They
@@ -120,6 +122,8 @@ or the base report. The new failures are real.
   default thresholds. See `docs/evaluate.md`; `testdata/scenarios` holds shared examples.
 - The verdict on a tested change (kind `verify`) is now decided here, from the timings and
   checks a runner recorded, so any runner reaches the same one.
+- `scripts/oss-only.sh` shows that pgbot alone, on a network without a way out, answers every
+  diagnostic question.
 - `pgbot monitor run --connect-socket PATH` connects through a local forwarder
   while TLS keeps checking the real host; `--status-file PATH` reports the
   collector's state from the start, also when the database was never reached;

@@ -218,27 +218,34 @@ type checkedSubsystem struct {
 	findings  []string
 }
 
+// seen reports that the section could be read: a refused one holds no findings
+// either, and that is not the same as being clean.
+func seen(s model.Section) bool { return s.Exactness != model.ExactnessUnavailable }
+
 // buildChecked names, in a fixed order, the subsystems pgbot collected and
 // found nothing to say about. Only collected subsystems are ever named — a
 // section pgbot did not gather cannot be "checked".
 func buildChecked(c *model.Context) []string {
 	fired := firedIDs(c)
-	deadlocksClean := c.Health != nil && c.Health.DeadlocksPerMin != nil && *c.Health.DeadlocksPerMin == 0
+	// A quiet sample says nothing about deadlocks counted before it; without an
+	// earlier run nobody knows when those were.
+	deadlocksClean := c.Health != nil && c.Health.DeadlocksPerMin != nil && *c.Health.DeadlocksPerMin == 0 &&
+		(c.Baseline != nil || c.Health.DeadlocksTotal == nil || *c.Health.DeadlocksTotal == 0)
 	subsystems := []checkedSubsystem{
-		{"queries", c.Queries != nil && c.Queries.Enabled,
+		{"queries", c.Queries != nil && c.Queries.Enabled && seen(c.Queries.Section),
 			[]string{"query_slowdown", "seq_scan_heavy", "partition_seq_scan_heavy", "pgss_entries_evicted", "pg_stat_statements_missing"}},
-		{"indexes", c.Indexes != nil,
+		{"indexes", c.Indexes != nil && seen(c.Indexes.Section),
 			[]string{"unused_indexes", "index_invalid", "redundant_indexes", "fk_unindexed"}},
-		{"vacuum", c.Tables != nil,
+		{"vacuum", c.Tables != nil && seen(c.Tables.Section),
 			[]string{"table_bloat", "autovacuum_disabled_on_table", "table_never_vacuumed", "autovacuum_starved", "autovacuum_saturated",
 				"autovacuum_long_running", "stale_statistics", "never_analyzed", "low_hot_update_ratio", "vacuum_horizon_blocked", "autovacuum_off"}},
-		{"replication", c.Replication != nil,
+		{"replication", c.Replication != nil && seen(c.Replication.Section) && len(c.Replication.Unavailable) == 0,
 			[]string{"sync_rep_degraded", "replica_lag_time", "recovery_conflicts", "replica_disconnected", "replication_slot_inactive", "subscription_worker_down",
 				"subscription_errors", "replica_behind"}},
-		{"checkpoints", c.WAL != nil, []string{"checkpoints_forced"}},
-		{"connections", c.Limits != nil && c.Limits.ConnectionsMax > 0,
+		{"checkpoints", c.WAL != nil && seen(c.WAL.Section) && c.IO != nil && seen(c.IO.Section), []string{"checkpoints_forced"}},
+		{"connections", c.Limits != nil && seen(c.Limits.Section) && c.Limits.ConnectionsMax > 0,
 			[]string{"connection_saturation", "connections_overprovisioned", "idle_in_transaction", "long_running_transaction", "prepared_xact_abandoned"}},
-		{"settings", c.Settings != nil,
+		{"settings", c.Settings != nil && seen(c.Settings.Section),
 			[]string{"work_mem_low", "fsync_off", "full_page_writes_off", "autovacuum_off", "random_page_cost_high", "work_mem_overcommit",
 				"statement_timeout_unset", "io_timing_off", "checksums_disabled", "ignore_checksum_failure_on"}},
 		{"wraparound", c.Limits != nil && c.Limits.MaxXIDAge > 0, []string{"txid_wraparound", "mxid_wraparound", "sequence_exhaustion"}},
