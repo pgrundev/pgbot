@@ -238,7 +238,7 @@ func renderFindings(b *strings.Builder, st styler, fs []model.Finding, width int
 		if f.Preexisting {
 			fmt.Fprintf(b, "     %s\n", st.dim("preexisting — already in the base report, not introduced by this change"))
 		}
-		if len(f.NewObjects) > 0 {
+		if len(f.NewNames) > 0 {
 			for _, line := range wrapText(objectNames(&f), width-5) {
 				fmt.Fprintf(b, "     %s\n", line)
 			}
@@ -271,7 +271,7 @@ func renderFindings(b *strings.Builder, st styler, fs []model.Finding, width int
 			}
 		}
 		if f.Remediation != "" {
-			for i, line := range wrapText(f.Remediation, width-7) {
+			for i, line := range wrapText(remediation(&f), width-7) {
 				prefix := "→ "
 				if i > 0 {
 					prefix = "  "

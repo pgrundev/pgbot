@@ -522,6 +522,7 @@ func unusedIndexes(c *model.Context, add func(model.Finding), tun Tunables) {
 	sort.SliceStable(found, func(i, j int) bool { return found[i].score > found[j].score })
 
 	var ev, objs []string
+	var sizes []int64
 	partialSeen, exprSeen := false, false
 	for _, u := range found {
 		tag := ""
@@ -537,6 +538,7 @@ func unusedIndexes(c *model.Context, add func(model.Finding), tun Tunables) {
 		}
 		ev = append(ev, fmt.Sprintf("%s.%s (%s%s)%s", u.stat.Table, u.stat.Name, humanBytes(u.stat.Bytes), wh, tag))
 		objs = append(objs, u.stat.Schema+"."+u.stat.Name)
+		sizes = append(sizes, u.stat.Bytes)
 	}
 
 	// Confidence + caveats from the counter-evidence checks (T9.3).
@@ -574,6 +576,8 @@ func unusedIndexes(c *model.Context, add func(model.Finding), tun Tunables) {
 		Detail:      "These indexes have zero scans since stats began. They cost storage and slow writes without serving reads.",
 		Evidence:    ev,
 		Objects:     objs,
+		RowBytes:    sizes,
+		AllBytes:    total,
 		Remediation: rem,
 		Impact:      impact(model.DimStorage, found[0].score, estimate, basis),
 		Confidence:  confidence,
@@ -641,10 +645,12 @@ func redundantIndexes(c *model.Context, add func(model.Finding)) {
 		return
 	}
 	var ev, objs []string
+	var sizes []int64
 	var total int64
 	for _, r := range c.Indexes.Redundant {
 		ev = append(ev, fmt.Sprintf("%s.%s (%s) — prefix of %s", r.Table, r.Name, humanBytes(r.Bytes), r.CoveredBy))
 		objs = append(objs, r.Schema+"."+r.Name)
+		sizes = append(sizes, r.Bytes)
 		total += r.Bytes
 	}
 	var caveats []string
@@ -657,6 +663,8 @@ func redundantIndexes(c *model.Context, add func(model.Finding)) {
 		Detail:      "Each of these has leading columns that are a prefix of a wider index on the same table, so that index already serves the same lookups. The narrower one costs writes and storage for no extra read benefit.",
 		Evidence:    ev,
 		Objects:     objs,
+		RowBytes:    sizes,
+		AllBytes:    total,
 		Remediation: fmt.Sprintf("After confirming the covering index serves its queries, DROP INDEX CONCURRENTLY the redundant one. Reclaims ≈%s.", humanBytes(total)),
 		Impact:      impact(model.DimStorage, sizeScore(total), "≈"+humanBytes(total)+" reclaimable", fmt.Sprintf("%d prefix-redundant indexes (indkey/indclass containment)", len(ev))),
 		Confidence:  0.75,
@@ -674,11 +682,12 @@ func unindexedForeignKeys(c *model.Context, add func(model.Finding)) {
 	if c.Indexes == nil || len(c.Indexes.UnindexedFKs) == 0 {
 		return
 	}
-	var ev, objs []string
+	var ev, objs, keys []string
 	var worst int64
 	for _, fk := range c.Indexes.UnindexedFKs {
 		ev = append(ev, fmt.Sprintf("%s.%s (%s) on (%s)", fk.Schema, fk.Table, humanBytes(fk.ChildBytes), fk.Columns))
 		objs = append(objs, fk.Schema+"."+fk.Table)
+		keys = append(keys, fk.Columns)
 		if fk.ChildBytes > worst {
 			worst = fk.ChildBytes
 		}
@@ -689,6 +698,7 @@ func unindexedForeignKeys(c *model.Context, add func(model.Finding)) {
 		Detail:      "A foreign key with no index on the child means every DELETE or UPDATE of a referenced parent row sequentially scans the whole child to check references, escalating lock duration. It stays invisible until the child grows.",
 		Evidence:    ev,
 		Objects:     objs,
+		RowKeys:     keys,
 		Remediation: "Add an index on the child's FK columns: CREATE INDEX CONCURRENTLY ON child (fk_columns).",
 		Impact:      impact(model.DimLatency, sizeScore(worst), "largest child "+humanBytes(worst), fmt.Sprintf("%d FKs with no leading-column index", len(ev))),
 		Confidence:  0.85,
@@ -1323,7 +1333,7 @@ func int4IdentityColumn(c *model.Context, add func(model.Finding)) {
 	if c.Sequences == nil || len(c.Sequences.NarrowIdentity) == 0 {
 		return
 	}
-	var ev, objs []string
+	var ev, objs, keys []string
 	sawInt2 := false
 	for _, n := range c.Sequences.NarrowIdentity {
 		width := "2.1 billion"
@@ -1333,6 +1343,7 @@ func int4IdentityColumn(c *model.Context, add func(model.Finding)) {
 		}
 		ev = append(ev, fmt.Sprintf("%s.%s.%s is %s — wraps at %s", n.Schema, n.Table, n.Column, n.Type, width))
 		objs = append(objs, n.Schema+"."+n.Table)
+		keys = append(keys, n.Column)
 	}
 	sev := model.SeverityWarn
 	if sawInt2 {
@@ -1344,6 +1355,7 @@ func int4IdentityColumn(c *model.Context, add func(model.Finding)) {
 		Detail:      "A sequence-backed int4 column wraps at 2.1 billion rows and an int2 at 32767, after which the next insert errors — a write outage. The current value doesn't matter; the type is the ceiling. This is a common migration mistake and invisible to review of the migration file.",
 		Evidence:    ev,
 		Objects:     objs,
+		RowKeys:     keys,
 		Remediation: "Define identity/serial columns as bigint. To widen an existing one: ALTER TABLE … ALTER COLUMN … TYPE bigint (a table rewrite — plan for it, and widen any int4 foreign-key columns that reference it in the same change).",
 		Impact:      impact(model.DimRisk, 55, fmt.Sprintf("%d column(s)", len(ev)), "column type of sequence-backed columns (pg_attribute)"),
 		Confidence:  0.95,
@@ -1670,7 +1682,7 @@ func collationVersionMismatch(c *model.Context, add func(model.Finding)) {
 	if c.Collation == nil || len(c.Collation.Mismatches) == 0 {
 		return
 	}
-	var ev, unused []string
+	var ev, keys, unused []string
 	dbDefault := false
 	for _, m := range c.Collation.Mismatches {
 		if m.Unreferenced {
@@ -1683,9 +1695,11 @@ func collationVersionMismatch(c *model.Context, add func(model.Finding)) {
 		}
 		if m.Kind == "database" {
 			dbDefault = true
+			keys = append(keys, "database default")
 			ev = append(ev, fmt.Sprintf("database default (%s): recorded %s, library now %s", m.Provider, m.Recorded, actual))
 			continue
 		}
+		keys = append(keys, "collation "+m.Name)
 		ev = append(ev, fmt.Sprintf("collation %s (%s): recorded %s, library now %s", m.Name, m.Provider, m.Recorded, actual))
 	}
 	if len(unused) > 0 {
@@ -1694,6 +1708,7 @@ func collationVersionMismatch(c *model.Context, add func(model.Finding)) {
 		if len(unused) > 3 {
 			names += fmt.Sprintf(" and %d more", len(unused)-3)
 		}
+		keys = append(keys, "unused collations")
 		ev = append(ev, fmt.Sprintf("%d collation(s) that nothing uses changed version: %s", len(unused), names))
 	}
 	n := len(c.Collation.Mismatches) - len(unused)
@@ -1703,6 +1718,7 @@ func collationVersionMismatch(c *model.Context, add func(model.Finding)) {
 			Title:       fmt.Sprintf("%d unused collation(s) record an older library version", len(unused)),
 			Detail:      "The collation library (libc or ICU) changed version since these collations were created, but no column, index or partition key uses them, so no index is sorted by them and none can be out of order. The recorded version is stale catalog metadata.",
 			Evidence:    ev,
+			RowKeys:     keys,
 			Remediation: "Nothing needs reindexing. ALTER COLLATION … REFRESH VERSION on each records the library's current version and clears this.",
 			Caveats: []string{
 				"A collation named only inside a query (ORDER BY x COLLATE …) is not tracked as a use, but no stored order depends on it.",
@@ -1723,6 +1739,7 @@ func collationVersionMismatch(c *model.Context, add func(model.Finding)) {
 		Title:       title,
 		Detail:      "The library that defines this collation's sort order (libc or ICU) is a different version from the one the catalog recorded when the collation was created. If the order changed — glibc 2.28 did for most locales — every btree index over text using it is silently out of order: equality lookups miss rows, range scans skip them, and UNIQUE constraints stop catching duplicates. Postgres warns at connect time but repairs nothing.",
 		Evidence:    ev,
+		RowKeys:     keys,
 		Remediation: "REINDEX every index over text columns using the affected collation (REINDEX DATABASE CONCURRENTLY for the default), then record the new version with ALTER DATABASE … REFRESH COLLATION VERSION or ALTER COLLATION … REFRESH VERSION so the warning stops.",
 		Caveats: []string{
 			"Refresh the version only AFTER reindexing — REFRESH COLLATION VERSION updates the catalog and silences the warning; it repairs nothing.",

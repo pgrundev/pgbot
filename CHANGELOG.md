@@ -7,6 +7,20 @@ separately by `model.SchemaVersion` (currently 1.7.0).
 
 ## [Unreleased]
 
+### Changed exit code: `--fail-on-new`
+A pipeline that passed can fail after this update, without a change to the migration
+or the base report. The new failures are real.
+
+- `lint` and `inspect` with `--fail-on-new` exit non-zero when a table that already had
+  an unindexed foreign key gets another one, also when an old one was fixed at the same
+  time. Before, the finding was taken for an old one and the run passed. The same goes
+  for a second narrow identity column of a table and another collation whose version
+  changed.
+- Rows are told apart by the columns, column or collation name (`row_keys` in `--json`),
+  not by sizes or counts in the text. A base report of an older version has no
+  `row_keys`: those rows are compared by count per object, and stderr says so. Write
+  the base report again to compare exactly.
+
 ### Fixed
 - `pgbot logs` on PostgreSQL 16 and older names the grants that are missing for
   `pg_current_logfile()`, not only the one for reading the file.
@@ -20,10 +34,20 @@ separately by `model.SchemaVersion` (currently 1.7.0).
 - `pgbot advise --json` holds `database` and `available`, as its schema always said,
   and prints a document with the reason when the advisor cannot run. It used to
   print nothing.
+- Query text: a quote inside a quoted identifier or a string (`"it's"`, `'$$'`) could
+  leave a later literal readable in reports, history and sent batches. Literals are now
+  found the way the server reads them. Numbers such as `1e10`, `1_000_000` and `0xFF`
+  are masked too. Text stored by an earlier version is not rewritten.
 - Text, SARIF and JUnit name the objects of a finding, up to ten. With
   `--fail-on-new` they name and count only the new ones: "1 new foreign key(s)
   without a supporting index, new: public.refunds" instead of "2 foreign key(s)"
-  at "cluster". JSON keeps every field and adds `new_objects`.
+  at "cluster". JSON keeps every field and adds `new_objects`. Space to reclaim is
+  added up for the new indexes only.
+- SARIF results carry `partialFingerprints.primaryLocationLineHash`, made of the
+  finding and its single object. GitHub documents that it recognizes an alert by this
+  value and the rule id, so an alert now stays the same when a finding gains an object.
+  Earlier versions sent none, and GitHub does not document how it matches those:
+  existing alerts may be closed and opened once more after the update.
 - The lock wait gauge no longer says `ok` when sampled sessions waited on locks but
   none was blocked at the end of the window.
 - `pgbot advise` finds the index missing behind `ORDER BY … LIMIT`, looks only at
@@ -56,6 +80,8 @@ separately by `model.SchemaVersion` (currently 1.7.0).
   before the change and the first after it, says whether the structure changed,
   and prints the `pgbot plan diff` command. `plan show` and `plan diff` also find
   the plans `monitor run` captured.
+- [docs/quickstart.md](docs/quickstart.md): one slow query from the first report to a
+  test request, on a sample database.
 - `pgbot prompt` writes a review brief for a recommendation or finding, without AI.
 - `pgbot inspect` shows the strongest recommendations its findings do not already
   tell, and a NOT CHECKED list with the missing privilege and the next command.

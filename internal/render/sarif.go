@@ -1,6 +1,8 @@
 package render
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"io"
 
 	"github.com/owenrumney/go-sarif/v2/sarif"
@@ -49,6 +51,12 @@ func SARIF(w io.Writer, c *model.Context) error {
 		result := run.CreateResultForRule(f.ID).
 			WithLevel(sarifLevel(f.Severity)).
 			WithMessage(sarif.NewTextMessage(resultMessage(f)))
+
+		// GitHub matches alerts of two runs by this value and the rule. It holds no
+		// location or text, so an alert stays the same when an aggregate finding
+		// gains or loses an object.
+		id := sha256.Sum256([]byte(f.ID + "\x00" + f.Object))
+		result.WithPartialFingerPrints(map[string]any{"primaryLocationLineHash": hex.EncodeToString(id[:8]) + ":1"})
 
 		// A database object isn't a source file; a logical location is the honest
 		// SARIF shape and GitHub groups results by it.
@@ -108,7 +116,7 @@ func resultMessage(f *model.Finding) string {
 		msg += ": " + names
 	}
 	if f.Remediation != "" {
-		msg += " — " + f.Remediation
+		msg += " — " + remediation(f)
 	}
 	if s := safetyText(f); s != "" {
 		msg += " " + s

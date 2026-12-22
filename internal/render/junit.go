@@ -33,7 +33,7 @@ func JUnit(w io.Writer, c *model.Context, failOn string) error {
 			// Not a regression this change introduced: passes, matching the
 			// exit code (inspect.go) and SARIF's exclusion under --fail-on-new.
 		case failOn != "none" && junitRank(f.Severity) >= threshold:
-			text := strings.TrimSpace(objectNames(f) + "\n" + f.Detail + "\n" + f.Remediation)
+			text := strings.TrimSpace(objectNames(f) + "\n" + f.Detail + "\n" + remediation(f))
 			if s := safetyText(f); s != "" {
 				text = strings.TrimSpace(text + "\n" + s)
 			}

@@ -102,6 +102,7 @@ pgbot inspect "postgres://pgbot_ro@host:5432/db"
 ```
 
 → [All install options](#install): Go, Docker, AUR, pnpm, Yarn, bun, Windows
+→ [Quickstart on a sample database](docs/quickstart.md): from the first report to a reviewed change, in ten minutes
 
 <sub>Click any section below to expand it.</sub>
 
@@ -827,9 +828,11 @@ $ pgbot advise --kind all "$DATABASE_URL"
   (`planner_validated`). Without it the proposal rests on statistics
   (`workload_evidence`) and says so. An index behind a constraint is never proposed
   for removal, and none is called unused before 7 days of counters.
-- **query**: compares the time since an earlier run (`--since`, 15 minutes by
-  default) with the period before it, and separates slower calls from more calls,
-  rows, I/O, spills and lock waits. It names the reason when a comparison is weak.
+- **query**: compares the recent period (`--since`, 15 minutes by default) with the
+  one before it, from the [`monitor run`](docs/monitor-run.md) history or else from
+  stored inspect runs, and says which. It separates slower calls from more calls,
+  rows, I/O, spills and lock waits, links the plans captured on both sides, and
+  names the reason when a comparison is weak.
 - **vacuum**: applies PostgreSQL's own trigger rules, with per-table settings and
   the PostgreSQL 18 cap, and names what holds cleanup back. Dead rows are an
   estimate, not a measure of bloat.
@@ -1470,7 +1473,9 @@ consumer never mistakes a cumulative total for a live rate.
 
 Versioning policy: additive fields bump the minor version and are not breaking —
 a `1.6.0` consumer parses `1.7.0` output unchanged; breaking changes to the
-contract are treated as breaking changes to the tool. `pgbot advise --json` has
+contract are treated as breaking changes to the tool. Ignore fields you do not know:
+each schema file describes exactly its own version, so a strict validator needs the
+one named in the document. `pgbot advise --json` has
 its own schema
 ([`schema/pgbot-advise-1.1.0.json`](schema/pgbot-advise-1.1.0.json)).
 

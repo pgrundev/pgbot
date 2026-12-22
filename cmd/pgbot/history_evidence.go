@@ -18,7 +18,7 @@ import (
 type collectedEvidence struct {
 	windows *analysis.WindowPair // the comparison to use, of either source
 	plans   []*plan.Document
-	note    string // which source was used, or why not this one
+	note    string // why the history was not used
 }
 
 // readHistoryWindows compares the last length of `pgbot monitor run` with the
@@ -51,15 +51,12 @@ func readHistoryWindows(path string, c *model.Context, length time.Duration, sto
 		if !pair.Observed() && usable {
 			out.note = "the monitor history observed less than half of a period, so stored inspect runs were compared instead"
 		} else {
-			out.windows = pair
-			if usable {
-				out.note = "compared periods of the monitor history; stored inspect runs were not needed"
-			}
+			out.windows = pair // the comparison names its source
 		}
 	}
 	// Plans matter for whichever comparison was chosen.
 	if w := out.windows; w != nil && w.Baseline != nil && w.Current != nil {
-		recs, err := h.PlansAround(c.Fingerprint, w.Baseline.From, w.Current.From, w.Current.To)
+		recs, err := h.PlansAround(c.Fingerprint, w.Baseline.From, w.Current.From, c.CollectedAt.Add(time.Second))
 		if err != nil {
 			out.note = strings.TrimPrefix(out.note+"; captured plans cannot be read: "+err.Error(), "; ")
 		}

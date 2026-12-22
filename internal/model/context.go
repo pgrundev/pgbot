@@ -854,6 +854,16 @@ type Finding struct {
 	// NewObjects are the entries of Objects that --fail-on-new did not find in the
 	// base report, or found there with a lower severity. Since 1.7.0.
 	NewObjects []string `json:"new_objects,omitempty"`
+	// RowKeys tell apart rows that share an object: the columns of a foreign key,
+	// the narrow column, the collation. They hold no sizes or counts, so a row keeps
+	// its key from run to run. Aligned with Evidence. Since 1.7.0.
+	RowKeys []string `json:"row_keys,omitempty"`
+
+	// For the renderers of this process only.
+	NewNames []string `json:"-"` // the new rows as people read them, one per NewObjects entry
+	RowBytes []int64  `json:"-"` // the size behind each row of Objects, where the text adds them up
+	AllBytes int64    `json:"-"` // that sum, as the text has it
+	NewBytes int64    `json:"-"` // the part of it that is new against the base
 }
 
 // Impact is why a finding matters and how much, in ONE dimension. Two findings

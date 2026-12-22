@@ -1,6 +1,7 @@
 package conn
 
 import (
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -112,7 +113,7 @@ func FuzzScrubQueryText(f *testing.F) {
 		if m := reUUID.FindString(out); m != "" {
 			t.Errorf("uuid-shaped substring survived: %q -> %q (%q)", in, out, m)
 		}
-		for _, loc := range reNumber.FindAllStringIndex(out, -1) {
+		for _, loc := range reTestNumber.FindAllStringIndex(out, -1) {
 			if loc[0] > 0 && out[loc[0]-1] == '$' {
 				continue // a $N pg_stat_statements placeholder is allowed
 			}
@@ -161,10 +162,9 @@ func TestScrubQueryText_comments(t *testing.T) {
 	}
 }
 
-func TestScrubQueryText_commentMarkInEString(t *testing.T) {
-	in := `SELECT E'it\'s -- x', c FROM t`
-	if got := ScrubQueryText(in); got != `SELECT '?', c FROM t` {
-		t.Errorf("`--` inside an E'' string is not a comment: %q -> %q", in, got)
+func TestScrubQueryText_EStringEscape(t *testing.T) {
+	if got := ScrubQueryText(`SELECT E'it\'s -- x', c FROM t`); got != `SELECT '?', c FROM t` {
+		t.Errorf("`--` inside an E'' string is not a comment: %q", got)
 	}
 }
 
@@ -237,3 +237,5 @@ func TestRedactConnString_insideText(t *testing.T) {
 		t.Errorf("got %q", got)
 	}
 }
+
+var reTestNumber = regexp.MustCompile(`\b\d+(?:\.\d+)?\b`)
