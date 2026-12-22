@@ -15,6 +15,19 @@ separately by `model.SchemaVersion` (currently 1.6.0).
 
 ### Added
 - `pgbot ask --markdown` formats the answer for chat front ends.
+- **`pgbot monitor run` — continuous collection on Linux and macOS.** Samples
+  activity, waits, blocking, statement and throughput movement in the
+  foreground and keeps it in a local file; `pgbot history` reads any past period
+  back with its coverage, gaps and the previous period. No account or network
+  service. `monitor check-config` and `monitor health` go with it. See
+  [docs/monitor-run.md](docs/monitor-run.md).
+- `pgbot logs import` classifies server log files offline, and
+  `monitor run --log-file` or `--server-log` follows a live log. Only sanitized
+  events are stored; `auto_explain` JSON plans become captured plans.
+- `monitor run --host` adds CPU, memory, disk and filesystem figures of a
+  machine that you map to the database explicitly.
+- `monitor run --push` (off by default) also sends the batches to an address of
+  your choice, through a bounded spool on disk.
 
 ## [0.11.1] - 2026-11-24
 

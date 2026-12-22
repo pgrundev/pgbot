@@ -316,7 +316,7 @@ func runCollector(ctx context.Context, connString string, f collectorFlags) erro
 			if err := pusher.Start(t.Fingerprint); err != nil {
 				return fmt.Errorf("spool: %w", err)
 			}
-			tracker.PushStatus = func() any { return pusher.Status() }
+			tracker.Push(func() any { return pusher.Status() })
 		}
 		tracker.File(filepath.Join(stateDir, "collector-"+t.Fingerprint+".json"), t)
 		return nil

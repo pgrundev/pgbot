@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"net"
 	"os"
 	"path/filepath"
 	"strings"
@@ -284,5 +285,93 @@ func TestIntegration_hiddenSessionsAreNotIdle(t *testing.T) {
 		if len(b.Collectors) == 0 || b.Collectors[0].Status != telemetry.StatusDenied {
 			t.Errorf("status %+v", b.Collectors)
 		}
+	}
+}
+
+// proxy forwards to the test server until it is cut.
+type proxy struct {
+	net.Listener
+	mu    sync.Mutex
+	down  bool
+	conns []net.Conn
+}
+
+func (p *proxy) cut(down bool) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.down = down
+	for _, c := range p.conns {
+		c.Close()
+	}
+	p.conns = nil
+}
+
+func (p *proxy) serve(to string) {
+	for {
+		in, err := p.Accept()
+		if err != nil {
+			return
+		}
+		out, err := net.Dial("tcp", to)
+		p.mu.Lock()
+		if p.down || err != nil {
+			in.Close()
+		} else {
+			p.conns = append(p.conns, in, out)
+			go func() { _, _ = io.Copy(out, in); out.Close() }()
+			go func() { _, _ = io.Copy(in, out); in.Close() }()
+		}
+		p.mu.Unlock()
+	}
+}
+
+// While the source is unreachable nothing is covered: the outage is a gap with a
+// reason, and neither idle time nor a counter jump afterwards.
+func TestIntegration_outageIsAGap(t *testing.T) {
+	admin, dsn := lab(t)
+	cfg, err := pggo.ParseConfig(admin)
+	if err != nil {
+		t.Fatal(err)
+	}
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer l.Close()
+	p := &proxy{Listener: l}
+	go p.serve(net.JoinHostPort(cfg.Host, fmt.Sprint(cfg.Port)))
+	appA := dsn("pgbot_mt_app", "pgbot_mt_a")
+	exec(t, appA, `CREATE TABLE outage (id int)`)
+	_, port, _ := net.SplitHostPort(l.Addr().String())
+	hist, err := history.Open(filepath.Join(t.TempDir(), "history.db"), history.Limits{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer hist.Close()
+	cap := &capture{}
+	stop := start(t, fmt.Sprintf("host=127.0.0.1 port=%s user=pgbot_mt_ro password=pgbot_mt dbname=pgbot_mt_a sslmode=disable", port), hist, cap)
+	time.Sleep(4 * time.Second)
+	p.cut(true)
+	time.Sleep(6 * time.Second)
+	p.cut(false)
+	time.Sleep(12 * time.Second) // longer than any backoff that 6 s can build up
+	stop()
+	var wall, covered float64
+	var failed, missed int
+	for i, b := range cap.bs {
+		if err := b.Validate(); err != nil {
+			t.Errorf("batch %d: %v", i, err)
+		}
+		wall += b.Coverage.WallSeconds
+		covered += b.Coverage.CoveredSeconds
+		failed += b.Coverage.FailedPolls
+		missed += b.Coverage.MissedPolls
+	}
+	if gap := wall - covered; gap < 4 || gap > 16 || covered < 6 || failed == 0 || missed == 0 {
+		t.Errorf("wall %.1f covered %.1f failed %d missed %d", wall, covered, failed, missed)
+	}
+	last := cap.bs[len(cap.bs)-1]
+	if last.Collectors[0].Status != telemetry.StatusOK {
+		t.Errorf("no recovery: %+v", last.Collectors)
 	}
 }

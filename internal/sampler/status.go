@@ -65,14 +65,20 @@ type Tracker struct {
 	mu   sync.Mutex
 	s    Status
 	path string
-	// PushStatus, if set, adds the outbound queue's state.
-	PushStatus func() any
+	push func() any
 }
 
 // NewTracker keeps the status in memory; File makes it persistent.
 func NewTracker(s Status) *Tracker {
 	s.PID, s.StartedAt, s.UpdatedAt = os.Getpid(), time.Now().UTC(), time.Now().UTC()
 	return &Tracker{s: s}
+}
+
+// Push adds the outbound queue's state to the status.
+func (t *Tracker) Push(state func() any) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.push = state
 }
 
 // File starts writing the status to path, once the target is known.
@@ -124,8 +130,8 @@ func (t *Tracker) Snapshot() Status {
 
 func (t *Tracker) current() Status {
 	s := t.s
-	if t.PushStatus != nil {
-		s.Push, _ = json.Marshal(t.PushStatus()) // a plain struct
+	if t.push != nil {
+		s.Push, _ = json.Marshal(t.push()) // a plain struct
 	}
 	return s
 }
