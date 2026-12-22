@@ -1,8 +1,8 @@
 # Continuous collection: `pgbot monitor run`
 
 `pgbot monitor run` samples one database until you stop it and keeps the result in a
-local file. `pgbot history` reads that file. Nothing leaves the machine, and no
-account, AI key or Docker is needed. It is separate from `pgbot monitor` on macOS,
+local file. `pgbot history` reads that file. Nothing leaves the machine unless you set
+`--push`, and no account, AI key or Docker is needed. It is separate from `pgbot monitor` on macOS,
 which schedules checks and notifications.
 
 ```bash
@@ -45,6 +45,65 @@ skipped are counted. On a serverless database, regular polling keeps the compute
   proof of which statement took the lock. A blocker in another database is shown only
   as existing.
 - WAL, checkpoints, archiving and replication belong to the whole instance.
+
+## Server logs and plans
+
+Off by default. The collector follows a log on the same machine, or reads it through the
+connection:
+
+```bash
+pgbot monitor run --log-file /var/log/postgresql/postgresql-17-main.log  # or a directory
+pgbot monitor run --server-log          # needs one GRANT; check-config prints it
+pgbot logs import old.json --last 24h   # files that already exist, without a connection
+zcat old.csv.gz | pgbot logs import - --format csv
+```
+
+Events are classified as errors (by SQLSTATE), failed logins, slow statements, deadlocks,
+lock waits, temporary files, checkpoints, autovacuum, disconnects, restarts,
+cancellations or `auto_explain` plans; anything else stays "unknown". Message text,
+values, users and addresses are not kept: an event is a fixed sentence, numbers, the
+SQLSTATE and the statement without its literals. (`pgbot logs` without `import` prints
+the log verbatim to your terminal and stores nothing.)
+
+- Records of other databases are discarded. Records that name no database are left out,
+  because nobody can tell whose they are; `--cluster-logs` keeps them. With plain text
+  logs, put `%d` in `log_line_prefix`. JSON and CSV logs always carry the name.
+- Local time zone abbreviations need `--log-timezone`; the collector asks the server.
+- Reading resumes where it stopped, across rotation, truncation and restarts. The first
+  start begins at the end of the log.
+- Plans need `auto_explain.log_format = json`. A plan is linked to its statement when the
+  record carries a query id (JSON or CSV logs, PostgreSQL 14+), otherwise it is shown
+  unlinked.
+
+## Host metrics
+
+Off by default, and never guessed. You say which target runs on the measured machine:
+
+```bash
+pgbot monitor run --host linux --host-target 0123456789abcdef --host-data-dir /var/lib/postgresql
+pgbot monitor run --host cgroup=/sys/fs/cgroup/system.slice/postgresql.service --host-target …
+pgbot monitor run --host node-exporter=http://10.0.0.5:9100/metrics --host-target …
+```
+
+CPU busy and I/O wait are separate numbers. `cgroup` measures one container or unit
+against its own limits. A value the source does not have is listed as unavailable.
+
+## Sending batches elsewhere
+
+Off by default. `--push https://host` posts every batch to
+`https://host/v1/collector/batches`. The token comes from `$PGBOT_PUSH_TOKEN` or a file
+only its owner can read (`--push-token-file`), never from an argument. Plain HTTP works
+for this machine only, and redirects are refused.
+
+Batches first go to a spool on disk, so an outage never delays collection or local
+history. They are sent in order, retried with growing pauses, and discarded after
+`--spool-max-age` (24 h) or beyond `--spool-max-disk` (256 MB), oldest first; what was
+discarded is counted. `pgbot monitor health` shows the queue and the last refusal.
+
+What is sent is what `--ndjson` prints: no SQL literals, values, users, addresses or
+connection strings, and no statement of another database. Look at it before you turn
+`--push` on. The batch carries the database name, object names and SQL text without
+literals.
 
 ## Files and limits
 
