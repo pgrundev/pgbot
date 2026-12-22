@@ -224,7 +224,11 @@ func (s *Store) Write(_ context.Context, e sampler.Envelope) error {
 		for _, v := range m.Dims {
 			dim = v
 		}
-		w.exec(sqlAddMetric, target, minuteRes, m.At.Unix()/minuteRes*minuteRes, m.Name, dim, m.Value, m.Value, 1, m.IntervalSeconds)
+		at := m.At
+		if m.Kind == telemetry.KindDelta {
+			at = at.Add(-time.Nanosecond) // it covers the time before At, exclusively
+		}
+		w.exec(sqlAddMetric, target, minuteRes, at.Unix()/minuteRes*minuteRes, m.Name, dim, m.Value, m.Value, 1, m.IntervalSeconds)
 	}
 	for _, x := range b.Sessions {
 		w.json(`INSERT OR REPLACE INTO sessions VALUES (?, ?, ?, ?, ?)`, x, target, x.At.UnixMilli(), x.PID, x.BackendStart.UnixMicro())
