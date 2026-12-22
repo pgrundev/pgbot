@@ -137,7 +137,11 @@ func (w *Workbook) Markdown() string {
 	}
 	c := w.Compare()
 	p("## Result\n")
-	p("%s.\n", inline(strings.ToUpper(c.Reason[:1])+c.Reason[1:]))
+	reason := c.Reason
+	if c.Winner == "" { // else it starts with the variant's name, spelled as given
+		reason = strings.ToUpper(reason[:1]) + reason[1:]
+	}
+	p("%s.\n", inline(reason))
 	if len(c.Rows) > 0 {
 		p("| Variant | Standing | Baseline | Variant time | Change | Runs | Why |")
 		p("|---|---|---|---|---|---|---|")

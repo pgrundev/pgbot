@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+	"unicode"
 
 	"github.com/pgrundev/pgbot/docs"
 	"github.com/pgrundev/pgbot/internal/advice"
@@ -71,13 +72,24 @@ func (w *writer) code(lang, s string) {
 	for strings.Contains(s, fence) {
 		fence += "`"
 	}
-	fmt.Fprintf(w, "\n%s%s\n%s\n%s\n", fence, lang, strings.TrimSpace(s), fence)
+	fmt.Fprintf(w, "\n%s%s\n%s\n%s\n", fence, lang, strings.TrimSpace(visible(s)), fence)
+}
+
+// visible drops control and format characters: an object name may hold them, and
+// a terminal would act on them or hide text.
+func visible(s string) string {
+	return strings.Map(func(r rune) rune {
+		if r != '\n' && r != '\t' && (unicode.IsControl(r) || unicode.Is(unicode.Cf, r)) {
+			return -1
+		}
+		return r
+	}, s)
 }
 
 // text makes one line of a value that may come from the database: no markup, no
 // line breaks, no connection details.
 func text(s string) string {
-	s = conn.RedactConnString(strings.Join(strings.Fields(s), " "))
+	s = conn.RedactConnString(visible(strings.Join(strings.Fields(s), " ")))
 	if len(s) > 600 {
 		s = strings.ToValidUTF8(s[:600], "") + "…"
 	}

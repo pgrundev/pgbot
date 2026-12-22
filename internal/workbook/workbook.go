@@ -253,8 +253,8 @@ func (w *Workbook) Put(v Variant, now time.Time) error {
 				w.Variants[i].Correctness, w.Variants[i].CorrectnessBasis = Unverified, ""
 			}
 		}
-		if cur.SQL != "" && v.Name != BaselineName && v.Correctness == "" {
-			// Another text: what was proved about the old one no longer holds.
+		if cur.SQL != "" && v.Name != BaselineName {
+			// Another text: what was proved or timed about the old one no longer holds.
 			cur.Correctness, cur.CorrectnessBasis = Unverified, ""
 			cur.Measurements, cur.Plan = nil, nil
 		}
@@ -360,6 +360,9 @@ func (w *Workbook) Validate() error {
 	}
 	if err := checkText("title", w.Title, 200, true); err != nil {
 		return err
+	}
+	if len(w.Revisions) == 0 {
+		return errors.New("workbook has no revisions")
 	}
 	if len(w.Variants) > maxVariants || len(w.Notes) > maxNotes || len(w.Links) > maxNotes || len(w.Revisions) > maxRevisions {
 		return errors.New("workbook has too many entries")
