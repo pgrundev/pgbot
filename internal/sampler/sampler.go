@@ -129,8 +129,8 @@ type Sampler struct {
 	mu        sync.Mutex // everything below
 	target    telemetry.Target
 	known     bool
-	synced    bool          // the source clock has been read
-	offset    time.Duration // source clock minus local clock
+	source    time.Time // the source clock when it was last read, and
+	syncedAt  time.Time // the local time of that; zero = never read
 	epoch     string
 	seq       int64
 	start     time.Time // of the open batch, source clock
@@ -259,8 +259,14 @@ func (s *Sampler) Run(ctx context.Context) error {
 	return err
 }
 
-// now is the source clock as last observed.
-func (s *Sampler) now() time.Time { return time.Now().Add(s.offset).UTC() }
+// now is the source clock: what it last said plus the time passed since. This
+// machine's wall clock takes no part, because it can be corrected at any moment.
+func (s *Sampler) now() time.Time {
+	if s.syncedAt.IsZero() {
+		return time.Now().UTC()
+	}
+	return s.source.Add(time.Since(s.syncedAt)).UTC()
+}
 
 // flusher closes batches on time even when nothing is being collected, so an
 // outage is reported while it lasts.
@@ -271,7 +277,7 @@ func (s *Sampler) flusher(ctx context.Context) {
 		s.roll(now)
 		wait := s.start.Truncate(FlushEvery).Add(FlushEvery).Sub(now)
 		s.mu.Unlock()
-		// The offset can change while sleeping, so never sleep long.
+		// The source clock can be corrected while sleeping, so never sleep long.
 		if !sleep(ctx, min(wait+time.Millisecond, 5*time.Second)) {
 			return
 		}
