@@ -74,6 +74,48 @@
         "longest_active_sec"
       ]
     },
+    "AdviceRef": {
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "advisor": {
+          "type": "string"
+        },
+        "rule": {
+          "type": "string"
+        },
+        "severity": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "object": {
+          "type": "string"
+        },
+        "query_id": {
+          "type": "string"
+        },
+        "basis": {
+          "type": "string"
+        },
+        "confidence": {
+          "type": "number"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "id",
+        "advisor",
+        "rule",
+        "severity",
+        "title",
+        "basis",
+        "confidence"
+      ]
+    },
     "Archiver": {
       "properties": {
         "exactness": {
@@ -390,6 +432,18 @@
         "findings": {
           "items": {
             "$ref": "#/$defs/Finding"
+          },
+          "type": "array"
+        },
+        "advice": {
+          "items": {
+            "$ref": "#/$defs/AdviceRef"
+          },
+          "type": "array"
+        },
+        "not_checked": {
+          "items": {
+            "$ref": "#/$defs/Unchecked"
           },
           "type": "array"
         },
@@ -1876,6 +1930,26 @@
       "required": [
         "exactness",
         "db_size_bytes"
+      ]
+    },
+    "Unchecked": {
+      "properties": {
+        "area": {
+          "type": "string"
+        },
+        "missing": {
+          "type": "string"
+        },
+        "next": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "area",
+        "missing",
+        "next"
       ]
     },
     "UnindexedFK": {

@@ -66,6 +66,11 @@ type Context struct {
 	Events                []Event      `json:"events,omitempty"`       // what changed since the last run (T7)
 	WaitProfile           *WaitProfile `json:"wait_profile,omitempty"` // where time went, from ASH sampling (T8)
 	Findings              []Finding    `json:"findings"`
+	// Advice are the few strongest recommendations not already told by a finding;
+	// `pgbot advise --kind all` has every one in full.
+	Advice []AdviceRef `json:"advice,omitempty"`
+	// NotChecked names what this run could not see and what would add it.
+	NotChecked []Unchecked `json:"not_checked,omitempty"`
 	// ConfigWarnings are non-fatal problems in the loaded .pgbot.toml — an unknown
 	// finding ID, an unknown threshold key, a malformed glob (B2-1). A typo'd rule
 	// silently not applying is the exact failure suppression exists to prevent, so
@@ -745,6 +750,26 @@ const (
 	ActionDropReplicationSlot = "DROP REPLICATION SLOT"
 	ActionAlterColumnType     = "ALTER TABLE ... TYPE"
 )
+
+// AdviceRef is the one-line form of a recommendation.
+type AdviceRef struct {
+	ID         string  `json:"id"` // advice id, stable across runs
+	Advisor    string  `json:"advisor"`
+	Rule       string  `json:"rule"`
+	Severity   string  `json:"severity"`
+	Title      string  `json:"title"`
+	Object     string  `json:"object,omitempty"`
+	QueryID    string  `json:"query_id,omitempty"`
+	Basis      string  `json:"basis"`
+	Confidence float64 `json:"confidence"`
+}
+
+// Unchecked is one area with no evidence — which is not the same as healthy.
+type Unchecked struct {
+	Area    string `json:"area"`
+	Missing string `json:"missing"`
+	Next    string `json:"next"` // the statement or command that would add it
+}
 
 // Finding is deterministic, rule-based analysis computed in Go — never by the
 // LLM. The model layer explains and prioritises Findings; it does not create them.
