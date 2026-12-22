@@ -487,3 +487,32 @@ func TestList_carriesVersionAndProvider(t *testing.T) {
 		t.Fatalf("List must surface version+provider, got %+v", items)
 	}
 }
+
+func TestPast(t *testing.T) {
+	st, now, fp := tempStore(t), time.Now().UTC().Truncate(time.Second), "fp"
+	for _, h := range []int{24 * 40, 48, 30, 2} {
+		c := ctxAt(fp, now.Add(-time.Duration(h)*time.Hour), 1)
+		c.Sequences = &model.Sequences{Items: []model.SequenceUsage{{Schema: "public", Name: "s", LastValue: int64(1000 - h)}}}
+		if _, err := st.Save(c); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := st.Save(ctxAt("other", now.Add(-time.Hour), 1)); err != nil {
+		t.Fatal(err)
+	}
+	p, err := st.Past(fp, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// 40 days ago is out of the window, and another database's run is not ours.
+	if len(p.DatabaseBytes) != 3 || len(p.Connections) != 3 || p.DatabaseBytes[0].Value != 1<<30 || !p.DatabaseBytes[2].At.Equal(now.Add(-2*time.Hour)) {
+		t.Errorf("%+v", p)
+	}
+	// The newest run that is a day old, not the one of two hours ago.
+	if s := p.Sequences["public.s"]; len(s) != 1 || s[0].Value != 970 {
+		t.Errorf("%+v", p.Sequences)
+	}
+	if p, err := st.Past("nobody", now); err != nil || p.Sequences != nil || p.DatabaseBytes != nil {
+		t.Errorf("%+v %v", p, err)
+	}
+}

@@ -35,7 +35,7 @@ request got a result.
 
 | Kind | Answers |
 |---|---|
-| `analysis` | findings, advice and what could not be checked, from an inspection; the same document as `pgbot analyze --stdin` |
+| `analysis` | findings, the health score, advice and what could not be checked, from an inspection; the same document as `pgbot analyze --stdin` |
 | `verify` | verdict and performance outcome of a tested change, from the timings and checks a runner recorded |
 | `verify_plan` | the policy and sample sizes for such a test, to be fixed before measuring |
 | `verify_request` | the request document that asks a runner to test a recommendation |

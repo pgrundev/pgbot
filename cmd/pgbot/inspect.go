@@ -276,6 +276,10 @@ func withStore(path string, c *model.Context) (map[string][]float64, string) {
 		}
 	}
 
+	if c.Past, err = st.Past(c.Fingerprint, now); err != nil {
+		fmt.Fprintln(os.Stderr, "pgbot: earlier runs could not be read for trends: "+err.Error())
+	}
+
 	id, err := st.Save(c)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "pgbot: could not write baseline: "+err.Error())

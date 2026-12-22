@@ -11,6 +11,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/pgrundev/pgbot/internal/health"
 	"github.com/pgrundev/pgbot/internal/model"
 	"github.com/pgrundev/pgbot/internal/render"
 )
@@ -59,14 +60,35 @@ func (p *page) table(headers []string, rows [][]string) {
 	p.raw(`</tbody></table></div>`)
 }
 
-// Render builds the report from a computed Context. score is the same 0–100
-// grade the terminal dashboard shows; version stamps which pgbot produced it.
-func Render(c *model.Context, score int, version string) string {
+// Render builds the report from a computed Context. It shows the same health
+// score as the terminal dashboard; version stamps which pgbot produced it.
+func Render(c *model.Context, version string) string {
 	p := &page{}
 	nav := []string{}
 	addNav := func(id, label string) { nav = append(nav, fmt.Sprintf(`<a href="#%s">%s</a>`, id, esc(label))) }
 
 	body := &page{}
+	h := health.Of(c)
+
+	// --- Health by category ---
+	addNav("health", "Health")
+	body.section("health", fmt.Sprintf("Health score (%.0f%% of the database observed)", h.Coverage*100))
+	var scores [][]string
+	for _, s := range h.Categories {
+		score := "not observed"
+		if s.Score != nil {
+			score = fmt.Sprintf("%d · %s", *s.Score, health.StateText(s.State))
+		}
+		scores = append(scores, []string{s.Category, score, strings.Join(s.IDs, " · ")})
+	}
+	if len(h.Other) > 0 {
+		scores = append(scores, []string{"other", "", strings.Join(h.Other, " · ")})
+	}
+	body.table([]string{"category", "score", "findings that cost points"}, scores)
+	for _, g := range h.Gaps {
+		body.w(`<p class="caveat">not observed: %s</p>`, esc(g))
+	}
+	body.raw(`</section>`)
 
 	// --- Findings ---
 	if len(c.Findings) > 0 {
@@ -246,7 +268,10 @@ func Render(c *model.Context, score int, version string) string {
   header{padding:1.4rem 2rem;border-bottom:1px solid var(--line)}
   header h1{margin:0;font-size:1.2rem}
   header .meta{color:var(--muted);margin-top:.3rem}
-  header .score{float:right;font-size:2rem;font-weight:700;color:var(--green)}
+  header .score{float:right;text-align:right;font-size:2rem;font-weight:700;color:var(--muted)}
+  header .score .state{display:block;font-size:.8rem;font-weight:400}
+  header .healthy{color:var(--green)} header .critical{color:var(--red)}
+  header .good,header .needs_attention{color:var(--orange)}
   nav{position:sticky;top:0;background:var(--bg);border-bottom:1px solid var(--line);
       padding:.5rem 2rem;display:flex;gap:1.2rem;flex-wrap:wrap;z-index:2}
   nav a{color:var(--accent);text-decoration:none;font-size:.85rem}
@@ -269,7 +294,7 @@ func Render(c *model.Context, score int, version string) string {
   .fix{color:var(--green)} .guard,.caveat{color:var(--orange);font-size:.82rem}
   footer{padding:1rem 2rem;color:var(--dim);border-top:1px solid var(--line);font-size:.8rem}
 </style></head><body>
-<header><span class="score">` + fmt.Sprintf("%d", score) + `<span style="font-size:.9rem;color:var(--dim)">/100</span></span>
+<header><span class="score ` + esc(h.State) + `">` + esc(health.Text(h)) + `<span class="state">` + esc(health.StateText(h.State)) + `</span></span>
 <h1>` + esc(c.Server.Database) + ` — pgbot report</h1>
 <div class="meta">` + esc(c.Server.VersionText) + ` · ` + esc(strings.Join(stats, " · ")) + `</div>
 </header>

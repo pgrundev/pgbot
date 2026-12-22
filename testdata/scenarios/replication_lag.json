@@ -8,7 +8,7 @@
   "input": {
    "analyze_schema_version": "1.0.0",
    "snapshot": {
-    "schema_version": "1.7.0",
+    "schema_version": "1.8.0",
     "collected_at": "2026-01-15T12:00:00Z",
     "fingerprint": "scenario00000001",
     "server": {
@@ -291,7 +291,7 @@
   }
  },
  "result": {
-  "analysis_schema_version": "1.0.0",
+  "analysis_schema_version": "1.1.0",
   "kind": "all",
   "collected_at": "2026-01-15T12:00:00Z",
   "target": {
@@ -302,6 +302,7 @@
   "findings": [
    {
     "id": "replica_lag_time",
+    "category": "replication",
     "severity": "critical",
     "title": "Replica replay lag 600s — the writes you'd lose on failover",
     "detail": "A standby's replay is behind by this much wall-clock time — that IS the RPO: promote now and you lose that much committed work. Byte lag can't tell you this; it needs the write rate, which pgbot has from WAL sampling.",
@@ -320,6 +321,7 @@
    {
     "id": "replication_slot_inactive",
     "object": "slot:old_reader",
+    "category": "replication",
     "severity": "critical",
     "title": "Inactive replication slot \"old_reader\" pinning 40.0 GiB of WAL",
     "detail": "An inactive replication slot holds back WAL removal from its restart point. The retained WAL grows until the slot's consumer reconnects or the slot is dropped — a classic way to fill the data disk and take the primary down.",
@@ -351,6 +353,58 @@
     }
    }
   ],
+  "health_score": {
+   "score": 80,
+   "state": "critical",
+   "completeness": "complete",
+   "coverage": 1,
+   "categories": [
+    {
+     "category": "queries",
+     "score": 100,
+     "state": "healthy",
+     "weight": 0.3
+    },
+    {
+     "category": "connections",
+     "score": 100,
+     "state": "healthy",
+     "weight": 0.2
+    },
+    {
+     "category": "locks",
+     "score": 100,
+     "state": "healthy",
+     "weight": 0.15
+    },
+    {
+     "category": "tables",
+     "score": 100,
+     "state": "healthy",
+     "weight": 0.15
+    },
+    {
+     "category": "indexes",
+     "score": 100,
+     "state": "healthy",
+     "weight": 0.1
+    },
+    {
+     "category": "replication",
+     "score": 80,
+     "state": "critical",
+     "weight": 0.1,
+     "findings": [
+      "replica_lag_time",
+      "replication_slot_inactive"
+     ]
+    }
+   ]
+  },
+  "outlook": {
+   "xid_share": 0.0279,
+   "mxid_share": 0.0005
+  },
   "advice": [],
   "query_comparison": {
    "unavailable": "no earlier run to compare with; run pgbot inspect again later",

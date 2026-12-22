@@ -18,6 +18,7 @@ import (
 	"github.com/pgrundev/pgbot/internal/advisor"
 	"github.com/pgrundev/pgbot/internal/conn"
 	"github.com/pgrundev/pgbot/internal/findings"
+	"github.com/pgrundev/pgbot/internal/health"
 	"github.com/pgrundev/pgbot/internal/model"
 	"github.com/pgrundev/pgbot/internal/plan"
 )
@@ -72,6 +73,9 @@ func Analyze(ev Evidence, kind string) *Report {
 	if r.Findings == nil {
 		r.Findings = []model.Finding{}
 	}
+	scored := *c
+	scored.Findings = r.Findings
+	r.HealthScore, r.Outlook = health.Of(&scored), c.Outlook
 	want := func(k string) bool { return r.Kind == "all" || r.Kind == k }
 	add := func(as []advice.Advice, notes []string) {
 		r.Advice = append(r.Advice, as...)

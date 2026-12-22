@@ -3,7 +3,7 @@
 All notable changes to pgbot are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/), and the project aims for
 [Semantic Versioning](https://semver.org/). The `--json` contract is versioned
-separately by `model.SchemaVersion` (currently 1.7.0).
+separately by `model.SchemaVersion` (currently 1.8.0).
 
 ## [Unreleased]
 
@@ -21,7 +21,29 @@ or the base report. The new failures are real.
   `row_keys`: those rows are compared by count per object, and stderr says so. Write
   the base report again to compare exactly.
 
+### Health score
+- `inspect --json`, `analyze`, `advise --kind … --json`, MCP `inspect`, the terminal, the
+  HTML report and `monitor` show one `health_score`: the score, a state in words, what
+  could not be seen, and six categories with the findings that cost points. `--json` →
+  **1.8.0**, the analysis documents → **1.1.0** (additive).
+- The formula is the old one (10 / 3 / 1 per critical, warning and note) with one change:
+  a warning with a confidence under 0.5 costs 1 instead of 3, so some scores rise by 2.
+- An open critical finding makes the state `critical` at any score. Without the
+  database's counters and sessions there is no score any more ("not graded"), where an
+  empty report used to read 100/100.
+- Under `--all-databases` a database's score counts the cluster-wide findings that are
+  listed only once, so it is the same as when the database is inspected alone.
+
 ### Added
+- `outlook` in `--json`: days until a sequence runs out, database size in 30 and 90 days,
+  connections that only rise, and the used share of the transaction-id limits, from
+  earlier runs in the local store or from `history` in the input of `analyze`.
+- `sequence_exhaustion` also counts the date: a warning under 180 days, critical under 30
+  days once half the range is used.
+- `replication_slot_inactive` is critical when `wal_status` is `unreserved`.
+- New notes `connections_growing` and `idle_connections_high`.
+- Every finding names its `category`.
+- `analyze` keeps the suppressions marked in the snapshot.
 - `pgbot evaluate` has the kind `history`: a program that keeps collected batches in a
   store of its own sends grouped rows and gets the sections of `pgbot history` back. The
   request is described in `docs/evaluate.md`, the defaults in `--describe`.

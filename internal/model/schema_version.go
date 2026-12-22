@@ -33,4 +33,8 @@ package model
 // replication positions, slot horizons and subscription errors; the advice and
 // not_checked summaries. Every new key is omitted when unknown, so a missing
 // value is never a zero and a 1.6.0 consumer still parses 1.7.0 output.
-const SchemaVersion = "1.7.0"
+//
+// 1.8.0: additive only — health_score (the score, its state, categories and gaps),
+// outlook (trends of sequences, size and connections, and the shares of the
+// transaction-id limits) and Finding.category. A 1.7.0 consumer still parses it.
+const SchemaVersion = "1.8.0"

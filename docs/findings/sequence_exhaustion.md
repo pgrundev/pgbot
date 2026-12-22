@@ -1,7 +1,7 @@
 ---
 id: sequence_exhaustion
 severity: warn
-critical_when: "recorded position is ≥90% toward the effective terminal bound"
+critical_when: "recorded position is ≥90% toward the effective terminal bound, or it is past half and the bound is less than 30 days away, or it is past half and the bound is less than 30 days away"
 dimension: risk
 object: relation
 scope: workload
@@ -27,6 +27,12 @@ range and an owning `int2`/`int4` column's representable range. This catches bot
 the familiar ascending `int4` ceiling and a descending floor. It also catches a
 cycling sequence whose opposite wrap value cannot fit its owning column.
 
+When earlier runs show how fast the sequence moves, the date counts as well: **under 180
+days** to the bound is a `warn` at any position, and **under 30 days** is `critical` once
+half the range is used. The rate is measured over at least one whole day, from a run at
+least a day old in the local store (`outlook.sequences` in `--json`). Below half the range
+a near date is often one bulk load, so it stays a `warn`.
+
 ## Why it matters
 
 A non-cycling sequence eventually rejects `nextval()` after it reaches its
@@ -35,7 +41,7 @@ owning column cannot represent, either before the sequence reaches its own bound
 or after a cycle wraps to the opposite end. Inserts that depend on it can then
 fail.
 
-This is a bounds-position heuristic, not a countdown. `pg_sequences.last_value`
+The position is not a countdown, and the date is an estimate from the past rate. `pg_sequences.last_value`
 is the value written to disk and can run ahead of values handed out when sequence
 caching is enabled. The percentage therefore does not state an exact number of
 calls remaining or when an insert will fail.

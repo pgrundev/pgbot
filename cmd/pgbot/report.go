@@ -6,7 +6,6 @@ import (
 	"os"
 	"time"
 
-	"github.com/pgrundev/pgbot/internal/render"
 	"github.com/pgrundev/pgbot/internal/report"
 	"github.com/spf13/cobra"
 )
@@ -34,7 +33,7 @@ func newReportCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			fmt.Print(report.Render(c, render.HealthScore(c), version))
+			fmt.Print(report.Render(c, version))
 			return nil
 		},
 	}
