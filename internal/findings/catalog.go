@@ -77,7 +77,7 @@ func IsSchemaScoped(id string) bool { return Scope(id) == ScopeSchema }
 // the backstop.
 var catalog = map[string]Meta{
 	"blocking_chains": {
-		Severity: "critical", CriticalWhen: "",
+		Severity: "warn", CriticalWhen: "the longest wait reaches 5 minutes",
 		Dimension: "risk", ObjectClass: "cluster",
 		Scope:   "workload",
 		Related: []string{"long_running_transaction", "idle_in_transaction"},

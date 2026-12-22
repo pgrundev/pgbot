@@ -8,9 +8,8 @@ import (
 )
 
 const (
-	replicaBehindWarnBytes = 1 << 30
-	deadlocksWarnCount     = 5
-	deadlocksWarnPerHour   = 1.0
+	deadlocksWarnCount   = 5
+	deadlocksWarnPerHour = 1.0
 )
 
 // replicaBehind reports a standby far behind in WAL. It is a distance between

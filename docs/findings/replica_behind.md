@@ -16,7 +16,7 @@ related: [replica_lag_time, replica_disconnected]
 
 ## What pgbot observed
 
-A connected standby has at least 1 GiB (`replicaBehindWarnBytes`) of WAL still to
+A connected standby has at least 1 GiB (`ReplicaBehindWarnBytes`) of WAL still to
 receive or replay. pgbot adds the WAL not yet sent (`pg_current_wal_lsn() -
 sent_lsn`) to the WAL sent but not replayed (`sent_lsn - replay_lsn`). The finding
 names the larger half, and the sender's state when it is not `streaming`.

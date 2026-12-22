@@ -19,8 +19,8 @@ related: [connections_overprovisioned, idle_in_transaction]
 Open connections have reached a high fraction of `max_connections`. pgbot computes
 `frac = connectionsUsed / connectionsUsable`, where usable is `max_connections` minus
 `superuser_reserved_connections` and `reserved_connections` (ordinary roles are refused
-at that lower limit), and fires at **`connSaturationWarn` = 0.85
-(85%)** as `warn`, escalating to `critical` at **`connSaturationCrit` = 0.95 (95%)**.
+at that lower limit), and fires at **`ConnSaturationWarn` = 0.85
+(85%)** as `warn`, escalating to `critical` at **`ConnSaturationCrit` = 0.95 (95%)**.
 Confidence is `1.0` — it is a direct count against a hard ceiling — and the impact
 score is the utilization percentage itself. When session detail is available, the
 evidence breaks the connections down by application, user, and state, so you can see

@@ -15,7 +15,6 @@ Lost durability, corruption, wraparound, replication — things that end in an o
 - **[archiving_stalled](archiving_stalled.md)** · Critical — WAL archiving hasn't advanced despite WAL being generated
 - **[autovacuum_disabled_on_table](autovacuum_disabled_on_table.md)** · Critical — autovacuum_enabled=false in reloptions — a table rotting invisibly
 - **[autovacuum_off](autovacuum_off.md)** · Critical — autovacuum is off — bloat and wraparound will follow
-- **[blocking_chains](blocking_chains.md)** · Critical — one session is blocked waiting on locks held by another
 - **[checksum_failures](checksum_failures.md)** · Critical — Postgres read a page whose checksum didn't match — likely corruption
 - **[fsync_off](fsync_off.md)** · Critical — fsync is off — a crash can irrecoverably corrupt the database
 - **[full_page_writes_off](full_page_writes_off.md)** · Critical — full_page_writes off — a crash can leave torn pages
@@ -24,6 +23,7 @@ Lost durability, corruption, wraparound, replication — things that end in an o
 - **[replica_identity_missing](replica_identity_missing.md)** · Critical — a published table has no replica identity, so UPDATE and DELETE on it fail
 - **[sync_rep_degraded](sync_rep_degraded.md)** · Critical — fewer synchronous standbys connected than the config requires
 - **[archiving_disabled](archiving_disabled.md)** · Warn — archive_mode is off — no continuous WAL archive for PITR
+- **[blocking_chains](blocking_chains.md)** · Warn — one session is blocked waiting on locks held by another
 - **[collation_version_mismatch](collation_version_mismatch.md)** · Warn — the collation library changed version under the data — text indexes may be silently out of order
 - **[connection_saturation](connection_saturation.md)** · Warn — connections approaching max_connections
 - **[idle_in_transaction](idle_in_transaction.md)** · Warn — sessions idle inside an open transaction, holding locks and the xmin horizon
