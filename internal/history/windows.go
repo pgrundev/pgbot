@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/pgrundev/pgbot/internal/telemetry"
+	"github.com/pgrundev/pgbot/internal/timeline"
 )
 
 // baselineFactor is how many times longer than the recent window the baseline
@@ -81,10 +82,10 @@ func (s *Store) Windows(target string, now time.Time, length time.Duration) (bas
 	if from.Before(started) {
 		from = started
 	}
-	if baseline, err = s.window(target, Range{from, split}); err != nil {
+	if baseline, err = s.window(target, Range{From: from, To: split}); err != nil {
 		return nil, nil, "", err
 	}
-	if current, err = s.window(target, Range{split, to}); err != nil {
+	if current, err = s.window(target, Range{From: split, To: to}); err != nil {
 		return nil, nil, "", err
 	}
 	for _, w := range []struct {
@@ -136,57 +137,47 @@ func (s *Store) window(target string, rg Range) (*Window, error) {
 	}
 	w := &Window{Range: rg}
 	// Whole buckets for reading, the real bounds for what is claimed.
-	buckets := Range{rg.From.Truncate(res), ceil(rg.To, res)}
-	var err error
-	if w.Coverage, w.Gaps, err = s.coverage(target, buckets, res); err != nil {
+	buckets := Range{From: rg.From.Truncate(res), To: timeline.Ceil(rg.To, res)}
+	covered, err := s.coverage(target, buckets, int64(res.Seconds()))
+	if err != nil {
 		return nil, err
 	}
-	w.Coverage.WallSeconds = rg.seconds()
+	w.Coverage, w.Gaps = timeline.Observe(buckets, res, rg.To, &buckets.From, timeline.Observed{Rows: covered})
+	w.Coverage.WallSeconds = rg.Seconds()
 	w.Coverage.CoveredSeconds = min(w.Coverage.CoveredSeconds, w.Coverage.WallSeconds)
 	if w.Coverage.WallSeconds > 0 {
 		w.Coverage.Ratio = w.Coverage.CoveredSeconds / w.Coverage.WallSeconds
 	}
-	for i, g := range w.Gaps {
-		if g.From.Before(rg.From) {
-			w.Gaps[i].From = rg.From
-		}
-		if g.To.After(rg.To) {
-			w.Gaps[i].To = rg.To
-		}
+	if len(w.Gaps) > 0 && w.Gaps[0].From.Before(rg.From) {
+		w.Gaps[0].From = rg.From
 	}
 	if err := s.db.QueryRow(`SELECT coalesce(sum(interval_s), 0) FROM metrics WHERE target = ? AND name = 'pg_statement_calls' AND ts >= ? AND ts < ?`,
 		target, buckets.From.Unix(), buckets.To.Unix()).Scan(&w.StatementSeconds); err != nil {
 		return nil, err
 	}
-	w.StatementSeconds = min(w.StatementSeconds, rg.seconds())
+	w.StatementSeconds = min(w.StatementSeconds, rg.Seconds())
 
-	stats, err := s.queryStats(target, buckets)
-	if err != nil {
-		return nil, err
-	}
 	texts, err := s.queryTexts(target)
 	if err != nil {
 		return nil, err
 	}
-	for _, q := range stats {
-		w.Queries = append(w.Queries, telemetry.QueryDelta{QueryID: q.QueryID, TopLevel: true, Text: texts[q.QueryID],
-			Calls: q.Calls, TotalMS: q.TotalMS, Rows: q.Rows, SharedHit: q.SharedHit, SharedRead: q.SharedRead,
-			TempBlocks: q.TempBlocks, WALBytes: q.WALBytes, Partial: q.Partial})
-	}
-	rows, err := s.db.Query(`SELECT wait_class, wait_event, query_id, sum(seconds), sum(samples) FROM load
-		WHERE target = ? AND ts >= ? AND ts < ? GROUP BY 1, 2, 3 ORDER BY 1, 2, 3`, target, buckets.From.Unix(), buckets.To.Unix())
-	if err != nil {
+	rows, err := s.db.Query(`SELECT query_id, sum(calls), sum(total_ms), sum(rows), sum(hit), sum(read), sum(temp), sum(wal), max(partial)
+		FROM queries WHERE target = ? AND ts >= ? AND ts < ? GROUP BY 1 ORDER BY 1`, target, buckets.From.Unix(), buckets.To.Unix())
+	if w.Queries, err = scan(rows, err, func(q *telemetry.QueryDelta) []any {
+		return []any{&q.QueryID, &q.Calls, &q.TotalMS, &q.Rows, &q.SharedHit, &q.SharedRead, &q.TempBlocks, &q.WALBytes, &q.Partial}
+	}); err != nil {
 		return nil, err
 	}
-	defer rows.Close()
-	for rows.Next() {
-		var l telemetry.LoadSample
-		if err := rows.Scan(&l.WaitClass, &l.WaitEvent, &l.QueryID, &l.Seconds, &l.Samples); err != nil {
-			return nil, err
-		}
-		w.Load = append(w.Load, l)
+	for i := range w.Queries {
+		q := &w.Queries[i]
+		q.TopLevel, q.Text = true, texts[q.QueryID]
 	}
-	return w, rows.Err()
+	rows, err = s.db.Query(`SELECT wait_class, wait_event, query_id, sum(seconds), sum(samples) FROM load
+		WHERE target = ? AND ts >= ? AND ts < ? GROUP BY 1, 2, 3 ORDER BY 1, 2, 3`, target, buckets.From.Unix(), buckets.To.Unix())
+	w.Load, err = scan(rows, err, func(l *telemetry.LoadSample) []any {
+		return []any{&l.WaitClass, &l.WaitEvent, &l.QueryID, &l.Seconds, &l.Samples}
+	})
+	return w, err
 }
 
 func (s *Store) queryTexts(target string) (map[string]string, error) {

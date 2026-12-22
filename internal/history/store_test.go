@@ -15,6 +15,8 @@ import (
 	"github.com/pgrundev/pgbot/internal/telemetry"
 )
 
+var t0 = time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
+
 func open(t *testing.T, path string, now time.Time, l Limits) *Store {
 	t.Helper()
 	s, err := Open(path, l)
@@ -88,7 +90,7 @@ func TestReportGapsAndPrevious(t *testing.T) {
 		t.Errorf("an unobserved minute has a value: %+v", b)
 	}
 	q := r.Queries.Top[0]
-	if q.Calls != 70 || *q.MeanMS != 5 || *q.PreviousCalls != 100 || q.Text != "SELECT ?" {
+	if *q.Calls != 70 || *q.MeanMS != 5 || *q.PreviousCalls != 100 || q.Text != "SELECT ?" {
 		t.Errorf("query %+v", q)
 	}
 	if r.Host.Available || r.Host.Reason == "" {
