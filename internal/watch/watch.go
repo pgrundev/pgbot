@@ -34,7 +34,7 @@ func (w *Watcher) Write(_ context.Context, e sampler.Envelope) error {
 				err = fmt.Errorf("internal error: %v", p)
 			}
 		}()
-		return w.History.Follow(e.Batch.Target.Fingerprint, func(step *history.IncidentStep) (err error) {
+		return w.History.Follow(e.Target.Fingerprint, func(step *history.IncidentStep) (err error) {
 			news, err = w.evaluate(e.Batch, step)
 			return err
 		})
