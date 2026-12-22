@@ -143,6 +143,12 @@ func (s *Store) RememberConnection(key, target string) error {
 	return err
 }
 
+// ForgetConnection drops that link; what was collected stays.
+func (s *Store) ForgetConnection(key string) error {
+	_, err := s.db.Exec(`DELETE FROM connections WHERE key = ?`, key)
+	return err
+}
+
 // KnownTarget returns the target a connection key reached last time, or nil.
 func (s *Store) KnownTarget(key string) (*telemetry.Target, error) {
 	var raw string

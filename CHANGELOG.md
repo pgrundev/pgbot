@@ -48,6 +48,8 @@ or the base report. The new failures are real.
 - `--push`: batches of a database whose clock is minutes behind were all marked as late,
   which receivers ignore for alerts, and dropped when it was a day behind.
 - `--push`: large captured plans no longer cost the whole batch.
+- `monitor run` refused to start for ever after its database had been created anew at the
+  same address. It now stops once and then collects it as a new target.
 - Text, SARIF and JUnit name the objects of a finding, up to ten. With
   `--fail-on-new` they name and count only the new ones: "1 new foreign key(s)
   without a supporting index, new: public.refunds" instead of "2 foreign key(s)"
