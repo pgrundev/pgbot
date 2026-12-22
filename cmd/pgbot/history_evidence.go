@@ -22,7 +22,7 @@ type collectedEvidence struct {
 }
 
 // readHistoryWindows compares the last length of `pgbot monitor run` with the
-// time before it. The history samples continuously, so it is preferred to the
+// time before it; zero is the default length. The history samples continuously, so it is preferred to the
 // stored inspect runs, unless it missed more than half of a period and the
 // stored runs can answer. Trouble with it never fails the command.
 func readHistoryWindows(path string, c *model.Context, length time.Duration, stored *analysis.WindowPair) collectedEvidence {
@@ -36,23 +36,18 @@ func readHistoryWindows(path string, c *model.Context, length time.Duration, sto
 		return out
 	}
 	defer h.Close() //nolint:errcheck // nothing was written
-	base, cur, reason, err := h.Windows(c.Fingerprint, c.CollectedAt, length)
+	pair, err := h.Windows(c.Fingerprint, c.CollectedAt, length)
 	switch {
 	case errors.Is(err, history.ErrNoHistory): // other databases only
 		return out
 	case err != nil:
-		reason = "it cannot be read: " + err.Error()
-	}
-	if reason != "" {
-		out.note = "the monitor history was not used: " + reason
-	} else {
-		pair := &analysis.WindowPair{Source: analysis.SourceHistory, Baseline: queryWindow(base), Current: queryWindow(cur)}
-		usable := stored != nil && stored.Baseline != nil && stored.Current != nil
-		if !pair.Observed() && usable {
-			out.note = "the monitor history observed less than half of a period, so stored inspect runs were compared instead"
-		} else {
-			out.windows = pair // the comparison names its source
-		}
+		out.note = "the monitor history was not used: it cannot be read: " + err.Error()
+	case pair.Unavailable != "":
+		out.note = pair.Unavailable
+	case !pair.Observed() && stored != nil && stored.Baseline != nil && stored.Current != nil:
+		out.note = "the monitor history observed less than half of a period, so stored inspect runs were compared instead"
+	default:
+		out.windows = pair // the comparison names its source
 	}
 	// Plans matter for whichever comparison was chosen.
 	if w := out.windows; w != nil && w.Baseline != nil && w.Current != nil {
@@ -69,28 +64,10 @@ func readHistoryWindows(path string, c *model.Context, length time.Duration, sto
 	return out
 }
 
-func queryWindow(w *history.Window) *analysis.QueryWindow {
-	q := &analysis.QueryWindow{From: w.From, To: w.To, CoveredSeconds: w.StatementSeconds, Queries: w.Queries, Load: w.Load}
-	// Below half, the comparison itself says so.
-	if wall := w.To.Sub(w.From).Seconds(); w.StatementSeconds < 0.9*wall && w.StatementSeconds >= 0.5*wall {
-		why := "statement counters were not read all the time"
-		if len(w.Gaps) > 0 {
-			why = fmt.Sprintf("%d gap(s), the first: %s", len(w.Gaps), w.Gaps[0].Reason)
-		}
-		q.Weak = append(q.Weak, fmt.Sprintf("%.0f%% of the period was observed (%s)", 100*w.StatementSeconds/wall, why))
-	}
-	if w.Coverage.Dropped > 0 {
-		zero := 0.0
-		q.Floor = &zero // the list was cut at some point, so absence proves nothing
-		q.Weak = append(q.Weak, "the collector dropped records at its limits, so small queries can be missing")
-	}
-	return q
-}
-
 // historyEvidence is the same for an inspection, which compares with c.Baseline
 // when there is no usable history.
 func historyEvidence(f inspectFlags, c *model.Context) analysis.Evidence {
-	got := readHistoryWindows(f.historyPath, c, 15*time.Minute, analysis.WindowsFromSnapshots(nil, c.Baseline, c))
+	got := readHistoryWindows(f.historyPath, c, 0, analysis.WindowsFromSnapshots(nil, c.Baseline, c))
 	ev := analysis.Evidence{Windows: got.windows, Plans: got.plans, PlanFlags: planFlags(f.storePath, f.historyPath)}
 	if st, err := store.Open(f.storePath); err == nil {
 		defer st.Close()

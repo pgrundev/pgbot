@@ -455,6 +455,9 @@
         "query_id": {
           "type": "string"
         },
+        "nested": {
+          "type": "boolean"
+        },
         "text": {
           "type": "string"
         },

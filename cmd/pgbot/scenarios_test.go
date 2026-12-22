@@ -15,6 +15,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/pgrundev/pgbot/internal/analysis"
 	"github.com/pgrundev/pgbot/internal/evaluate"
 	"github.com/pgrundev/pgbot/internal/incident"
 	"github.com/pgrundev/pgbot/internal/model"
@@ -271,6 +272,23 @@ func baseScenarios() []scenario {
 		}
 		return q
 	}
+	// compared has the rows of the 15 minutes before scenarioTime and of the hour before those.
+	compared := func() analysis.WindowRequest {
+		split := scenarioTime.Add(-15 * time.Minute)
+		rows := func(from time.Time, minutes, without int, seconds float64) *analysis.WindowRows {
+			w := &analysis.WindowRows{StatementSeconds: ptr(seconds), Texts: map[string]string{"1001": "SELECT * FROM orders WHERE id = $1"}}
+			for i := without; i < minutes; i++ {
+				w.Observed.Rows = append(w.Observed.Rows, timeline.CoverageRow{At: from.Add(time.Duration(i) * time.Minute), Covered: 60, Polls: 6})
+			}
+			return w
+		}
+		base, recent := rows(split.Add(-time.Hour), 60, 10, 3000), rows(split, 15, 0, 720)
+		base.Counters = []timeline.CounterRow{{QueryID: "1001", TopLevel: true, Calls: 50_000, TotalMS: 50_000, Rows: 50_000}, {QueryID: "1001", Calls: 400, TotalMS: 800, Rows: 400}}
+		recent.Counters = []timeline.CounterRow{{QueryID: "1001", TopLevel: true, Calls: 12_000, TotalMS: 60_000, Rows: 12_000}}
+		recent.Load = []timeline.LoadRow{{Class: "IO", Event: "IO:DataFileRead", QueryID: "1001", Seconds: 60, Samples: 12}}
+		recent.Observed.Rows[3].Dropped = 7
+		return analysis.WindowRequest{Now: scenarioTime, Kept: timeline.Kept{StartedAt: ptr(split.Add(-240 * time.Hour)), LastEnd: ptr(scenarioTime)}, Baseline: base, Current: recent}
+	}
 	return []scenario{
 		evaluation("history_period", "An hour with twice the load, twice the commits and twice the time per call of the hour before.", "history", past(nil),
 			[]string{"coverage:1", "gaps:0", "previous:available", "sessions:2 was 1", "query 1001:120 ms was 60 ms", "hidden:1", "pg_commits:20/s was 10/s"}, true),
@@ -296,6 +314,9 @@ func baseScenarios() []scenario {
 			q.Queries.Counters[0].Calls, q.Queries.Counters[0].TotalMS, q.Queries.Counters[0].Rows = 25_000, 3_000_000, 25_000
 			q.Queries.Previous, q.Load.Previous = nil, nil
 		}), []string{"coverage:0.5", "gaps:1", "gap 30m0s:not_started", "previous:not_started", "sessions:2", "query 1001:120 ms", "pg_commits:20/s"}, false),
+		evaluation("query_windows", "The recent quarter of an hour against the hour before it: ten minutes missing, counters read less often than activity, records dropped, one statement also called inside a function.", "query_windows", compared(),
+			[]string{"baseline:3000 s", "baseline weak:83% of the period was observed (1 gap(s), the first: the collector was not running)", "baseline 1001:50000 calls", "baseline 1001 inside a function:400 calls",
+				"recent:720 s", "recent weak:80% of the period was observed (statement counters were not read all the time)", "recent weak:the collector dropped records at its limits, so small queries can be missing", "recent 1001:12000 calls"}, true),
 		evaluation("change_faster", "A tested index makes the query four times as fast, with the same rows.", "verify", timed(8, 2, "identical"), []string{"verdict:pass", "performance:improved"}, false),
 		evaluation("change_slower", "A tested change makes the query slower.", "verify", timed(2, 3, "identical"), []string{"verdict:fail", "performance:regressed"}, false),
 		evaluation("change_wrong_rows", "A rewrite returns other rows: it fails, however fast it is.", "verify", timed(8, 2, "different"), []string{"verdict:fail", "performance:inconclusive"}, false),
@@ -415,6 +436,7 @@ func (s scenario) check(t *testing.T) {
 		Verdict, Performance string
 		Period               *timeline.Period
 		State                incident.State
+		Windows              *analysis.WindowPair `json:"query_windows"`
 	}
 	if err := json.Unmarshal(s.Result, &r); err != nil {
 		t.Fatal(err)
@@ -428,6 +450,9 @@ func (s scenario) check(t *testing.T) {
 	}
 	if r.Period != nil {
 		got = historyFacts(t, s.Result)
+	}
+	if w := r.Windows; w != nil {
+		got = append(windowFacts("baseline", w.Baseline), windowFacts("recent", w.Current)...)
 	}
 	for _, in := range r.State.Incidents {
 		state := "resolved"
@@ -501,6 +526,21 @@ func historyFacts(t *testing.T, result []byte) (out []string) {
 	}
 	for _, m := range *r.Metrics {
 		out = append(out, m.Name+":"+was(m.Average, m.Previous, "/s"))
+	}
+	return out
+}
+
+func windowFacts(name string, w *analysis.QueryWindow) []string {
+	out := []string{fmt.Sprintf("%s:%.4g s", name, w.CoveredSeconds)}
+	for _, x := range w.Weak {
+		out = append(out, name+" weak:"+x)
+	}
+	for _, q := range w.Queries {
+		where := ""
+		if !q.TopLevel {
+			where = " inside a function"
+		}
+		out = append(out, fmt.Sprintf("%s %s%s:%d calls", name, q.QueryID, where, q.Calls))
 	}
 	return out
 }

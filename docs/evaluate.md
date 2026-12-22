@@ -42,6 +42,7 @@ request got a result.
 | `verify_plan` | the policy and sample sizes for such a test, to be fixed before measuring |
 | `verify_request` | the request document that asks a runner to test a recommendation |
 | `history` | a past period from the rows a store kept: coverage, gaps, load, waits, statements, blocking, plans, metric series |
+| `query_windows` | which two periods of a kept history to compare statements over, then, from their rows, the `query_windows` of an `analysis` |
 
 `pgbot evaluate --describe` is the complete list for the version you have.
 
@@ -95,6 +96,12 @@ A step counts from the start of the range. Rows are sums, at most 20,000 per lis
 with more statements adds the small ones up under the id `other`: they count in the
 totals and are not listed. `pgbot evaluate --describe` shows the limits, the step table,
 the housekeeping share and the gap reasons.
+
+To compare statements before and after, as `pgbot inspect` and `advise --kind query` do, ask
+`query_windows` in the same way: first with `now` and `kept`, then again with the rows of
+`baseline` and `current` over their `read` ranges. `statement_seconds` is the time for which
+the counters were read; send null when the store does not know it, and nothing is compared.
+The answer's `query_windows` goes into the input of `analysis` as it is.
 
 ## Shared examples
 

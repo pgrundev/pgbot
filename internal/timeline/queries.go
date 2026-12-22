@@ -83,9 +83,21 @@ type Query struct {
 
 var reHousekeeping = regexp.MustCompile(`(?i)^\s*(set|show|reset|begin|start|commit|rollback|abort|end|savepoint|release|discard|deallocate)\b`)
 
-type statement struct {
-	id  string
-	top bool
+// Statement is one statement at one level: called by itself, or from inside a
+// function. The two are never added up, because a function's time contains that of
+// the statements inside it.
+type Statement struct {
+	ID       string
+	TopLevel bool
+}
+
+// Owner finds the statement that sampled load belongs to. Sampling cannot tell the
+// levels apart; the caller's own is the likelier.
+func Owner(all map[Statement]*Query, id string) *Query {
+	if q := all[Statement{id, true}]; q != nil {
+		return q
+	}
+	return all[Statement{id, false}]
 }
 
 // Queries makes the queries section.
@@ -101,7 +113,7 @@ func (p *Period) Queries(in QueryRows) (*Queries, error) {
 		return nil, fmt.Errorf("queries.sort %q: want load, total_ms, mean_ms or calls", in.Sort)
 	}
 	out := &Queries{Top: []Query{}}
-	all, stats := counted(in.Counters)
+	all, stats := Count(Measured(in.Counters))
 	out.StatementsAvailable = len(all) > 0
 	for _, q := range all {
 		if q.TopLevel {
@@ -115,14 +127,10 @@ func (p *Period) Queries(in QueryRows) (*Queries, error) {
 			out.UnattributedSeconds += r.Seconds
 			continue
 		}
-		// Sampling cannot tell the levels apart; the caller's own is the likelier.
-		q := stats[statement{r.QueryID, true}]
-		if q == nil {
-			q = stats[statement{r.QueryID, false}]
-		}
+		q := Owner(stats, r.QueryID)
 		if q == nil {
 			q = &Query{QueryID: r.QueryID, TopLevel: true}
-			stats[statement{r.QueryID, true}] = q
+			stats[Statement{r.QueryID, true}] = q
 			all = append(all, q)
 		}
 		q.LoadSeconds += r.Seconds
@@ -133,7 +141,7 @@ func (p *Period) Queries(in QueryRows) (*Queries, error) {
 			waits[q][r.Class+":"+strings.TrimPrefix(r.Event, r.Class+":")] += r.Seconds
 		}
 	}
-	_, before := counted(in.Previous)
+	_, before := Count(Measured(in.Previous))
 	var listed []*Query
 	for _, q := range all {
 		if q.QueryID == FoldedID || in.QueryID != "" && q.QueryID != in.QueryID {
@@ -153,7 +161,7 @@ func (p *Period) Queries(in QueryRows) (*Queries, error) {
 				q.TopWait = w
 			}
 		}
-		if b := before[statement{q.QueryID, q.TopLevel}]; b != nil && p.Previous.Available {
+		if b := before[Statement{q.QueryID, q.TopLevel}]; b != nil && p.Previous.Available {
 			q.PreviousMeanMS, q.PreviousCalls = b.MeanMS, b.Calls
 		}
 		listed = append(listed, q)
@@ -180,16 +188,18 @@ func (p *Period) Queries(in QueryRows) (*Queries, error) {
 	return out, nil
 }
 
-// counted adds up counters by statement, in the order of the rows. An entry
-// without a completed call only carried the statement's text: it measured nothing.
-func counted(rows []CounterRow) ([]*Query, map[statement]*Query) {
+// Measured leaves out entries without a completed call. They only carried the
+// statement's text.
+func Measured(rows []CounterRow) []CounterRow {
+	return slices.DeleteFunc(slices.Clone(rows), func(r CounterRow) bool { return r.Calls <= 0 })
+}
+
+// Count adds up counters by statement and level, in the order of the rows.
+func Count(rows []CounterRow) ([]*Query, map[Statement]*Query) {
 	var all []*Query
-	at := map[statement]*Query{}
+	at := map[Statement]*Query{}
 	for _, r := range rows {
-		if r.Calls <= 0 {
-			continue
-		}
-		k := statement{r.QueryID, r.TopLevel}
+		k := Statement{r.QueryID, r.TopLevel}
 		q := at[k]
 		if q == nil {
 			q = &Query{QueryID: r.QueryID, TopLevel: r.TopLevel, Calls: new(int64), TotalMS: new(float64)}

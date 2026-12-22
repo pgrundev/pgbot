@@ -65,6 +65,12 @@ or the base report. The new failures are real.
   (`top_level`), which plan a statement had before its shape changed
   (`previous_plan_id`), and gives each gap and missing comparison a `code`.
 
+### Query advice
+- `pgbot evaluate` has the kind `query_windows`: another store gets the same comparison
+  of statements, with the same remarks on gaps and dropped records.
+- A statement that also runs inside a function is compared once for each, and the time
+  inside the function no longer counts twice in shares. The advice says which it is.
+
 ### Changed in `pgbot history`
 - `calls` and `total_ms` are null in `--json`, no longer 0, for a statement without
   `pg_stat_statements` counters; `mean_ms` is then null, no longer left out.

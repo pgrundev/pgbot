@@ -3,6 +3,7 @@ package analysis
 import (
 	"cmp"
 	"fmt"
+	"maps"
 	"math"
 	"slices"
 	"strings"
@@ -13,6 +14,7 @@ import (
 	"github.com/pgrundev/pgbot/internal/model"
 	"github.com/pgrundev/pgbot/internal/plan"
 	"github.com/pgrundev/pgbot/internal/telemetry"
+	"github.com/pgrundev/pgbot/internal/timeline"
 )
 
 // Thresholds of the query comparison.
@@ -59,7 +61,7 @@ type QuerySide struct {
 	BlksPerCall  float64 `json:"shared_blks_per_call"`
 	ReadsPerCall float64 `json:"shared_reads_per_call"`
 	TempPerCall  float64 `json:"temp_blks_per_call"`
-	Share        float64 `json:"share"`                // of the execution time of all listed queries
+	Share        float64 `json:"share"`                // of the execution time of all listed top-level queries
 	LockShare    float64 `json:"lock_share,omitempty"` // of this query's sampled session time
 	TopWait      string  `json:"top_wait,omitempty"`   // the wait most of that time went to; empty = none, or not sampled
 	sampled      bool
@@ -73,7 +75,9 @@ type QuerySide struct {
 // the current window and the baseline's rate over the same time, and splits
 // exactly into VolumeMS (more or fewer calls) and LatencyMS (each call's cost).
 type QueryChange struct {
-	QueryID   string     `json:"query_id"`
+	QueryID string `json:"query_id"`
+	// Nested: called from inside a function, so its time is also the caller's.
+	Nested    bool       `json:"nested,omitempty"`
 	Text      string     `json:"text,omitempty"`
 	Kind      string     `json:"kind"`
 	Causes    []string   `json:"causes,omitempty"`
@@ -133,14 +137,19 @@ func CompareQueries(pair *WindowPair, plans []*plan.Document) *QueryComparison {
 			shortDur(b.seconds()), shortDur(c.seconds())))
 	}
 
-	base, cur := sides(b), sides(c)
-	ids := make([]string, 0, len(cur))
-	for id := range cur {
-		ids = append(ids, id)
-	}
-	slices.Sort(ids)
-	for _, id := range ids {
-		ch := compareOne(id, base[id], cur[id], b)
+	// Windows from a source that does not know the level have it nowhere.
+	top := func(q telemetry.QueryDelta) bool { return q.TopLevel }
+	leveled := slices.ContainsFunc(b.Queries, top) || slices.ContainsFunc(c.Queries, top)
+	base, cur := sides(b, leveled), sides(c, leveled)
+	keys := slices.SortedFunc(maps.Keys(cur), func(x, y timeline.Statement) int {
+		return cmp.Or(cmp.Compare(x.ID, y.ID), cmp.Compare(level(x.TopLevel), level(y.TopLevel)))
+	})
+	for _, k := range keys {
+		id := k.ID
+		ch := compareOne(id, base[k], cur[k], b)
+		if ch.Nested = !k.TopLevel; ch.Nested {
+			ch.Weak = append(ch.Weak, "it runs inside a function, so this time is also part of the caller's")
+		}
 		if ch.Kind != ChangeWeak {
 			ch.PlanFrom, ch.PlanTo = planChange(plans, id, b, c)
 			if ch.PlanFrom != "" {
@@ -170,21 +179,25 @@ func texts(id string, ws ...*QueryWindow) string {
 	return ""
 }
 
-func sides(w *QueryWindow) map[string]*QuerySide {
-	out, secs := map[string]*QuerySide{}, w.seconds()
-	for _, q := range w.Queries {
-		s := out[q.QueryID]
-		if s == nil {
-			s = &QuerySide{secs: secs}
-			out[q.QueryID] = s
+// sides sums a window by statement and level, as a history report does.
+func sides(w *QueryWindow, leveled bool) map[timeline.Statement]*QuerySide {
+	rows := make([]timeline.CounterRow, len(w.Queries))
+	for i, q := range w.Queries {
+		rows[i] = timeline.CounterRow{QueryID: q.QueryID, TopLevel: q.TopLevel || !leveled, Calls: q.Calls, TotalMS: q.TotalMS, Rows: q.Rows,
+			SharedHit: q.SharedHit, SharedRead: q.SharedRead, TempBlocks: q.TempBlocks, Partial: q.Partial}
+	}
+	list, stats := timeline.Count(rows)
+	out, secs, all := map[timeline.Statement]*QuerySide{}, w.seconds(), 0.0
+	for _, q := range list {
+		out[timeline.Statement{ID: q.QueryID, TopLevel: q.TopLevel}] = &QuerySide{secs: secs, Calls: *q.Calls, TotalMS: *q.TotalMS,
+			rows: q.Rows, hit: q.SharedHit, read: q.SharedRead, temp: q.TempBlocks, partial: q.Partial}
+		if q.TopLevel {
+			all += *q.TotalMS
 		}
-		s.Calls, s.TotalMS, s.rows = s.Calls+q.Calls, s.TotalMS+q.TotalMS, s.rows+q.Rows
-		s.hit, s.read, s.temp = s.hit+q.SharedHit, s.read+q.SharedRead, s.temp+q.TempBlocks
-		s.partial = s.partial || q.Partial
 	}
 	load, lock := map[string]float64{}, map[string]float64{}
 	samples := map[string]int{}
-	waits, all := map[string]map[string]float64{}, 0.0
+	waits := map[string]map[string]float64{}
 	for _, l := range w.Load {
 		load[l.QueryID] += l.Seconds
 		samples[l.QueryID] += l.Samples
@@ -196,10 +209,8 @@ func sides(w *QueryWindow) map[string]*QuerySide {
 			lock[l.QueryID] += l.Seconds
 		}
 	}
-	for _, s := range out {
-		all += s.TotalMS
-	}
-	for id, s := range out {
+	for k, s := range out {
+		id := k.ID
 		if all > 0 {
 			s.Share = roundSig(s.TotalMS / all)
 		}
@@ -210,7 +221,7 @@ func sides(w *QueryWindow) map[string]*QuerySide {
 		}
 		s.TotalMS = roundSig(s.TotalMS)
 		s.CallsPerSec = roundSig(float64(s.Calls) / secs)
-		if samples[id] >= 10 && load[id] > 0 {
+		if q := timeline.Owner(stats, id); q.TopLevel == k.TopLevel && samples[id] >= 10 && load[id] > 0 {
 			s.sampled, s.LockShare = true, roundSig(lock[id]/load[id])
 			top := ""
 			for w, sec := range waits[id] {
@@ -334,7 +345,7 @@ func Queries(c *model.Context, cmpr *QueryComparison) (out []advice.Advice, note
 	}
 	var window float64
 	for _, ch := range cmpr.Changes {
-		if ch.Current != nil {
+		if ch.Current != nil && !ch.Nested {
 			window += ch.Current.TotalMS
 		}
 	}
@@ -365,6 +376,9 @@ func changeAdvice(ch QueryChange, cmpr *QueryComparison, windowMS float64) (advi
 		Limitations: append(slices.Clone(cmpr.Weak), ch.Weak...),
 		Rollback:    "nothing is changed by this advice",
 		Verify:      advice.Verify{Reason: "needs a rewritten query or an index to test; this step is a diagnosis"},
+	}
+	if ch.Nested {
+		a.Object = "inside a function" // the same statement can also be called by itself
 	}
 	a.Evidence = []advice.Evidence{num(evExtraTime, ch.ExtraMS/1000, "s", model.ExactnessCumulative)}
 	conf := 0.75

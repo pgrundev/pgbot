@@ -3,7 +3,6 @@ package history
 import (
 	"encoding/json"
 	"errors"
-	"math"
 	"os"
 	"path/filepath"
 	"slices"
@@ -38,16 +37,17 @@ func TestWindows_neverClaimsTimeBeforeCollection(t *testing.T) {
 		}
 		write(t, s, counted(at, 10, ms))
 	}
-	base, cur, reason, err := s.Windows("f1", now, 10*time.Minute)
-	if err != nil || reason != "" {
-		t.Fatal(reason, err)
+	p, err := s.Windows("f1", now, 10*time.Minute)
+	if err != nil || p.Unavailable != "" {
+		t.Fatal(p, err)
 	}
+	base, cur := p.Baseline, p.Current
 	// Four times ten minutes were wanted; only what was collected is claimed.
 	if !base.From.Equal(begin) || !base.To.Equal(t0.Add(14*time.Minute)) || !cur.From.Equal(base.To) || !cur.To.Equal(begin.Add(24*time.Minute)) {
-		t.Errorf("baseline %v, current %v", base.Range, cur.Range)
+		t.Errorf("baseline %+v, current %+v", base, cur)
 	}
-	if base.StatementSeconds != 720 || math.Abs(base.Coverage.CoveredSeconds-720) > 1e-9 || len(base.Gaps) != 1 || base.Gaps[0].To.Sub(base.Gaps[0].From) != 2*time.Minute {
-		t.Errorf("the gap is not visible: %+v %+v", base.Coverage, base.Gaps)
+	if base.CoveredSeconds != 720 || len(base.Weak) != 1 || !strings.Contains(base.Weak[0], "88% of the period was observed (1 gap(s), the first: the collector was not running)") {
+		t.Errorf("the gap is not visible: %v %q", base.CoveredSeconds, base.Weak)
 	}
 	if q := base.Queries[0]; q.Calls != 120 || q.TotalMS != 1200 || q.Text != "SELECT ?" {
 		t.Errorf("baseline %+v", q)
@@ -67,12 +67,12 @@ func TestWindows_neverClaimsTimeBeforeCollection(t *testing.T) {
 		"too short a past": {now, 20 * time.Minute, "too late for a baseline"},
 		"stopped long ago": {now.Add(3 * time.Hour), 10 * time.Minute, "says nothing about now"},
 	} {
-		b, c2, reason, err := s.Windows("f1", c.now, c.length)
-		if err != nil || b != nil || c2 != nil || !strings.Contains(reason, c.want) {
-			t.Errorf("%s: %q %v", name, reason, err)
+		p, err := s.Windows("f1", c.now, c.length)
+		if err != nil || p.Baseline != nil || p.Current != nil || !strings.Contains(p.Unavailable, c.want) {
+			t.Errorf("%s: %+v %v", name, p, err)
 		}
 	}
-	if _, _, _, err := s.Windows("other", now, time.Minute); !errors.Is(err, ErrNoHistory) {
+	if _, err := s.Windows("other", now, time.Minute); !errors.Is(err, ErrNoHistory) {
 		t.Errorf("another database: %v", err)
 	}
 }
@@ -85,8 +85,8 @@ func TestWindows_withoutStatementCounters(t *testing.T) {
 		b.Queries = nil
 		write(t, s, b)
 	}
-	if _, _, reason, err := s.Windows("f1", now, 10*time.Minute); err != nil || !strings.Contains(reason, "no pg_stat_statements counters") {
-		t.Errorf("%q %v", reason, err)
+	if p, err := s.Windows("f1", now, 10*time.Minute); err != nil || !strings.Contains(p.Unavailable, "no pg_stat_statements counters") {
+		t.Errorf("%+v %v", p, err)
 	}
 }
 
@@ -103,18 +103,19 @@ func TestWindows_foldedHours(t *testing.T) {
 	if err := s.Prune(); err != nil {
 		t.Fatal(err)
 	}
-	base, cur, reason, err := s.Windows("f1", now, 170*time.Minute)
-	if err != nil || reason != "" {
-		t.Fatal(reason, err)
+	p, err := s.Windows("f1", now, 170*time.Minute)
+	if err != nil || p.Unavailable != "" {
+		t.Fatal(p, err)
 	}
+	base, cur := p.Baseline, p.Current
 	if !base.To.Equal(t0.Add(2*time.Hour)) || !base.From.Equal(t0) || !cur.From.Equal(base.To) {
-		t.Errorf("%v %v", base.Range, cur.Range)
+		t.Errorf("%+v %+v", base, cur)
 	}
 	if n := base.Queries[0].Calls + cur.Queries[0].Calls; n != total || base.Queries[0].Calls != 120 {
 		t.Errorf("%d of %d calls, baseline %d", n, total, base.Queries[0].Calls)
 	}
-	if len(base.Gaps)+len(cur.Gaps) != 0 {
-		t.Errorf("hours look like gaps: %v %v", base.Gaps, cur.Gaps)
+	if len(base.Weak)+len(cur.Weak) != 0 {
+		t.Errorf("hours look like gaps: %q %q", base.Weak, cur.Weak)
 	}
 }
 
