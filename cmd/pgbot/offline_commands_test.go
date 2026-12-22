@@ -54,6 +54,9 @@ func TestPlanCommands(t *testing.T) {
 	if must(t, out, err); !strings.Contains(out, "structure changed") || !strings.Contains(out, "Index Scan using orders_email") {
 		t.Errorf("diff: %s", out)
 	}
+	if out, err := runCmd(t, newPlanCmd(), seqPlan, "import", "-", "--store", db, "--query-id", "orders by dana"); err == nil {
+		t.Errorf("a query id that is none was accepted and would be lost on the next read: %s", out)
+	}
 	if out, err := runCmd(t, newPlanCmd(), `{"not":"a plan"}`, "import", "-", "--store", db); err == nil {
 		t.Errorf("garbage accepted: %s", out)
 	}
@@ -130,6 +133,14 @@ func TestVerifyRequestCommand(t *testing.T) {
 	write("SELECT id FROM orders WHERE email = 'dana@example.com'")
 	if out, err := runCmd(t, newVerifyCmd(), "", args...); err == nil || strings.Contains(out, "example.com") {
 		t.Errorf("a constant left without being asked for: %v %s", err, out)
+	}
+	undo := filepath.Join(dir, "undo.sql")
+	if err := os.WriteFile(undo, []byte("UPDATE orders SET email = 'dana@example.com'"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	write("SELECT id FROM orders WHERE customer_id = $1")
+	if out, err := runCmd(t, newVerifyCmd(), "", append(args, "--rollback", undo)...); err == nil || strings.Contains(out, "example.com") {
+		t.Errorf("a constant in the rollback left without being asked for: %v %s", err, out)
 	}
 	write("DELETE FROM orders")
 	if _, err := runCmd(t, newVerifyCmd(), "", args...); err == nil {

@@ -15,6 +15,7 @@ import (
 	"github.com/pgrundev/pgbot/internal/conn"
 	"github.com/pgrundev/pgbot/internal/findings"
 	"github.com/pgrundev/pgbot/internal/model"
+	"github.com/pgrundev/pgbot/internal/render"
 	"github.com/pgrundev/pgbot/internal/reviewprompt"
 	"github.com/pgrundev/pgbot/internal/store"
 	"github.com/pgrundev/pgbot/internal/verifydoc"
@@ -56,7 +57,7 @@ func newVerifyRequestCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			if verifydoc.HasLiterals(r.Change.SQL) && !f.keepLiterals {
+			if (verifydoc.HasLiterals(r.Change.SQL) || verifydoc.HasLiterals(r.Change.Rollback)) && !f.keepLiterals {
 				return usageErrf("the SQL holds constants or comments, which the request would carry as they are; use $1 placeholders, or pass --include-literals after checking them")
 			}
 			data, err := r.Encode()
@@ -306,7 +307,7 @@ func resultText(r *verifydoc.Result, sig string) string {
 		fmt.Fprintf(&b, ", commit %s", line(p.HeadSHA))
 	}
 	fmt.Fprintf(&b, "\nintegrity: digest matches, %s\n", sig)
-	return b.String()
+	return render.Plain(b.String())
 }
 
 // newPromptCmd writes a review brief. It calls no model.

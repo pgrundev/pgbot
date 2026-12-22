@@ -163,7 +163,7 @@ func Terminal(w io.Writer, c *model.Context, opts Options) error {
 		renderGrouped(&b, st, c, width)
 	}
 
-	_, err := io.WriteString(w, b.String())
+	_, err := io.WriteString(w, Plain(b.String()))
 	return err
 }
 

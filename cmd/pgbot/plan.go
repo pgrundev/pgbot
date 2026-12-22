@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"regexp"
+	"strconv"
 	"strings"
 	"text/tabwriter"
 	"time"
@@ -186,6 +187,9 @@ func (f planImportFlags) read(path string, in io.Reader) (*plan.Document, error)
 		if at, err = time.Parse(time.RFC3339, f.at); err != nil {
 			return nil, usageErrf("--at must be an RFC 3339 time such as 2026-01-31T14:00:00Z")
 		}
+	}
+	if _, err := strconv.ParseInt(f.queryID, 10, 64); f.queryID != "" && err != nil {
+		return nil, usageErrf("--query-id must be the number pg_stat_statements shows")
 	}
 	raw, err := readRegular(path, in, plan.MaxInputBytes)
 	if err != nil {

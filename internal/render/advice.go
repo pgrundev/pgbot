@@ -45,7 +45,7 @@ func Analysis(w io.Writer, r *analysis.Report, color bool, width int) error {
 	for _, u := range r.NotChecked {
 		fmt.Fprintf(&b, "%s\n", st.dim("not checked: "+u.Area+" — "+u.Missing+"\n  → "+u.Next))
 	}
-	_, err := io.WriteString(w, b.String())
+	_, err := io.WriteString(w, Plain(b.String()))
 	return err
 }
 
@@ -165,6 +165,6 @@ func orNone(s string) string {
 func OneAdvice(w io.Writer, a advice.Advice, state string, color bool, width int) error {
 	var b strings.Builder
 	writeAdvice(&b, styler{on: color}, a, state, width)
-	_, err := io.WriteString(w, b.String())
+	_, err := io.WriteString(w, Plain(b.String()))
 	return err
 }

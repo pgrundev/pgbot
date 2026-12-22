@@ -202,7 +202,7 @@ func addAdviceStateCmds(parent *cobra.Command) {
 				fmt.Fprintln(tw, "ID\tSTATE\tSEVERITY\tRULE\tLAST SEEN\tTITLE")
 				for _, r := range rs {
 					fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\n", r.Advice.ID, r.State, r.Advice.Severity, r.Advice.Rule,
-						r.LastSeen.Format("2006-01-02 15:04"), r.Advice.Title)
+						r.LastSeen.Format("2006-01-02 15:04"), render.Plain(r.Advice.Title))
 				}
 				return tw.Flush()
 			})
@@ -242,7 +242,7 @@ func addAdviceStateCmds(parent *cobra.Command) {
 					if err != nil {
 						return err
 					}
-					fmt.Fprintf(cmd.OutOrStdout(), "%s is now %s: %s\n", r.Advice.ID, r.State, r.Advice.Title)
+					fmt.Fprintf(cmd.OutOrStdout(), "%s is now %s: %s\n", r.Advice.ID, r.State, render.Plain(r.Advice.Title))
 					return nil
 				})
 			},
