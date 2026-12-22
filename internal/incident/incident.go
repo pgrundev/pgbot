@@ -214,6 +214,10 @@ func Evaluate(in Input) (*Result, error) {
 			return nil, errors.New("the batch must end after its start")
 		}
 		if res.Skipped = skip(b, old.LastEnd); res.Skipped != "" {
+			// Nothing ages by a batch that is not evaluated.
+			if old.LastEnd != nil {
+				s.at = *old.LastEnd
+			}
 			res.Evaluated = false
 			res.Transitions, res.State = s.out, s.state(old.LastEnd)
 			return res, nil
@@ -435,6 +439,8 @@ func (s *step) emit(action string, in *Incident, reason string, evidence map[str
 	switch {
 	case reason == NotSeen:
 		t.ObservedText, t.ExpectedText = fmt.Sprintf("the query did not run for %.0f observed hours; its speed now is not known", quietAfter.Hours()), ""
+	case reason == BecameUsual:
+		t.ObservedText, t.ExpectedText = t.ObservedText+" for a day, which is taken as usual from now on", ""
 	case in.Kind == Deadlocks:
 		t.ExpectedText = "none"
 	case in.Kind == SourceDown:

@@ -466,6 +466,19 @@ func TestSourceDownAndSilence(t *testing.T) {
 	s.expect("never observed", "")
 }
 
+func TestASkippedBatchChangesNothing(t *testing.T) {
+	s := play(t)
+	s.send(edge(2, 1, 60), query("q", 100, 1))
+	s.send(query("q", 100, 1))
+	before, _ := json.Marshal(s.state)
+	b := s.batch()
+	b.Backfill = true
+	r := s.step(Input{Now: s.at.AddDate(1, 0, 0), Batch: b})
+	if after, _ := json.Marshal(r.State); string(after) != string(before) {
+		t.Errorf("before %s\nafter  %s", before, after)
+	}
+}
+
 func TestClockAhead(t *testing.T) {
 	s := play(t)
 	now := s.at.Add(time.Minute)

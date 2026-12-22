@@ -87,7 +87,7 @@ func TestWatcherNeverStopsCollection(t *testing.T) {
 	w := &Watcher{History: s, Logf: func(f string, a ...any) { log = append(log, fmt.Sprintf(f, a...)) }}
 	now := time.Now().UTC()
 	broken := connections(now, 1)
-	broken.Batch.End = broken.Batch.Start
+	broken.End = broken.Start
 	for range 3 {
 		if err := w.Write(context.Background(), broken); err != nil {
 			t.Error(err)

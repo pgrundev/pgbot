@@ -1,0 +1,90 @@
+[
+ {
+  "kind": "connection_saturation",
+  "key": "",
+  "episode": 1,
+  "severity": "critical",
+  "observed": 0.41237113402061853,
+  "resolved_reason": "recovered"
+ },
+ {
+  "kind": "deadlocks",
+  "key": "",
+  "episode": 1,
+  "severity": "warn",
+  "observed": 0,
+  "resolved_reason": "recovered"
+ },
+ {
+  "kind": "long_idle_transaction",
+  "key": "",
+  "episode": 1,
+  "severity": "warn",
+  "observed": 0,
+  "resolved_reason": "recovered"
+ },
+ {
+  "kind": "query_call_spike",
+  "key": "1002//true",
+  "episode": 1,
+  "severity": "info",
+  "observed": 1,
+  "resolved_reason": "recovered"
+ },
+ {
+  "kind": "query_regression",
+  "key": "1001//true",
+  "episode": 1,
+  "severity": "warn",
+  "observed": 1.0000000000000004,
+  "resolved_reason": "recovered"
+ },
+ {
+  "kind": "replication_lag",
+  "key": "",
+  "episode": 1,
+  "severity": "critical",
+  "observed": 1048576,
+  "resolved_reason": "recovered"
+ },
+ {
+  "kind": "source_unreachable",
+  "key": "",
+  "episode": 1,
+  "severity": "critical",
+  "observed": 0,
+  "resolved_reason": "recovered"
+ },
+ {
+  "kind": "sustained_blocking",
+  "key": "4100@1768474800000000",
+  "episode": 1,
+  "severity": "warn",
+  "observed": 0,
+  "resolved_reason": "recovered"
+ },
+ {
+  "kind": "sustained_blocking",
+  "key": "4100@1768474800000000",
+  "episode": 2,
+  "severity": "warn",
+  "observed": 0,
+  "resolved_reason": "recovered"
+ },
+ {
+  "kind": "sustained_blocking",
+  "key": "4100@1768474800000000",
+  "episode": 3,
+  "severity": "warn",
+  "observed": 45,
+  "resolved_reason": ""
+ },
+ {
+  "kind": "wal_spike",
+  "key": "wal_bytes",
+  "episode": 1,
+  "severity": "info",
+  "observed": 1,
+  "resolved_reason": "recovered"
+ }
+]
