@@ -1,0 +1,127 @@
+package history
+
+import (
+	"errors"
+	"math"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/pgrundev/pgbot/internal/telemetry"
+)
+
+// counted is a minute whose statement counters were read too.
+func counted(at time.Time, calls int64, ms float64) *telemetry.Batch {
+	b := minute(at, 1, 60)
+	b.Queries = []telemetry.QueryDelta{{QueryID: "7", TopLevel: true, Text: "SELECT ?", Calls: calls, TotalMS: ms}}
+	b.Metrics = append(b.Metrics, telemetry.Metric{Name: "pg_statement_calls", Kind: "delta", Unit: "calls",
+		At: at.Add(30 * time.Second), IntervalSeconds: 60, Value: float64(calls)})
+	return b
+}
+
+func TestWindows_neverClaimsTimeBeforeCollection(t *testing.T) {
+	now := t0.Add(25 * time.Minute)
+	s := open(t, filepath.Join(t.TempDir(), "h.db"), now, Limits{})
+	begin := t0.Add(20 * time.Second) // not on a minute
+	for i := range 24 {
+		at := begin.Add(time.Duration(i) * time.Minute)
+		if i == 4 || i == 5 { // the collector was stopped
+			continue
+		}
+		ms := 100.0
+		if i >= 14 {
+			ms = 900
+		}
+		write(t, s, counted(at, 10, ms))
+	}
+	base, cur, reason, err := s.Windows("f1", now, 10*time.Minute)
+	if err != nil || reason != "" {
+		t.Fatal(reason, err)
+	}
+	// Four times ten minutes were wanted; only what was collected is claimed.
+	if !base.From.Equal(begin) || !base.To.Equal(t0.Add(14*time.Minute)) || !cur.From.Equal(base.To) || !cur.To.Equal(begin.Add(24*time.Minute)) {
+		t.Errorf("baseline %v, current %v", base.Range, cur.Range)
+	}
+	if base.StatementSeconds != 720 || math.Abs(base.Coverage.CoveredSeconds-720) > 1e-9 || len(base.Gaps) != 1 || base.Gaps[0].To.Sub(base.Gaps[0].From) != 2*time.Minute {
+		t.Errorf("the gap is not visible: %+v %+v", base.Coverage, base.Gaps)
+	}
+	if q := base.Queries[0]; q.Calls != 120 || q.TotalMS != 1200 || q.Text != "SELECT ?" {
+		t.Errorf("baseline %+v", q)
+	}
+	if q := cur.Queries[0]; q.Calls != 100 || q.TotalMS != 9000 {
+		t.Errorf("current %+v", q)
+	}
+	if l := base.Load[0]; l.Samples != 12 || l.QueryID != "7" {
+		t.Errorf("load %+v", l)
+	}
+
+	for name, c := range map[string]struct {
+		now    time.Time
+		length time.Duration
+		want   string
+	}{
+		"too short a past": {now, 20 * time.Minute, "too late for a baseline"},
+		"stopped long ago": {now.Add(3 * time.Hour), 10 * time.Minute, "says nothing about now"},
+	} {
+		b, c2, reason, err := s.Windows("f1", c.now, c.length)
+		if err != nil || b != nil || c2 != nil || !strings.Contains(reason, c.want) {
+			t.Errorf("%s: %q %v", name, reason, err)
+		}
+	}
+	if _, _, _, err := s.Windows("other", now, time.Minute); !errors.Is(err, ErrNoHistory) {
+		t.Errorf("another database: %v", err)
+	}
+}
+
+func TestWindows_withoutStatementCounters(t *testing.T) {
+	now := t0.Add(30 * time.Minute)
+	s := open(t, filepath.Join(t.TempDir(), "h.db"), now, Limits{})
+	for i := range 30 {
+		b := minute(t0.Add(time.Duration(i)*time.Minute), 1, 60)
+		b.Queries = nil
+		write(t, s, b)
+	}
+	if _, _, reason, err := s.Windows("f1", now, 10*time.Minute); err != nil || !strings.Contains(reason, "no pg_stat_statements counters") {
+		t.Errorf("%q %v", reason, err)
+	}
+}
+
+// Old minutes are folded into hours; a window then starts on a whole hour, so
+// no hour is counted on both sides.
+func TestWindows_foldedHours(t *testing.T) {
+	now := t0.Add(5*time.Hour + 30*time.Minute)
+	s := open(t, filepath.Join(t.TempDir(), "h.db"), now, Limits{Detail: 2 * time.Hour})
+	total := int64(0)
+	for i := range 330 {
+		write(t, s, counted(t0.Add(time.Duration(i)*time.Minute), 1, 5))
+		total++
+	}
+	if err := s.Prune(); err != nil {
+		t.Fatal(err)
+	}
+	base, cur, reason, err := s.Windows("f1", now, 170*time.Minute)
+	if err != nil || reason != "" {
+		t.Fatal(reason, err)
+	}
+	if !base.To.Equal(t0.Add(2*time.Hour)) || !base.From.Equal(t0) || !cur.From.Equal(base.To) {
+		t.Errorf("%v %v", base.Range, cur.Range)
+	}
+	if n := base.Queries[0].Calls + cur.Queries[0].Calls; n != total || base.Queries[0].Calls != 120 {
+		t.Errorf("%d of %d calls, baseline %d", n, total, base.Queries[0].Calls)
+	}
+	if len(base.Gaps)+len(cur.Gaps) != 0 {
+		t.Errorf("hours look like gaps: %v %v", base.Gaps, cur.Gaps)
+	}
+}
+
+func TestOpenExisting_createsNothing(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "sub", "h.db")
+	if _, err := OpenExisting(path); !errors.Is(err, ErrNoHistory) {
+		t.Errorf("%v", err)
+	}
+	if _, err := os.Stat(filepath.Dir(path)); !os.IsNotExist(err) {
+		t.Error("reading created a directory")
+	}
+}

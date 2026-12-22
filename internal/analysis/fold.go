@@ -33,9 +33,15 @@ var always = []string{"index.missing", "query.more_calls", "query.slower_per_cal
 
 // Fold adds to an inspection the few strongest recommendations its findings do
 // not already tell, and the areas it could not see. A healthy database gets
-// neither. It needs c.Findings, and c.Baseline for comparisons.
-func Fold(c *model.Context) {
-	r := Analyze(Evidence{Snapshot: c, Previous: c.Baseline, Dismissed: c.Dismissed}, "all")
+// neither. It needs c.Findings. ev carries windows and plans of the local
+// history; without windows, c.Baseline is what queries are compared with.
+func Fold(c *model.Context, ev Evidence) {
+	ev.Snapshot, ev.Previous, ev.Dismissed = c, c.Baseline, c.Dismissed
+	r := Analyze(ev, "all")
+	c.QueryComparison = nil
+	if q := r.Comparison; q != nil && q.Baseline != nil && q.Source != "" {
+		c.QueryComparison = &model.ComparedPeriods{Source: q.Source, Baseline: model.Period(*q.Baseline), Current: model.Period(*q.Current)}
+	}
 	c.NotChecked = r.NotChecked
 	if slices.ContainsFunc(c.Findings, func(f model.Finding) bool { return f.ID == "pg_stat_statements_missing" }) {
 		c.NotChecked = slices.DeleteFunc(c.NotChecked, func(u model.Unchecked) bool { return u.Area == "query workload" })

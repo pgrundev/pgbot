@@ -12,6 +12,7 @@ import (
 	"github.com/pgrundev/pgbot/internal/conn"
 	"github.com/pgrundev/pgbot/internal/model"
 	"github.com/pgrundev/pgbot/internal/plan"
+	"github.com/pgrundev/pgbot/internal/telemetry"
 )
 
 // Thresholds of the query comparison.
@@ -58,7 +59,9 @@ type QuerySide struct {
 	BlksPerCall  float64 `json:"shared_blks_per_call"`
 	ReadsPerCall float64 `json:"shared_reads_per_call"`
 	TempPerCall  float64 `json:"temp_blks_per_call"`
+	Share        float64 `json:"share"`                // of the execution time of all listed queries
 	LockShare    float64 `json:"lock_share,omitempty"` // of this query's sampled session time
+	TopWait      string  `json:"top_wait,omitempty"`   // the wait most of that time went to; empty = none, or not sampled
 	sampled      bool
 	partial      bool
 	secs         float64
@@ -86,6 +89,7 @@ type QueryChange struct {
 
 // QueryComparison ranks every change by extra execution time.
 type QueryComparison struct {
+	Source      string         `json:"source,omitempty"` // monitor_history | inspect_runs
 	Baseline    *advice.Window `json:"baseline,omitempty"`
 	Current     *advice.Window `json:"current,omitempty"`
 	Unavailable string         `json:"unavailable,omitempty"`
@@ -105,6 +109,7 @@ func CompareQueries(pair *WindowPair, plans []*plan.Document) *QueryComparison {
 		return out
 	}
 	b, c := pair.Baseline, pair.Current
+	out.Source = pair.Source
 	window := func(w *QueryWindow) *advice.Window {
 		cov := roundSig(w.coverage())
 		return &advice.Window{From: w.From, To: w.To, Coverage: &cov}
@@ -174,14 +179,25 @@ func sides(w *QueryWindow) map[string]*QuerySide {
 	}
 	load, lock := map[string]float64{}, map[string]float64{}
 	samples := map[string]int{}
+	waits, all := map[string]map[string]float64{}, 0.0
 	for _, l := range w.Load {
 		load[l.QueryID] += l.Seconds
 		samples[l.QueryID] += l.Samples
+		if waits[l.QueryID] == nil {
+			waits[l.QueryID] = map[string]float64{}
+		}
+		waits[l.QueryID][waitLabel(l)] += l.Seconds
 		if l.WaitClass == "Lock" {
 			lock[l.QueryID] += l.Seconds
 		}
 	}
+	for _, s := range out {
+		all += s.TotalMS
+	}
 	for id, s := range out {
+		if all > 0 {
+			s.Share = roundSig(s.TotalMS / all)
+		}
 		if n := float64(s.Calls); n > 0 {
 			s.MeanMS, s.RowsPerCall = roundSig(s.TotalMS/n), roundSig(float64(s.rows)/n)
 			s.BlksPerCall, s.ReadsPerCall = roundSig(float64(s.hit+s.read)/n), roundSig(float64(s.read)/n)
@@ -191,9 +207,31 @@ func sides(w *QueryWindow) map[string]*QuerySide {
 		s.CallsPerSec = roundSig(float64(s.Calls) / secs)
 		if samples[id] >= 10 && load[id] > 0 {
 			s.sampled, s.LockShare = true, roundSig(lock[id]/load[id])
+			top := ""
+			for w, sec := range waits[id] {
+				if best := waits[id][top]; top == "" || sec > best || sec == best && w < top {
+					top = w
+				}
+			}
+			if top != noWait {
+				s.TopWait = top
+			}
 		}
 	}
 	return out
+}
+
+const noWait = "none"
+
+// waitLabel names a wait as pg_stat_activity does: class:event.
+func waitLabel(l telemetry.LoadSample) string {
+	if l.WaitClass == noWait || l.WaitClass == "" {
+		return noWait
+	}
+	if e := strings.TrimPrefix(l.WaitEvent, l.WaitClass+":"); e != "" {
+		return l.WaitClass + ":" + e
+	}
+	return l.WaitClass
 }
 
 func compareOne(id string, b, c *QuerySide, bw *QueryWindow) QueryChange {
@@ -343,6 +381,7 @@ func changeAdvice(ch QueryChange, cmpr *QueryComparison, windowMS float64) (advi
 		num("from more calls", ch.VolumeMS/1000, "s", model.ExactnessCumulative),
 		num("from slower calls", ch.LatencyMS/1000, "s", model.ExactnessCumulative),
 		versus("mean time per call", b.MeanMS, c.MeanMS, "ms", model.ExactnessCumulative),
+		versus("share of execution time", b.Share, c.Share, "ratio", model.ExactnessCumulative),
 		versus("calls per second", b.CallsPerSec, c.CallsPerSec, "calls/s", model.ExactnessCumulative),
 		versus("rows per call", b.RowsPerCall, c.RowsPerCall, "rows", model.ExactnessCumulative),
 		versus("blocks per call", b.BlksPerCall, c.BlksPerCall, "blocks", model.ExactnessCumulative))
@@ -351,6 +390,9 @@ func changeAdvice(ch QueryChange, cmpr *QueryComparison, windowMS float64) (advi
 	}
 	if c.sampled {
 		a.Evidence = append(a.Evidence, versus("share of time waiting on locks", b.LockShare, c.LockShare, "ratio", model.ExactnessSampled))
+	}
+	if b.TopWait != "" || c.TopWait != "" {
+		a.Evidence = append(a.Evidence, text("mostly waiting on", cmp.Or(b.TopWait, "nothing")+" -> "+cmp.Or(c.TopWait, "nothing")))
 	}
 	if ch.PlanFrom != "" {
 		a.Evidence = append(a.Evidence, text("plan structure", ch.PlanFrom+" -> "+ch.PlanTo))
@@ -395,11 +437,11 @@ func confidence(base float64, reasons int) float64 {
 
 func nextStep(causes []string) string {
 	if len(causes) == 0 {
-		return "Rows, blocks and spills per call did not move, so capture a plan (pgbot sql explain, or auto_explain) and check for lock waits and CPU pressure."
+		return "Rows, blocks and spills per call did not move. Look at a plan (pgbot sql explain, or auto_explain), lock waits and CPU pressure."
 	}
 	switch causes[0] {
 	case CausePlan:
-		return "The plan changed between the windows. Compare the two with pgbot plan diff, then check statistics and dropped indexes."
+		return "The plan changed between the windows. Check statistics and dropped indexes."
 	case CauseLocks:
 		return "The time goes to waiting on locks, not to execution. Find the blocking sessions; a new index or rewrite will not help."
 	case CauseSpill:

@@ -2,6 +2,7 @@ package render
 
 import (
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 
@@ -234,6 +235,11 @@ func renderAdvice(b *strings.Builder, st styler, c *model.Context, width int) {
 			}
 			for i, l := range wrapText(title, width-4) {
 				fmt.Fprintf(b, "%s %s\n", map[bool]string{true: st.info("●"), false: " "}[i == 0], l)
+			}
+		}
+		if q := c.QueryComparison; q != nil && slices.ContainsFunc(c.Advice, func(a model.AdviceRef) bool { return a.Advisor == "query" }) {
+			for _, l := range wrapText(comparisonLine(q.Source, q.Baseline, q.Current), width-4) {
+				fmt.Fprintf(b, "  %s\n", st.dim(l))
 			}
 		}
 		fmt.Fprintf(b, "%s\n\n", st.dim("  evidence, risk and SQL: pgbot advise --kind all"))

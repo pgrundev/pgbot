@@ -282,6 +282,9 @@
     },
     "QueryComparison": {
       "properties": {
+        "source": {
+          "type": "string"
+        },
         "baseline": {
           "$ref": "#/$defs/Window"
         },
@@ -336,8 +339,14 @@
         "temp_blks_per_call": {
           "type": "number"
         },
+        "share": {
+          "type": "number"
+        },
         "lock_share": {
           "type": "number"
+        },
+        "top_wait": {
+          "type": "string"
         }
       },
       "additionalProperties": false,
@@ -350,7 +359,8 @@
         "rows_per_call",
         "shared_blks_per_call",
         "shared_reads_per_call",
-        "temp_blks_per_call"
+        "temp_blks_per_call",
+        "share"
       ]
     },
     "Report": {

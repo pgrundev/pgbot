@@ -28,8 +28,15 @@ type QueryWindow struct {
 	Weak []string `json:"weak,omitempty"`
 }
 
+// Where the two windows of a comparison came from.
+const (
+	SourceHistory  = "monitor_history" // `pgbot monitor run`
+	SourceInspects = "inspect_runs"    // stored `pgbot inspect` snapshots
+)
+
 // WindowPair is the comparison: baseline first, then the period in question.
 type WindowPair struct {
+	Source   string       `json:"source,omitempty"` // monitor_history | inspect_runs
 	Baseline *QueryWindow `json:"baseline,omitempty"`
 	Current  *QueryWindow `json:"current,omitempty"`
 	// Unavailable says why there is nothing to compare.
@@ -42,6 +49,9 @@ func (p *WindowPair) validate() error {
 	}
 	if p.Baseline == nil || p.Current == nil {
 		return errors.New("baseline and current are both required")
+	}
+	if p.Source != "" && p.Source != SourceHistory && p.Source != SourceInspects {
+		return errors.New("unknown source")
 	}
 	for name, w := range map[string]*QueryWindow{"baseline": p.Baseline, "current": p.Current} {
 		if !w.To.After(w.From) {
@@ -99,7 +109,7 @@ func WindowsFromSnapshots(older, prev, now *model.Context) *WindowPair {
 	}
 	cur := deltaWindow(prev, now)
 	if older != nil && has(older) && resetBetween(older, prev) == "" {
-		return &WindowPair{Baseline: deltaWindow(older, prev), Current: cur}
+		return &WindowPair{Source: SourceInspects, Baseline: deltaWindow(older, prev), Current: cur}
 	}
 	from := prev.CollectedAt
 	if w := statsWindow(prev); w != nil {
@@ -117,7 +127,7 @@ func WindowsFromSnapshots(older, prev, now *model.Context) *WindowPair {
 		base.Queries = append(base.Queries, delta(model.QueryStat{}, q))
 	}
 	base.Weak = append(base.Weak, "the baseline is an average since statistics began, so older behaviour weighs in")
-	return &WindowPair{Baseline: base, Current: cur}
+	return &WindowPair{Source: SourceInspects, Baseline: base, Current: cur}
 }
 
 func resetBetween(a, b *model.Context) string {
@@ -227,4 +237,10 @@ func (w *QueryWindow) queries() []telemetry.QueryDelta {
 		return nil
 	}
 	return w.Queries
+}
+
+// Observed reports whether at least half of both periods was seen.
+func (p *WindowPair) Observed() bool {
+	return p != nil && p.Baseline != nil && p.Current != nil &&
+		p.Baseline.coverage() >= minCoverage && p.Current.coverage() >= minCoverage
 }

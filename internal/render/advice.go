@@ -33,8 +33,9 @@ func Analysis(w io.Writer, r *analysis.Report, color bool, width int) error {
 		fmt.Fprintf(&b, "%s\n", st.dim(fmt.Sprintf("%d dismissed recommendation(s) not shown; pgbot advise list --all has them", dismissed)))
 	}
 	if q := r.Comparison; q != nil && q.Baseline != nil {
-		fmt.Fprintf(&b, "%s\n", st.dim(fmt.Sprintf("compared %s to %s with the baseline from %s",
-			q.Current.From.Format("01-02 15:04"), q.Current.To.Format("01-02 15:04 MST"), q.Baseline.From.Format("01-02 15:04"))))
+		for _, l := range wrapText(comparisonLine(q.Source, model.Period(*q.Baseline), model.Period(*q.Current)), width-2) {
+			fmt.Fprintf(&b, "%s\n", st.dim(l))
+		}
 	}
 	for _, n := range r.Notes {
 		for _, l := range wrapText(n, width-2) {
@@ -119,6 +120,20 @@ func evidenceLine(e advice.Evidence) string {
 		s += " (estimate)"
 	}
 	return s
+}
+
+// comparisonLine names the source and both periods, with how much of each was
+// observed when that is less than all.
+func comparisonLine(source string, base, cur model.Period) string {
+	seen := func(p model.Period) string {
+		s := p.From.UTC().Format("01-02 15:04") + " to " + p.To.UTC().Format("01-02 15:04 MST")
+		if p.Coverage != nil && *p.Coverage < 0.995 {
+			s += fmt.Sprintf(" (%.0f%% observed)", *p.Coverage*100)
+		}
+		return s
+	}
+	from := map[string]string{analysis.SourceHistory: " from the monitor history", analysis.SourceInspects: " from stored inspect runs"}[source]
+	return "queries compared" + from + ": " + seen(cur) + ", baseline " + seen(base)
 }
 
 func quantity(v float64, unit string) string {

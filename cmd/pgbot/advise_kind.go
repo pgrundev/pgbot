@@ -25,6 +25,7 @@ type deepFlags struct {
 	kind      string
 	noStore   bool
 	storePath string
+	history   string
 	since     time.Duration
 	config    string
 	// readHistory uses local history without adding to it (MCP). It implies noStore.
@@ -34,14 +35,15 @@ type deepFlags struct {
 func (d *deepFlags) register(cmd *cobra.Command) {
 	fl := cmd.Flags()
 	fl.StringVar(&d.kind, "kind", "", "run the wider advisors: "+strings.Join(analysis.Kinds, "|"))
-	fl.BoolVar(&d.noStore, "no-store", false, "with --kind: do not read or write local history (no comparison, no states)")
+	fl.BoolVar(&d.noStore, "no-store", false, "with --kind: do not read or write the local store, nor read the monitor history (no comparison, no states)")
 	fl.StringVar(&d.storePath, "store", "", "with --kind: baseline DB path (default: XDG state dir)")
-	fl.DurationVar(&d.since, "since", 15*time.Minute, "with --kind: compare with the latest run at least this old")
+	fl.StringVar(&d.history, "history", "", "with --kind: history file of `pgbot monitor run` (default ~/.local/state/pgbot/history.db)")
+	fl.DurationVar(&d.since, "since", 15*time.Minute, "with --kind: how long the recent period is that queries are judged on; the time before it is the baseline")
 	fl.StringVar(&d.config, "config", "", "with --kind: path to .pgbot.toml")
 }
 
 func (d *deepFlags) changed(cmd *cobra.Command) string {
-	for _, name := range []string{"no-store", "store", "since", "config"} {
+	for _, name := range []string{"no-store", "store", "history", "since", "config"} {
 		if cmd.Flags().Changed(name) {
 			return name
 		}
@@ -73,7 +75,7 @@ func runAdviseKind(cmd *cobra.Command, args []string, f adviseFlags) error {
 // runs the advisors. Shared by the command and the MCP `advise` tool.
 func adviseKind(ctx context.Context, connString string, f adviseFlags) (*analysis.Report, error) {
 	c, _, err := gather(ctx, connString, inspectFlags{interval: time.Second, timeout: f.timeout,
-		noStore: f.deep.noStore, storePath: f.deep.storePath, config: f.deep.config})
+		noStore: f.deep.noStore, storePath: f.deep.storePath, config: f.deep.config, noHistory: true})
 	if err != nil {
 		return nil, err
 	}
@@ -103,8 +105,14 @@ func adviseKind(ctx context.Context, connString string, f adviseFlags) (*analysi
 		return nil, fmt.Errorf("local store: %w (use --no-store to run without history)", err)
 	}
 	defer st.Close()
-	if ev.Windows, err = storedWindows(st, c, f.deep.since); err != nil {
+	stored, err := storedWindows(st, c, f.deep.since)
+	if err != nil {
 		return nil, err
+	}
+	collected := readHistoryWindows(f.deep.history, c, f.deep.since, stored)
+	ev.Windows = collected.windows
+	if collected.note != "" && (f.deep.kind == "all" || f.deep.kind == advice.AdvisorQuery) {
+		notes = append(notes, "query: "+collected.note)
 	}
 	if ev.Plans, err = st.PlansFor(c.Fingerprint); err != nil {
 		return nil, err

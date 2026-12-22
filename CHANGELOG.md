@@ -34,6 +34,9 @@ separately by `model.SchemaVersion` (currently 1.7.0).
   before anything is stored.
 - `pgbot workbook` records one query's optimization in one file.
 - `pgbot verify request|result` exchange files with an external test runner.
+- `inspect` and `advise --kind query` compare periods of the `pgbot monitor run`
+  history when there is one, say so, and state how much of each period was
+  observed. `--no-store` reads no history; `--history` names another file.
 - `pgbot prompt` writes a review brief for a recommendation or finding, without AI.
 - `pgbot inspect` shows the strongest recommendations its findings do not already
   tell, and a NOT CHECKED list with the missing privilege and the next command.

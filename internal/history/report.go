@@ -674,20 +674,8 @@ func (s *Store) queries(o Options, r *Report) error {
 	}
 	rows.Close()
 
-	texts := map[string]string{}
-	rows, err = s.db.Query(`SELECT query_id, text FROM query_text WHERE target = ?`, o.Target)
+	texts, err := s.queryTexts(o.Target)
 	if err != nil {
-		return err
-	}
-	defer rows.Close()
-	for rows.Next() {
-		var id, text string
-		if err := rows.Scan(&id, &text); err != nil {
-			return err
-		}
-		texts[id] = text
-	}
-	if err := rows.Err(); err != nil {
 		return err
 	}
 

@@ -57,7 +57,11 @@ func computeFindings(c *model.Context, f inspectFlags) error {
 
 	// The strongest advice no finding already tells, and what could not be seen.
 	if !f.schemaProfile() {
-		analysis.Fold(c)
+		var ev analysis.Evidence
+		if !f.noStore && !f.noHistory {
+			ev = historyEvidence(f, c)
+		}
+		analysis.Fold(c, ev)
 	}
 
 	// --fail-on-new: mark findings already in the base report as preexisting, so

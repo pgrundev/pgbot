@@ -312,6 +312,26 @@
         "actual_version"
       ]
     },
+    "ComparedPeriods": {
+      "properties": {
+        "source": {
+          "type": "string"
+        },
+        "baseline": {
+          "$ref": "#/$defs/Period"
+        },
+        "current": {
+          "$ref": "#/$defs/Period"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "source",
+        "baseline",
+        "current"
+      ]
+    },
     "ConnGroup": {
       "properties": {
         "app_name": {
@@ -440,6 +460,9 @@
             "$ref": "#/$defs/AdviceRef"
           },
           "type": "array"
+        },
+        "query_comparison": {
+          "$ref": "#/$defs/ComparedPeriods"
         },
         "not_checked": {
           "items": {
@@ -1104,6 +1127,27 @@
         "live_tuples",
         "seq_scans",
         "index_scans"
+      ]
+    },
+    "Period": {
+      "properties": {
+        "from": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "to": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "coverage": {
+          "type": "number"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "from",
+        "to"
       ]
     },
     "Progress": {

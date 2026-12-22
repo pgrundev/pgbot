@@ -46,6 +46,21 @@ skipped are counted. On a serverless database, regular polling keeps the compute
   as existing.
 - WAL, checkpoints, archiving and replication belong to the whole instance.
 
+## What it adds to `inspect` and `advise`
+
+When a history exists for the target, `pgbot inspect` and `pgbot advise --kind query`
+compare the last 15 minutes with up to an hour before them: calls, time per call, share
+of execution time, and what each query waited for. `--since` changes the length for
+`advise`; the baseline is up to four times as long.
+
+- The output names the source (`monitor_history` or `inspect_runs`), both periods and how
+  much of each was observed. Rates divide by the time in which counters were read.
+- A period never begins before collection did. With too little before the recent period,
+  or a history that ended long ago, stored inspect runs are compared and the reason is
+  given.
+- Stored inspect runs are also used when the history missed more than half of a period.
+- `--no-store` reads neither. `--history FILE` names another file.
+
 ## Server logs and plans
 
 Off by default. The collector follows a log on the same machine, or reads it through the

@@ -69,6 +69,9 @@ type Context struct {
 	// Advice are the few strongest recommendations not already told by a finding;
 	// `pgbot advise --kind all` has every one in full.
 	Advice []AdviceRef `json:"advice,omitempty"`
+	// QueryComparison names the two periods the query advice compared, and where
+	// they came from; absent when there was nothing to compare.
+	QueryComparison *ComparedPeriods `json:"query_comparison,omitempty"`
 	// NotChecked names what this run could not see and what would add it.
 	NotChecked []Unchecked `json:"not_checked,omitempty"`
 	// ConfigWarnings are non-fatal problems in the loaded .pgbot.toml — an unknown
@@ -766,6 +769,20 @@ type AdviceRef struct {
 	QueryID    string  `json:"query_id,omitempty"`
 	Basis      string  `json:"basis"`
 	Confidence float64 `json:"confidence"`
+}
+
+// ComparedPeriods are the two periods behind a query comparison.
+type ComparedPeriods struct {
+	Source   string `json:"source"` // monitor_history | inspect_runs
+	Baseline Period `json:"baseline"`
+	Current  Period `json:"current"`
+}
+
+// Period is a half-open UTC interval and how much of it was observed (0..1).
+type Period struct {
+	From     time.Time `json:"from"`
+	To       time.Time `json:"to"`
+	Coverage *float64  `json:"coverage,omitempty"`
 }
 
 // Unchecked is one area with no evidence — which is not the same as healthy.

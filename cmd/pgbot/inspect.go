@@ -31,6 +31,8 @@ type inspectFlags struct {
 	interval     time.Duration
 	noColor      bool
 	noStore      bool
+	noHistory    bool   // do not read the monitor history either way; --no-store implies it
+	historyPath  string // history of `pgbot monitor run` ("" = default place)
 	storePath    string
 	rawQueries   bool
 	strictPooler bool
@@ -70,7 +72,8 @@ func newInspectCmd() *cobra.Command {
 	fl.BoolVar(&f.json, "json", false, "emit the versioned Context as JSON (the agent/script contract)")
 	fl.DurationVar(&f.interval, "interval", time.Second, "gap between the two counter samples (min 500ms)")
 	fl.BoolVar(&f.noColor, "no-color", false, "disable ANSI color")
-	fl.BoolVar(&f.noStore, "no-store", false, "do not read or write the local baseline store")
+	fl.BoolVar(&f.noStore, "no-store", false, "do not read or write the local baseline store, nor read the monitor history")
+	fl.StringVar(&f.historyPath, "history", "", "history file of `pgbot monitor run` to compare queries with (default ~/.local/state/pgbot/history.db)")
 	fl.StringVar(&f.storePath, "store", "", "baseline DB path (default: XDG state dir)")
 	fl.BoolVar(&f.rawQueries, "raw-query-text", false, "keep raw pg_stat_activity query text (never sent anywhere; PII risk)")
 	fl.BoolVar(&f.strictPooler, "strict-pooler", false, "refuse (exit 3) if connected through a transaction pooler; default proceeds since rates stay correct")
