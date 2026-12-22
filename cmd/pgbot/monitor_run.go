@@ -19,6 +19,7 @@ import (
 	"github.com/pgrundev/pgbot/internal/history"
 	"github.com/pgrundev/pgbot/internal/host"
 	"github.com/pgrundev/pgbot/internal/monitor"
+	"github.com/pgrundev/pgbot/internal/push"
 	"github.com/pgrundev/pgbot/internal/sampler"
 	"github.com/pgrundev/pgbot/internal/store"
 	"github.com/pgrundev/pgbot/internal/telemetry"
@@ -48,6 +49,8 @@ type collectorFlags struct {
 	host            string
 	hostTarget      string
 	hostPaths       host.Paths
+	push            push.Config
+	spoolMB         int64
 }
 
 func (f *collectorFlags) register(fl *pflag.FlagSet) {
@@ -71,6 +74,12 @@ func (f *collectorFlags) register(fl *pflag.FlagSet) {
 	fl.StringVar(&f.hostTarget, "host-target", "", "the target that runs on that machine (fingerprint shown by check-config); required with --host")
 	fl.StringVar(&f.hostPaths.Data, "host-data-dir", "", "data directory on that machine, to watch its free space")
 	fl.StringVar(&f.hostPaths.WAL, "host-wal-dir", "", "WAL directory on that machine, when it is a separate filesystem")
+	fl.StringVar(&f.push.Base, "push", "", "also send every batch to this address (https, off by default); the token comes from $PGBOT_PUSH_TOKEN or --push-token-file")
+	fl.StringVar(&f.push.TokenFile, "push-token-file", "", "file holding the push token, readable by its owner only; it may be replaced while running")
+	fl.StringVar(&f.push.CAFile, "push-ca-file", "", "PEM file with an additional certificate authority for --push")
+	fl.StringVar(&f.push.Dir, "spool", "", "where batches wait for --push (default ~/.local/state/pgbot/spool)")
+	fl.Int64Var(&f.spoolMB, "spool-max-disk", 256, "spool size limit in MB; the oldest batches go first")
+	fl.DurationVar(&f.push.MaxAge, "spool-max-age", 24*time.Hour, "discard batches that could not be sent for this long")
 	fl.BoolVar(&f.quiet, "quiet", false, "log only problems to stderr")
 }
 
@@ -205,8 +214,8 @@ func runCollector(ctx context.Context, connString string, f collectorFlags) erro
 	if err != nil {
 		return err
 	}
-	if f.noHistory && !f.ndjson {
-		return usageErrf("--no-history leaves nowhere to put the samples; add --ndjson")
+	if f.noHistory && !f.ndjson && f.push.Base == "" {
+		return usageErrf("--no-history leaves nowhere to put the samples; add --ndjson or --push")
 	}
 	var logMu sync.Mutex
 	logf := func(format string, a ...any) {
@@ -270,10 +279,20 @@ func runCollector(ctx context.Context, connString string, f collectorFlags) erro
 	if err != nil {
 		return err
 	}
+	pusher, err := f.pusher(logf)
+	if err != nil {
+		return err
+	}
+	if pusher != nil {
+		cfg.Sinks = append(cfg.Sinks, pusher)
+	}
 	tracker := sampler.NewTracker(sampler.Status{CollectorID: cfg.CollectorID, Version: version, Mode: mode})
 	cfg.OnBatch = tracker.Batch
 	var unlock func()
 	defer func() {
+		if pusher != nil {
+			pusher.Close(5 * time.Second)
+		}
 		if unlock != nil {
 			tracker.Stop()
 			unlock()
@@ -293,6 +312,12 @@ func runCollector(ctx context.Context, connString string, f collectorFlags) erro
 			return fmt.Errorf("collector lock: %w", err)
 		}
 		unlock = u
+		if pusher != nil {
+			if err := pusher.Start(t.Fingerprint); err != nil {
+				return fmt.Errorf("spool: %w", err)
+			}
+			tracker.PushStatus = func() any { return pusher.Status() }
+		}
 		tracker.File(filepath.Join(stateDir, "collector-"+t.Fingerprint+".json"), t)
 		return nil
 	}
@@ -339,6 +364,30 @@ func runCollector(ctx context.Context, connString string, f collectorFlags) erro
 	}
 	info("stopped; the last samples are saved")
 	return nil
+}
+
+// pusher sets up --push, or returns nil when it is not wanted.
+func (f *collectorFlags) pusher(logf func(string, ...any)) (*push.Pusher, error) {
+	c := f.push
+	if c.Base == "" {
+		if c.TokenFile != "" || c.CAFile != "" || c.Dir != "" {
+			return nil, usageErrf("--push-token-file, --push-ca-file and --spool need --push")
+		}
+		return nil, nil
+	}
+	c.Token, c.MaxBytes, c.Version, c.Logf = os.Getenv("PGBOT_PUSH_TOKEN"), f.spoolMB<<20, version, logf
+	if c.Dir == "" {
+		dir, err := collectorStateDir()
+		if err != nil {
+			return nil, err
+		}
+		c.Dir = filepath.Join(dir, "spool")
+	}
+	p, err := push.New(c)
+	if err != nil {
+		return nil, usageErrf("--push: %v", err)
+	}
+	return p, nil
 }
 
 // hostSource opens --host. The operator names the target the machine belongs to;

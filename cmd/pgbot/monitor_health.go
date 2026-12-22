@@ -8,12 +8,14 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync/atomic"
 	"time"
 
 	"github.com/pgrundev/pgbot/internal/conn"
 	"github.com/pgrundev/pgbot/internal/history"
 	"github.com/pgrundev/pgbot/internal/pglog"
+	"github.com/pgrundev/pgbot/internal/push"
 	"github.com/pgrundev/pgbot/internal/render"
 	"github.com/pgrundev/pgbot/internal/sampler"
 	"github.com/pgrundev/pgbot/internal/telemetry"
@@ -88,6 +90,9 @@ func printCollectorHealth(w io.Writer, all []sampler.Status, target string, json
 					fmt.Fprintf(w, "  %s: %s (%s)\n", c.Name, c.Status, c.Reason)
 				}
 			}
+			if len(e.Push) > 0 {
+				printPushHealth(w, e.Push)
+			}
 			if e.LastSinkError != "" {
 				fmt.Fprintf(w, "  last write failed: %s\n", e.LastSinkError)
 			}
@@ -97,6 +102,31 @@ func printCollectorHealth(w io.Writer, all []sampler.Status, target string, json
 		return fmt.Errorf("%d of %d collectors need attention", bad, len(entries))
 	}
 	return nil
+}
+
+// printPushHealth shows the outbound queue. A receiver that refuses batches does
+// not make the collector unhealthy: restarting it would not help, and local
+// history goes on.
+func printPushHealth(w io.Writer, raw json.RawMessage) {
+	var p push.Status
+	if json.Unmarshal(raw, &p) != nil {
+		return
+	}
+	fmt.Fprintf(w, "  push to %s: %s", p.Endpoint, strings.ReplaceAll(p.State, "_", " "))
+	if p.LastError != "" {
+		fmt.Fprintf(w, " (%s)", p.LastError)
+	}
+	fmt.Fprintf(w, " · sent %d, waiting %d", p.Sent, p.Waiting)
+	if p.Oldest != nil {
+		fmt.Fprintf(w, " since %s", p.Oldest.Format(time.RFC3339))
+	}
+	if p.Rejected > 0 {
+		fmt.Fprintf(w, " · %d refused for good (last: %s)", p.Rejected, p.LastRejected)
+	}
+	if p.Dropped > 0 {
+		fmt.Fprintf(w, " · %d dropped by the spool limits", p.Dropped)
+	}
+	fmt.Fprintln(w)
 }
 
 func newMonitorCheckConfigCmd() *cobra.Command {
@@ -143,8 +173,8 @@ func checkCollector(ctx context.Context, w io.Writer, connString string, f colle
 	line(true, "pace", fmt.Sprintf("%s: activity %s, throughput %s, statements %s, relations %s, inspect %s", mode,
 		c.Activity, c.Throughput, c.Statements, c.Relations, c.Inspect))
 	switch {
-	case f.noHistory && !f.ndjson:
-		line(false, "output", "--no-history needs --ndjson")
+	case f.noHistory && !f.ndjson && f.push.Base == "":
+		line(false, "output", "--no-history needs --ndjson or --push")
 	case f.noHistory:
 		line(true, "history", "off")
 	default:
@@ -159,6 +189,11 @@ func checkCollector(ctx context.Context, w io.Writer, connString string, f colle
 		} else {
 			line(true, "history", fmt.Sprintf("%s (detail %s, total %s, at most %d MB)", path, f.detailRetention, f.retention, f.maxDiskMB))
 		}
+	}
+	if p, err := f.pusher(func(string, ...any) {}); err != nil {
+		line(false, "push", err.Error())
+	} else if p != nil {
+		line(true, "push", "address and token look valid; nothing was sent to "+p.Status().Endpoint)
 	}
 	if f.listen != "" {
 		line(sampler.IsLoopback(f.listen), "listen", f.listen+" (loopback only)")

@@ -1,9 +1,11 @@
 package sampler_test
 
 import (
+	"compress/gzip"
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -13,6 +15,7 @@ import (
 
 	"github.com/pgrundev/pgbot/internal/conn"
 	"github.com/pgrundev/pgbot/internal/history"
+	"github.com/pgrundev/pgbot/internal/push"
 	"github.com/pgrundev/pgbot/internal/sampler"
 	"github.com/pgrundev/pgbot/internal/telemetry"
 	"github.com/pgrundev/pggo"
@@ -126,7 +129,16 @@ func TestIntegration_collectsOneDatabasePrivately(t *testing.T) {
 		t.Fatal(err)
 	}
 	cap := &capture{}
-	stop := start(t, dsn("pgbot_mt_ro", "pgbot_mt_a"), hist, cap)
+	// The receiver is down, so that every batch stays in the spool.
+	spool := filepath.Join(dir, "spool")
+	out, err := push.New(push.Config{Base: "http://127.0.0.1:1", Token: "canary-a-token", Dir: spool, MaxBytes: 1 << 20, MaxAge: time.Hour, Logf: t.Logf})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := out.Start("fp"); err != nil {
+		t.Fatal(err)
+	}
+	stop := start(t, dsn("pgbot_mt_ro", "pgbot_mt_a"), hist, cap, out)
 	time.Sleep(1500 * time.Millisecond)
 
 	ctx := context.Background()
@@ -202,24 +214,45 @@ func TestIntegration_collectsOneDatabasePrivately(t *testing.T) {
 	}
 
 	report, _ := json.Marshal(r)
-	out := map[string][]byte{"history": report}
+	docs := map[string][]byte{"history": report}
 	for i, b := range cap.bs {
 		if err := b.Validate(); err != nil {
 			t.Errorf("batch %d: %v", i, err)
 		}
 		raw, _ := json.Marshal(b)
-		out["ndjson"] = append(out["ndjson"], raw...)
+		docs["ndjson"] = append(docs["ndjson"], raw...)
 	}
 	hist.Close()
-	files, _ := filepath.Glob(filepath.Join(dir, "*"))
+	files, _ := filepath.Glob(filepath.Join(dir, "history.db*"))
 	for _, f := range files {
 		raw, err := os.ReadFile(f)
 		if err != nil {
 			t.Fatal(err)
 		}
-		out[filepath.Base(f)] = raw
+		docs[filepath.Base(f)] = raw
 	}
-	for name, raw := range out {
+	out.Close(0)
+	waiting, _ := filepath.Glob(filepath.Join(spool, "fp", "*.gz"))
+	for _, f := range waiting {
+		z, err := os.Open(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		r, err := gzip.NewReader(z)
+		if err != nil {
+			t.Fatal(err)
+		}
+		raw, err := io.ReadAll(r)
+		if err != nil {
+			t.Fatal(err)
+		}
+		docs["spool"] = append(docs["spool"], raw...)
+		z.Close()
+	}
+	if len(docs["spool"]) == 0 {
+		t.Error("the spool is empty: the check would prove nothing")
+	}
+	for name, raw := range docs {
 		if len(raw) == 0 && !strings.Contains(name, "-") {
 			t.Errorf("%s is empty: the check would prove nothing", name)
 		}

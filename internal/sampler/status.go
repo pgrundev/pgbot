@@ -35,7 +35,7 @@ type Status struct {
 	FailedPolls   int64                       `json:"failed_polls"`
 	DroppedItems  int64                       `json:"dropped_items"`
 	Collectors    []telemetry.CollectorStatus `json:"collectors,omitempty"`
-	Push          any                         `json:"push,omitempty"`
+	Push          json.RawMessage             `json:"push,omitempty"` // push.Status
 }
 
 // StaleAfter is how long a live collector may go without finishing a batch.
@@ -125,7 +125,7 @@ func (t *Tracker) Snapshot() Status {
 func (t *Tracker) current() Status {
 	s := t.s
 	if t.PushStatus != nil {
-		s.Push = t.PushStatus()
+		s.Push, _ = json.Marshal(t.PushStatus()) // a plain struct
 	}
 	return s
 }
