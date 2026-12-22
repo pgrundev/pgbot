@@ -4,7 +4,10 @@
 // stable (encoding/json preserves struct order) so --json diffs cleanly.
 package model
 
-import "time"
+import (
+	"regexp"
+	"time"
+)
 
 // Exactness labels tell a consumer how much to trust a section's numbers.
 const (
@@ -919,3 +922,10 @@ type Delta struct {
 	FirstObserved *time.Time `json:"first_observed,omitempty"`
 	Note          string     `json:"note,omitempty"`
 }
+
+var rePlaceholder = regexp.MustCompile(`^\[(?:role|application|address|transaction) \d+\]$`)
+
+// IsPlaceholder reports whether a name was replaced before the document left the
+// machine it was made on (see internal/mask). It means nothing outside this
+// document, so advice must say how to find the real name instead of using it.
+func IsPlaceholder(name string) bool { return rePlaceholder.MatchString(name) }

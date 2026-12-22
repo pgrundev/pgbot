@@ -470,7 +470,7 @@ func collectorInspect(ctx context.Context, connString string, f collectorFlags) 
 	}
 	defer t.Close()
 	// The collector samples waits all the time; the inspection need not.
-	c, _, _, err := collectAndAnalyze(ctx, t, inspectFlags{interval: time.Second, ashHz: 0, timeout: 50 * time.Second,
+	c, _, _, err := collectAndAnalyze(ctx, t, inspectFlags{masked: true, interval: time.Second, ashHz: 0, timeout: 50 * time.Second,
 		profile: "full", failOn: "none", noStore: f.noStore, storePath: f.storePath, noHistory: f.noHistory, historyPath: f.history})
 	if err != nil {
 		return nil, err

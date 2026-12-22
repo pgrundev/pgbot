@@ -22,6 +22,16 @@ or the base report. The new failures are real.
   the base report again to compare exactly.
 
 ### Fixed
+- The periodic inspection inside the batches of `monitor run` (`--push`, `--ndjson`, the
+  spool and `history.db`) held role names, application names, standby addresses, constants
+  of index and constraint definitions, and setting values such as `primary_conninfo`. They
+  are now numbered or left out, as `docs/monitor-run.md` promises. Role names and unquoted
+  setting values are also removed from utility statements (`GRANT`, `SET ROLE`). What an
+  older collector has already written to a history file or its spool, or sent, is not
+  cleaned: delete it there if it matters. `inspect` and `activity` still show everything
+  to the person at the terminal, and `inspect` keeps its own comparison file unchanged.
+- `pgbot analyze --stdin` applies the same rules to the document it reads, so its answer
+  holds no such value even when an older collector sent it.
 - `vacuum_horizon_blocked` no longer blames a logical slot that holds only `catalog_xmin`
   for dead rows in user tables. It names the holder that does block them; if there is
   none, it is an `info` about the system catalogs. Near the wraparound limit it stays

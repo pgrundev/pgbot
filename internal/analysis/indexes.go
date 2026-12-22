@@ -3,6 +3,7 @@ package analysis
 import (
 	"cmp"
 	"fmt"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -575,6 +576,10 @@ func overlapAdvice(c *model.Context, a, b model.IndexDetail, same bool) advice.A
 	return ad
 }
 
+// reMasked finds the numbered placeholders internal/mask puts in place of
+// constants. PostgreSQL never prints a parameter in an index definition.
+var reMasked = regexp.MustCompile(`\$\d`)
+
 // dropIndex fills the statement, its cautions and the exact way back.
 func dropIndex(c *model.Context, a *advice.Advice, ix model.IndexDetail) {
 	a.SQL = fmt.Sprintf("DROP INDEX CONCURRENTLY %s;", quoted(ix.Schema, ix.Name))
@@ -586,6 +591,11 @@ func dropIndex(c *model.Context, a *advice.Advice, ix model.IndexDetail) {
 		a.Action = "Confirm nothing outside these statistics needs it, then drop it in a quiet moment."
 		a.Risks = append(a.Risks, "a partitioned index cannot be dropped CONCURRENTLY: the statement blocks reads and writes of the table and its partitions until it commits")
 		a.Limitations = append(a.Limitations, "size and scans are counted on the partitions, not here")
+	}
+	if reMasked.MatchString(ix.Definition) {
+		a.Rollback = "-- Before dropping it, save what this prints. It is the statement that builds the index again:\n" +
+			"SELECT pg_get_indexdef(" + "'" + strings.ReplaceAll(quoted(ix.Schema, ix.Name), "'", "''") + "'::regclass);"
+		a.Limitations = append(a.Limitations, "the constants in its definition are not in this report; $1, $2, ... stand for them")
 	}
 	a.Risks = append(a.Risks, "queries that chose it will be planned again, and rebuilding a large index takes time")
 	a.Verify = advice.Verify{Eligible: true, Kind: "drop_index", Reason: "a branch shows the affected queries still plan well, not that no other query needs it"}

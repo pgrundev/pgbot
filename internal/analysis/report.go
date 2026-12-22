@@ -14,6 +14,7 @@ import (
 	"github.com/pgrundev/pgbot/internal/conn"
 	"github.com/pgrundev/pgbot/internal/diff"
 	"github.com/pgrundev/pgbot/internal/findings"
+	"github.com/pgrundev/pgbot/internal/mask"
 	"github.com/pgrundev/pgbot/internal/model"
 	"github.com/pgrundev/pgbot/internal/plan"
 	"github.com/pgrundev/pgbot/internal/telemetry"
@@ -135,36 +136,16 @@ func ReadInput(r io.Reader) (*Input, Evidence, error) {
 	if in.QueryWindows != nil {
 		for _, w := range []*QueryWindow{in.QueryWindows.Baseline, in.QueryWindows.Current} {
 			for i := range w.queries() {
-				w.Queries[i].Text = conn.ScrubQueryText(w.Queries[i].Text)
+				w.Queries[i].Text = conn.ScrubStatement(w.Queries[i].Text)
 			}
 		}
 	}
-	scrub(in.Snapshot)
-	scrub(in.PreviousSnapshot)
+	// A collector older than internal/mask sent names and constants. Nothing of
+	// them may reach the output.
+	in.Snapshot.Baseline = in.PreviousSnapshot
+	mask.Context(in.Snapshot)
+	in.Snapshot.Baseline = nil
 	return &in, ev, nil
-}
-
-// scrub re-applies text redaction, so a client that skipped it leaks nothing
-// through the analysis output.
-func scrub(c *model.Context) {
-	if c == nil {
-		return
-	}
-	if c.Queries != nil {
-		for i := range c.Queries.Top {
-			c.Queries.Top[i].Query = conn.ScrubQueryText(c.Queries.Top[i].Query)
-		}
-	}
-	if c.WaitProfile != nil {
-		for i := range c.WaitProfile.ByQuery {
-			c.WaitProfile.ByQuery[i].SampleText = conn.ScrubQueryText(c.WaitProfile.ByQuery[i].SampleText)
-		}
-	}
-	if c.Locks != nil {
-		for i := range c.Locks.Chains {
-			c.Locks.Chains[i].BlockedQuery = conn.ScrubQueryText(c.Locks.Chains[i].BlockedQuery)
-		}
-	}
 }
 
 func major(v string) string {

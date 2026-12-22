@@ -216,6 +216,9 @@ func CleanExpr(s string) string {
 	return "?"
 }
 
+// cleanStatement is CleanExpr for a whole statement, which can also name roles.
+func cleanStatement(s string) string { return CleanExpr(conn.ScrubStatement(CleanExpr(s))) }
+
 func cleanOnce(s string) string {
 	if s == "" {
 		return ""

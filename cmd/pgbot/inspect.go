@@ -10,6 +10,7 @@ import (
 	"github.com/pgrundev/pgbot/internal/conn"
 	"github.com/pgrundev/pgbot/internal/diff"
 	"github.com/pgrundev/pgbot/internal/events"
+	"github.com/pgrundev/pgbot/internal/mask"
 	"github.com/pgrundev/pgbot/internal/model"
 	"github.com/pgrundev/pgbot/internal/render"
 	"github.com/pgrundev/pgbot/internal/store"
@@ -27,6 +28,7 @@ const (
 )
 
 type inspectFlags struct {
+	masked       bool // the document leaves this machine: see internal/mask
 	json         bool
 	interval     time.Duration
 	noColor      bool
@@ -211,11 +213,20 @@ func collectAndAnalyze(ctx context.Context, target *conn.Target, f inspectFlags)
 		trends, baselinePath = withStore(f.storePath, c)
 	}
 
+	// What leaves the machine is masked before anything quotes it. The baseline
+	// store keeps the original: `inspect` compares its own runs with it.
+	if f.masked {
+		mask.Context(c)
+	}
+
 	// Deterministic findings — computed in Go, never by a model. Under the active
 	// .pgbot.toml: threshold overrides feed the compute, severity/ignore rules are
 	// applied, suppressed findings are kept (marked) for the renderer.
 	if err := computeFindings(c, f); err != nil {
 		return nil, nil, "", err
+	}
+	if f.masked {
+		mask.Context(c) // what the local configuration file added
 	}
 
 	return c, trends, baselinePath, nil

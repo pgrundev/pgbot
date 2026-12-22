@@ -1203,8 +1203,12 @@ func connectionSaturation(c *model.Context, add func(model.Finding)) {
 	}
 	// Where the connections come from turns the warning into an action (A13).
 	var ev []string
+	rem := "Put a pooler (PgBouncer) in front, lower per-service pool sizes, or raise max_connections. The breakdown above points at the biggest contributor."
 	if c.Activity != nil {
 		for _, g := range c.Activity.Connections {
+			if model.IsPlaceholder(g.AppName) || model.IsPlaceholder(g.User) {
+				rem = "Put a pooler (PgBouncer) in front, lower per-service pool sizes, or raise max_connections. Application and role names are not in this report; on the database, SELECT application_name, usename, state, count(*) FROM pg_stat_activity GROUP BY 1, 2, 3 ORDER BY 4 DESC shows the biggest contributor."
+			}
 			ev = append(ev, fmt.Sprintf("%d × %s / %s (%s)", g.Count, g.AppName, g.User, g.State))
 		}
 	}
@@ -1213,7 +1217,7 @@ func connectionSaturation(c *model.Context, add func(model.Finding)) {
 		Title:       fmt.Sprintf("Connection usage at %.0f%% (%d/%d)", frac*100, used, max),
 		Detail:      "New connections are refused once max_connections is reached. A pool leak or a traffic burst can exhaust the slots and lock the application out.",
 		Evidence:    cap10(ev),
-		Remediation: "Put a pooler (PgBouncer) in front, lower per-service pool sizes, or raise max_connections. The breakdown above points at the biggest contributor.",
+		Remediation: rem,
 		Impact: impact(model.DimRisk, frac*100,
 			fmt.Sprintf("%d of %d slots", used, max),
 			basis),
@@ -1481,12 +1485,16 @@ func preparedXactAbandoned(c *model.Context, add func(model.Finding)) {
 			sev = model.SeverityCritical
 			score = 78
 		}
+		rem := fmt.Sprintf("Confirm the transaction manager is finished, then COMMIT PREPARED '%s' or ROLLBACK PREPARED '%s'.", h.Holder, h.Holder)
+		if model.IsPlaceholder(h.Holder) {
+			rem = "Its identifier is not in this report. On the database, SELECT gid, prepared, owner FROM pg_prepared_xacts ORDER BY prepared shows it. Confirm the transaction manager is finished, then COMMIT PREPARED or ROLLBACK PREPARED that gid."
+		}
 		add(model.Finding{
 			ID: "prepared_xact_abandoned", Severity: sev,
 			Title:       fmt.Sprintf("Prepared transaction %q open for %.0fs", h.Holder, h.AgeSec),
 			Detail:      "An abandoned prepared (2PC) transaction is invisible in pg_stat_activity and never times out. It holds back the xmin horizon and vacuum indefinitely until it is committed or rolled back.",
 			Evidence:    []string{fmt.Sprintf("gid %q, prepared %.0fs ago, xmin %s txns behind", h.Holder, h.AgeSec, human(h.XminAge))},
-			Remediation: fmt.Sprintf("Confirm the transaction manager is finished, then COMMIT PREPARED '%s' or ROLLBACK PREPARED '%s'.", h.Holder, h.Holder),
+			Remediation: rem,
 			Impact:      impact(model.DimRisk, score, fmt.Sprintf("open %.0fs", h.AgeSec), "pg_prepared_xacts"),
 			Confidence:  0.9,
 		})
@@ -1566,7 +1574,7 @@ func failoverReadiness(c *model.Context, add func(model.Finding), tun Tunables) 
 				Title:       fmt.Sprintf("Replica replay lag %.0fs — the writes you'd lose on failover", worst),
 				Detail:      "A standby's replay is behind by this much wall-clock time — that IS the RPO: promote now and you lose that much committed work. Byte lag can't tell you this; it needs the write rate, which pgbot has from WAL sampling.",
 				Evidence:    cap10(ev),
-				Remediation: "Check the standby's apply rate (IO, CPU, recovery conflicts) and the network between primary and standby.",
+				Remediation: "Check the standby's apply rate (IO, CPU, recovery conflicts) and the network between primary and standby." + whichStandby(c),
 				Impact:      impact(model.DimRisk, math.Min(90, 40+worst/10), fmt.Sprintf("%.0fs behind", worst), "pg_stat_replication.replay_lag, gated on WAL generation"),
 				Confidence:  0.85,
 			})
@@ -1592,7 +1600,7 @@ func failoverReadiness(c *model.Context, add func(model.Finding), tun Tunables) 
 			ID: "replica_disconnected", Severity: model.SeverityWarn,
 			Title:       fmt.Sprintf("A standby stopped connecting: %s", gone),
 			Detail:      "A standby that was streaming at the last run is absent from pg_stat_replication now. A silently disconnected standby is invisible to any point-in-time tool — only run-over-run history sees it.",
-			Remediation: "Check whether the standby is down, was reconfigured, or had its replication slot dropped.",
+			Remediation: "Check whether the standby is down, was reconfigured, or had its replication slot dropped." + whichStandby(c),
 			Impact:      impact(model.DimRisk, 55, "standby gone", "present in baseline, absent now"),
 			Confidence:  0.8,
 		})
@@ -1635,6 +1643,20 @@ func leadingInt(s string) int {
 		return n
 	}
 	return 0
+}
+
+// whichStandby says how to find a standby this report does not name.
+func whichStandby(c *model.Context) string {
+	masked := model.IsPlaceholder(replicaDisconnected(c))
+	if c.Replication != nil {
+		for _, r := range c.Replication.Replicas {
+			masked = masked || model.IsPlaceholder(orText(r.AppName, r.ClientAddr))
+		}
+	}
+	if !masked {
+		return ""
+	}
+	return " Standbys are numbered in this report, not named; on the primary, SELECT application_name, client_addr, state, replay_lag FROM pg_stat_replication lists those connected now."
 }
 
 // replicaDisconnected returns the name of a standby that was in the baseline but

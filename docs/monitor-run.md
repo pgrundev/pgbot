@@ -123,6 +123,16 @@ connection strings, and no statement of another database. Look at it before you 
 `--push` on. The batch carries the database name, object names and SQL text without
 literals.
 
+This holds for the periodic inspection inside a batch too. Roles, applications, standbys
+and prepared transactions are numbered (`[role 1]`), and so are the constants in index and
+constraint definitions (`$1`). The same value has the same number within one inspection and
+a new one in the next; it is a position, not a hash. Settings keep numbers, switches and
+PostgreSQL's own words; every other value, such as a command, a path or `search_path`,
+reads `(set)`. Where a finding needs a name, it says which query shows it. `history.db`
+stores the same document. The comparison file of `pgbot inspect` (`--store`) stays on this
+machine and keeps the original, because `inspect` compares its own runs with it;
+`--no-store` turns that off.
+
 ## Files and limits
 
 Everything is in `$XDG_STATE_HOME/pgbot` (default `~/.local/state/pgbot`), readable only

@@ -189,7 +189,7 @@ func Import(js []byte, opt ImportOptions) (*Document, error) {
 		}
 	}
 	q, _ := top["Query Text"].(string)
-	d.Query = CleanExpr(q)
+	d.Query = cleanStatement(q)
 	d.PlanningTimeMS = num(top, "Planning Time")
 	d.DurationMS = num(top, "Execution Time")
 	if jit, _ := top["JIT"].(map[string]any); jit != nil {
@@ -299,7 +299,7 @@ func DecodeDocument(js []byte) (*Document, error) {
 		return nil, err
 	}
 	d.ObservedAt = d.ObservedAt.UTC()
-	d.Query = CleanExpr(d.Query)
+	d.Query = cleanStatement(d.Query)
 	if d.Source != SourceAutoExplain && d.Source != SourceBranch {
 		d.Source = SourceImport
 	}

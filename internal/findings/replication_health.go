@@ -48,7 +48,7 @@ func replicaBehind(c *model.Context, add func(model.Finding), tun Tunables) {
 		Title:       fmt.Sprintf("A standby is %s of WAL behind the primary", humanBytes(worst)),
 		Detail:      "This much WAL would be lost if the primary failed now, or must be replayed before the standby can take over. Until then the primary may have to keep it on disk.",
 		Evidence:    cap10(ev),
-		Remediation: "If it is mostly not sent, look at the network and whether the standby is catching up; if mostly not replayed, look at the standby's disk and long queries there. Watch free space in pg_wal.",
+		Remediation: "If it is mostly not sent, look at the network and whether the standby is catching up; if mostly not replayed, look at the standby's disk and long queries there. Watch free space in pg_wal." + whichStandby(c),
 		Impact:      impact(model.DimRisk, 55, humanBytes(worst)+" behind", "pg_stat_replication: current WAL position vs sent_lsn and replay_lsn"),
 		Confidence:  0.85,
 	})

@@ -389,7 +389,7 @@ func (g *Ingest) statement(ev *telemetry.LogEvent, sql string) {
 	if ev.Scope != ScopeDatabase || strings.TrimSpace(sql) == "" {
 		return
 	}
-	text := strings.Join(strings.Fields(conn.ScrubQueryText(sql)), " ")
+	text := strings.Join(strings.Fields(conn.ScrubStatement(sql)), " ")
 	if r := []rune(text); len(r) > maxSummarySQL {
 		text = string(r[:maxSummarySQL]) + "…"
 	}

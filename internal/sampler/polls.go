@@ -230,7 +230,7 @@ func (s *Sampler) activity(ctx context.Context, every time.Duration) error {
 		}
 		if r.XactS >= 60 || idle && r.StateS >= 10 || r.WaitType == "Lock" {
 			s.session(r.PID, r.BackendStart, telemetry.SessionSample{At: r.At, State: r.State, WaitClass: class, WaitEvent: event,
-				XactSeconds: r.XactS, QuerySeconds: r.QueryS, QueryID: s.queryID(r), QueryText: clip(conn.ScrubQueryText(r.Query), 500)})
+				XactSeconds: r.XactS, QuerySeconds: r.QueryS, QueryID: s.queryID(r), QueryText: clip(conn.ScrubStatement(r.Query), 500)})
 		}
 	}
 	s.gauge("pg_sessions_waiting", "", h.At, float64(waiting))
@@ -284,7 +284,7 @@ func (s *Sampler) blocking(rows []blockingRow, at time.Time) {
 				x.QueryID = strconv.FormatInt(*r.QueryID, 10)
 			}
 			if r.Query != nil {
-				x.QueryText = clip(conn.ScrubQueryText(*r.Query), 500)
+				x.QueryText = clip(conn.ScrubStatement(*r.Query), 500)
 			}
 			if old, ok := s.sessions[sessionKey{r.BlockerPID, e.BlockerBackendStart}]; ok {
 				x.WaitClass, x.WaitEvent = old.WaitClass, old.WaitEvent
@@ -315,7 +315,7 @@ func (s *Sampler) queryID(r activityRow) string {
 	} else if s.hasIDs && r.BackendType == "client backend" {
 		return "" // this server names statements, and has not named this one yet
 	}
-	text := strings.Join(strings.Fields(conn.ScrubQueryText(r.Query)), " ")
+	text := strings.Join(strings.Fields(conn.ScrubStatement(r.Query)), " ")
 	if text == "" {
 		if r.QueryID == 0 {
 			return ""
@@ -510,7 +510,7 @@ func (s *Sampler) unknownStatements(deltas []StmtDelta) (unknown []int64) {
 // addStatements counts what other sessions ran.
 func (s *Sampler) addStatements(at time.Time, interval time.Duration, deltas []StmtDelta, texts []statementText) {
 	for _, x := range texts {
-		text := clip(strings.TrimSpace(conn.ScrubQueryText(x.Query)), telemetry.MaxTextBytes)
+		text := clip(strings.TrimSpace(conn.ScrubStatement(x.Query)), telemetry.MaxTextBytes)
 		id, st := strconv.FormatInt(x.QueryID, 10), stmtText{text: text, own: x.Own, control: x.Control, final: true}
 		if s.remember(id, st); st.own || st.control {
 			s.flagged[id] = st

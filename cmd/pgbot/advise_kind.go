@@ -266,7 +266,9 @@ func newAnalyzeCmd() *cobra.Command {
 			"   \"query_windows\": {\"baseline\": …, \"current\": …},  optional\n" +
 			"   \"plans\": [<plan records>],                      optional\n" +
 			"   \"kind\": \"all\"}                                   optional\n\n" +
-			"It opens no connection, reads no configuration and keeps nothing. The schemas are\n" +
+			"It opens no connection, reads no configuration and keeps nothing. Names of roles,\n" +
+			"applications and standbys and the constants in index definitions are numbered in\n" +
+			"the answer, as `monitor run` numbers them before sending. The schemas are\n" +
 			"schema/pgbot-analyze-input-*.json and schema/pgbot-analysis-*.json.",
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
