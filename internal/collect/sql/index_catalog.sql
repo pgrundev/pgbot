@@ -20,7 +20,9 @@ SELECT n.nspname AS schema, t.relname AS "table", i.relname AS "index", am.amnam
        coalesce(pg_get_expr(x.indpred, x.indrelid, true), '')                    AS predicate,
        (x.indexprs IS NOT NULL)                                                  AS is_expression,
        x.indisunique AS is_unique, x.indisprimary AS is_primary, x.indisreplident AS is_replident,
-       coalesce((SELECT min(c.conname::text) FROM pg_constraint c WHERE c.conindid = x.indexrelid), '') AS constraint_name,
+       -- What needs the index: a constraint, or the partitioned index it is a part of.
+       coalesce((SELECT min(c.conname::text) FROM pg_constraint c WHERE c.conindid = x.indexrelid),
+                (SELECT 'partitioned index ' || h.inhparent::regclass FROM pg_inherits h WHERE h.inhrelid = x.indexrelid), '') AS constraint_name,
        (x.indisvalid AND x.indisready)                                           AS is_valid,
        coalesce(s.idx_scan, 0)                                                   AS scans,
        (to_jsonb(s) ->> 'last_idx_scan')::timestamptz                            AS last_scan,

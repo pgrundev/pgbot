@@ -38,6 +38,19 @@ or the base report. The new failures are real.
   leave a later literal readable in reports, history and sent batches. Literals are now
   found the way the server reads them. Numbers such as `1e10`, `1_000_000` and `0xFF`
   are masked too. Text stored by an earlier version is not rewritten.
+- Vacuum advice and `vacuum_horizon_blocked` no longer blame sessions of other
+  databases, running vacuums, or (advice only) a logical slot that holds back system
+  catalogs alone: none of them keeps dead rows of your tables.
+- Index advice: an index that differs in NULLS order is no duplicate, one partition's
+  part of a partitioned index is never proposed for dropping, a partitioned index is
+  dropped without CONCURRENTLY, and an unused index is not given an age.
+- Query comparison: a query that newly enters the stored list no longer looks slower,
+  and a rare baseline no longer gives an infinite ratio.
+- A stored plan whose statement held a line comment or two dollar-quoted texts was
+  refused as edited after it was exported and read again.
+- `workbook`: timings of a replaced text no longer count for the new one.
+- `verify request` also asks before it exports constants in the rollback.
+- Names from the server can no longer send control characters to the terminal.
 - Text, SARIF and JUnit name the objects of a finding, up to ten. With
   `--fail-on-new` they name and count only the new ones: "1 new foreign key(s)
   without a supporting index, new: public.refunds" instead of "2 foreign key(s)"

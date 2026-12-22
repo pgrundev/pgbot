@@ -105,6 +105,7 @@ type proposal struct {
 	keys    []string // quoted, with DESC where the query sorts that way
 	columns []string
 	queries []model.QueryStat
+	joined  bool // seen in a join
 }
 
 func missingIndexes(ev Evidence) (out []advice.Advice, notes []string) {
@@ -143,7 +144,7 @@ func missingIndexes(ev Evidence) (out []advice.Advice, notes []string) {
 				proposals[id] = p
 				order = append(order, id)
 			}
-			p.queries = append(p.queries, q)
+			p.queries, p.joined = append(p.queries, q), p.joined || len(sh.tables) > 1
 		}
 	}
 	if oneOff > 0 {
@@ -194,7 +195,7 @@ func foldPrefixes(ps map[string]*proposal, order []string) []string {
 				continue
 			}
 			if slices.Equal(w.keys[:len(p.keys)], p.keys) {
-				w.queries = append(w.queries, p.queries...)
+				w.queries, w.joined = append(w.queries, p.queries...), w.joined || p.joined
 				return true
 			}
 		}
@@ -327,6 +328,9 @@ func missingAdvice(c *model.Context, p *proposal) advice.Advice {
 		if share >= 0.1 {
 			a.Severity = model.SeverityWarn
 		}
+	}
+	if p.joined {
+		a.Limitations = append(a.Limitations, "the blocks were counted for all tables of the join, so another one may be the one that is read whole")
 	}
 	if len(p.queries) == 1 {
 		a.QueryID = strconv.FormatInt(p.queries[0].QueryID, 10)
@@ -576,6 +580,13 @@ func dropIndex(c *model.Context, a *advice.Advice, ix model.IndexDetail) {
 	a.SQL = fmt.Sprintf("DROP INDEX CONCURRENTLY %s;", quoted(ix.Schema, ix.Name))
 	a.Rollback = strings.Replace(ix.Definition, "INDEX ", "INDEX CONCURRENTLY ", 1) + ";"
 	a.Action = "Confirm nothing outside these statistics needs it (standbys, monthly jobs, query hints by name), then drop it. " + concurrentlyNote + "."
+	if only := "INDEX " + conn.QuoteIdent(ix.Name) + " ON ONLY "; strings.Contains(ix.Definition, only) { // the index of a partitioned table
+		a.SQL = strings.Replace(a.SQL, "CONCURRENTLY ", "", 1)
+		a.Rollback = strings.Replace(ix.Definition, " ON ONLY ", " ON ", 1) + ";"
+		a.Action = "Confirm nothing outside these statistics needs it, then drop it in a quiet moment."
+		a.Risks = append(a.Risks, "a partitioned index cannot be dropped CONCURRENTLY: the statement blocks reads and writes of the table and its partitions until it commits")
+		a.Limitations = append(a.Limitations, "size and scans are counted on the partitions, not here")
+	}
 	a.Risks = append(a.Risks, "queries that chose it will be planned again, and rebuilding a large index takes time")
 	a.Verify = advice.Verify{Eligible: true, Kind: "drop_index", Reason: "a branch shows the affected queries still plan well, not that no other query needs it"}
 	if r := c.Replication; r != nil && (len(r.Replicas) > 0 || r.IsReplica) {

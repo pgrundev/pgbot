@@ -107,3 +107,21 @@ func TestPlans_idsAreDistinct(t *testing.T) {
 		seen[a.ID] = true
 	}
 }
+
+// The counters of a join cover all its tables: they do not show which was read whole.
+func TestIndexes_joinSaysWhoseBlocksAreCounted(t *testing.T) {
+	c := snap()
+	c.Tables.Top = []model.TableStat{table("orders", 1_000_000, 0), table("customers", 100_000, 0)}
+	c.Queries.Top = []model.QueryStat{{QueryID: 1, Calls: 100, TotalMS: 1000, Rows: 100, SharedHit: p(int64(2_000_000)), SharedRead: p(int64(0)),
+		Query: "SELECT * FROM orders o JOIN customers c ON c.id = o.customer_id WHERE c.region = $1 AND o.status = $2"}}
+	c.Queries.TotalExecMS = 1000
+	as, _ := Indexes(Evidence{Snapshot: c})
+	if len(as) == 0 {
+		t.Fatal("no candidate, so nothing is tested")
+	}
+	for _, a := range as {
+		if !strings.Contains(strings.Join(a.Limitations, " "), "all tables of the join") {
+			t.Errorf("%s: %v", a.Title, a.Limitations)
+		}
+	}
+}

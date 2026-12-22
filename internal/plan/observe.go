@@ -51,7 +51,12 @@ func Observe(root *Node) []Observation {
 		case "Nested Loop":
 			if len(n.Plans) == 2 {
 				outer, inner := &n.Plans[0], &n.Plans[1]
-				if outer.PlanRows >= bigOuterRows && isScan(inner) {
+				switch {
+				case outer.PlanRows < bigOuterRows || !isScan(inner):
+				case inner.IndexName != "" && inner.IndexCond != "":
+					add(Observation{LevelInfo, fmt.Sprintf("Nested Loop repeats an index lookup on %s once per outer row — about %s times. Each is cheap; if the total is not, a hash join or fewer outer rows would help, not another index.",
+						inner.target(), HumanRows(outer.PlanRows))})
+				default:
 					add(Observation{LevelWarn, fmt.Sprintf("Nested Loop repeats a %s on %s once per outer row — about %s times. An index on the join column of %s, or a hash join, would avoid that.",
 						inner.NodeType, inner.target(), HumanRows(outer.PlanRows), inner.target())})
 				}

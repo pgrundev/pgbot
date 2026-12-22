@@ -57,3 +57,14 @@ func TestDocument_survivesRepeatedReads(t *testing.T) {
 		}
 	}
 }
+
+// The inner side already uses an index: another one is not the way out.
+func TestObserve_indexedInnerSideNeedsNoIndex(t *testing.T) {
+	n := &Node{NodeType: "Nested Loop", Plans: []Node{{NodeType: "Seq Scan", RelationName: "a", PlanRows: 5000},
+		{NodeType: "Index Scan", RelationName: "b", IndexName: "b_pkey", IndexCond: "(id = a.b_id)", PlanRows: 1}}}
+	for _, o := range Observe(n) {
+		if strings.Contains(o.Text, "An index on the join column") {
+			t.Errorf("%+v", o)
+		}
+	}
+}
