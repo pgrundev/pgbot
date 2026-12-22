@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/pgrundev/pgbot/internal/model"
@@ -110,5 +111,56 @@ func TestLoadBaseReport_roundTrip(t *testing.T) {
 	}
 	if _, err := loadBaseReport(filepath.Join(dir, "nope.json")); err == nil {
 		t.Error("a missing base file must be a loud error")
+	}
+}
+
+func keyed(id, sev string, rows ...string) model.Finding { // "object|key"
+	f := model.Finding{ID: id, Severity: sev}
+	for _, r := range rows {
+		o, k, _ := strings.Cut(r, "|")
+		f.Objects, f.RowKeys = append(f.Objects, o), append(f.RowKeys, k)
+		f.Evidence = append(f.Evidence, r)
+	}
+	return f
+}
+
+func TestMarkPreexisting_rowsOfOneObject(t *testing.T) {
+	old := func(f model.Finding) model.Finding { f.RowKeys = nil; return f }
+	collation := func(sev string, keys ...string) model.Finding {
+		return model.Finding{ID: "c", Object: "db:x", Severity: sev, RowKeys: keys, Evidence: keys}
+	}
+	for name, c := range map[string]struct {
+		base, head model.Finding
+		news       string // names joined by ;, "" when preexisting
+		counted    int
+	}{
+		"same":                       {keyed("fk", "warn", "o|a"), keyed("fk", "warn", "o|a"), "", 0},
+		"second on the same table":   {keyed("fk", "warn", "o|a"), keyed("fk", "warn", "o|a", "o|b"), "o (b)", 0},
+		"one fixed, one added":       {keyed("fk", "warn", "o|a"), keyed("fk", "warn", "o|b"), "o (b)", 0},
+		"one fixed":                  {keyed("fk", "warn", "o|a", "o|b"), keyed("fk", "warn", "o|b"), "", 0},
+		"equal rows are counted":     {keyed("fk", "warn", "o|a"), keyed("fk", "warn", "o|a", "o|a"), "o (a)", 0},
+		"new row raises severity":    {keyed("i", "warn", "o|a"), keyed("i", "critical", "o|a", "o|b"), "o (b)", 0},
+		"severity alone":             {keyed("i", "warn", "o|a"), keyed("i", "critical", "o|a"), "o (a)", 0},
+		"old base, same":             {old(keyed("fk", "warn", "o|a")), keyed("fk", "warn", "o|a"), "", 1},
+		"old base, one more":         {old(keyed("fk", "warn", "o|a")), keyed("fk", "warn", "o|a", "o|b"), "o", 1},
+		"old base, another table":    {old(keyed("fk", "warn", "o|a")), keyed("fk", "warn", "p|a"), "p (a)", 0},
+		"another collation":          {collation("warn", "x"), collation("warn", "x", "y"), "y", 0},
+		"old base, same collations":  {old(collation("warn", "x", "y")), collation("warn", "x", "y"), "", 1},
+		"old base, one more of them": {old(collation("warn", "x")), collation("warn", "x", "y"), "y", 1},
+	} {
+		h := ctxOf(c.head)
+		counted := markPreexisting(h, ctxOf(c.base))
+		f := h.Findings[0]
+		if got := strings.Join(f.NewNames, ";"); got != c.news || f.Preexisting != (c.news == "") || len(counted) != c.counted {
+			t.Errorf("%s: new %q, preexisting %v, counted %v", name, got, f.Preexisting, counted)
+		}
+	}
+	// A size in the text is not an identity.
+	a, b := keyed("fk", "warn", "o|a"), keyed("fk", "warn", "o|a")
+	a.Evidence, b.Evidence = []string{"o (8 kB)"}, []string{"o (9 GiB)"}
+	a.Title, b.Title = "1 · 8 kB", "1 · 9 GiB"
+	h := ctxOf(b)
+	if markPreexisting(h, ctxOf(a)); !h.Findings[0].Preexisting {
+		t.Error("a changed size made an old finding new")
 	}
 }

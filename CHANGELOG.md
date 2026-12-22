@@ -7,6 +7,20 @@ separately by `model.SchemaVersion` (currently 1.7.0).
 
 ## [Unreleased]
 
+### Changed exit code: `--fail-on-new`
+A pipeline that passed can fail after this update, without a change to the migration
+or the base report. The new failures are real.
+
+- `lint` and `inspect` with `--fail-on-new` exit non-zero when a table that already had
+  an unindexed foreign key gets another one, also when an old one was fixed at the same
+  time. Before, the finding was taken for an old one and the run passed. The same goes
+  for a second narrow identity column of a table and another collation whose version
+  changed.
+- Rows are told apart by the columns, column or collation name (`row_keys` in `--json`),
+  not by sizes or counts in the text. A base report of an older version has no
+  `row_keys`: those rows are compared by count per object, and stderr says so. Write
+  the base report again to compare exactly.
+
 ### Fixed
 - `pgbot logs` on PostgreSQL 16 and older names the grants that are missing for
   `pg_current_logfile()`, not only the one for reading the file.
@@ -23,7 +37,8 @@ separately by `model.SchemaVersion` (currently 1.7.0).
 - Text, SARIF and JUnit name the objects of a finding, up to ten. With
   `--fail-on-new` they name and count only the new ones: "1 new foreign key(s)
   without a supporting index, new: public.refunds" instead of "2 foreign key(s)"
-  at "cluster". JSON keeps every field and adds `new_objects`.
+  at "cluster". JSON keeps every field and adds `new_objects`. Space to reclaim is
+  added up for the new indexes only.
 - The lock wait gauge no longer says `ok` when sampled sessions waited on locks but
   none was blocked at the end of the window.
 - `pgbot advise` finds the index missing behind `ORDER BY … LIMIT`, looks only at

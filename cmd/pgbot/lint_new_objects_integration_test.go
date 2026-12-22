@@ -65,8 +65,28 @@ func TestIntegration_lintNamesTheNewObjects(t *testing.T) {
 	const one, two = "1 new foreign key(s) without a supporting index", "2 foreign key(s) without a supporting index"
 	for _, format := range []string{"text", "sarif", "junit"} {
 		check(format, lint(exit, "--format", format, "--fail-on-new", withOrders), []string{one, "new: public.refunds"}, []string{two, "public.orders", `"cluster"`})
-		check(format, lint(exit, "--format", format, "--fail-on-new", clean), []string{two, "new: public.orders, public.refunds"}, []string{`"cluster"`})
-		check(format, lint(exit, "--format", format), []string{two, "public.orders, public.refunds"}, []string{"new: ", `"cluster"`})
+		check(format, lint(exit, "--format", format, "--fail-on-new", clean), []string{two, "new: public.orders (customer_id), public.refunds (order_id)"}, []string{`"cluster"`})
+		check(format, lint(exit, "--format", format), []string{two, "public.orders (customer_id), public.refunds (order_id)"}, []string{"new: ", `"cluster"`})
 	}
 	check("json", lint(exit, "--format", "json", "--fail-on-new", withOrders), []string{two, `"new_objects"`}, []string{one})
+
+	// A second key without an index on a table that already had one.
+	sql(`ALTER TABLE orders ADD COLUMN region_id bigint REFERENCES customers`)
+	sql(`CREATE INDEX ON refunds (order_id)`)
+	check("text", lint(exit, "--fail-on-new", withOrders), []string{one, "new: public.orders (region_id)"}, []string{two})
+	// One fixed and one added: the count is the same.
+	sql(`CREATE INDEX ON orders (customer_id)`)
+	check("text", lint(exit, "--fail-on-new", withOrders), []string{"new: public.orders (region_id)"}, nil)
+	// A second narrow identity column, and the size of a redundant index.
+	sql(`CREATE TABLE n (a serial, b int)`)
+	sql(`INSERT INTO n (b) SELECT generate_series(1, 20000)`)
+	sql(`CREATE INDEX n_a ON n (a)`)
+	sql(`CREATE INDEX n_ab ON n (a, b)`)
+	narrow := base("narrow.json")
+	sql(`ALTER TABLE n ADD COLUMN c serial`)
+	sql(`CREATE TABLE m (a int, b int)`)
+	sql(`CREATE INDEX m_a ON m (a)`)
+	sql(`CREATE INDEX m_ab ON m (a, b)`)
+	out := lint(exit, "--fail-on-new", narrow, "--format", "junit", "--fail-on", "info")
+	check("junit", out, []string{"new: public.n (c)", "new: public.m_a", "Reclaims ≈8.0 KiB."}, []string{"public.n (a)", "public.n_a"})
 }

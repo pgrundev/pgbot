@@ -197,6 +197,12 @@
             "type": "string"
           },
           "type": "array"
+        },
+        "row_keys": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
         }
       },
       "additionalProperties": false,

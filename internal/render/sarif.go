@@ -108,7 +108,7 @@ func resultMessage(f *model.Finding) string {
 		msg += ": " + names
 	}
 	if f.Remediation != "" {
-		msg += " — " + f.Remediation
+		msg += " — " + remediation(f)
 	}
 	if s := safetyText(f); s != "" {
 		msg += " " + s
