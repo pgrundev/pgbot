@@ -42,6 +42,7 @@ or the base report. The new failures are real.
   poll failed, for example at a timeout while working off a backlog.
 - History put the load and coverage totals of each batch (`pg_load`, `pg_covered`) into
   the following minute. Average active sessions were not affected.
+- A jump of the local clock no longer deletes the collected history as expired.
 - Text, SARIF and JUnit name the objects of a finding, up to ten. With
   `--fail-on-new` they name and count only the new ones: "1 new foreign key(s)
   without a supporting index, new: public.refunds" instead of "2 foreign key(s)"

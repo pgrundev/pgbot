@@ -211,3 +211,20 @@ func TestDeltaAtTheEndOfABatchStaysInItsMinute(t *testing.T) {
 		t.Errorf("%+v", r.Overview)
 	}
 }
+
+// A wrong local clock must not cost the history: retention counts from the data.
+func TestPruneSurvivesAClockJump(t *testing.T) {
+	at := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
+	path := filepath.Join(t.TempDir(), "h.db")
+	s := open(t, path, at.Add(time.Minute), Limits{})
+	write(t, s, minute(at, 1, 60))
+	s.now = func() time.Time { return at.AddDate(10, 0, 0) }
+	write(t, s, minute(at.Add(time.Minute), 1, 60))
+	r, err := s.Report(Options{From: at, To: at.Add(2 * time.Minute)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r.Coverage.CoveredSeconds != 120 || r.ResolutionSeconds != 60 {
+		t.Errorf("%v seconds left at resolution %d", r.Coverage.CoveredSeconds, r.ResolutionSeconds)
+	}
+}
