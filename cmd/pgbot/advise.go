@@ -129,6 +129,9 @@ func runAdviseWithRunner(cmd *cobra.Command, args []string, f adviseFlags, run a
 	recs, stats := res.Recs, res.Stats
 
 	if f.json {
+		if note := render.RefusedPlans(stats.Refused); note != "" {
+			fmt.Fprintln(os.Stderr, "pgbot advise: "+note)
+		}
 		return json.NewEncoder(os.Stdout).Encode(map[string]any{
 			"recommendations": recs,
 			"considered":      stats.QueriesConsidered,
@@ -140,7 +143,7 @@ func runAdviseWithRunner(cmd *cobra.Command, args []string, f adviseFlags, run a
 	return render.AdvisorReport(cmd.OutOrStdout(), render.AdvisorInput{
 		Color: useColor(f.noColor), Database: res.Database, VersionNum: res.VersionNum,
 		Recommendations: recs, Considered: stats.QueriesConsidered, Planned: stats.QueriesPlanned,
-		Candidates: stats.CandidatesTested, SkippedStale: stats.SkippedStaleStats,
+		Candidates: stats.CandidatesTested, SkippedStale: stats.SkippedStaleStats, Refused: stats.Refused,
 	})
 }
 
@@ -165,6 +168,9 @@ func suggestIndexesTool(ctx context.Context, args json.RawMessage) (string, erro
 		"candidates":      res.Stats.CandidatesTested,
 		"skipped_stale":   res.Stats.SkippedStaleStats,
 		"note":            "hypothetical validation with hypopg — nothing was built; recommend, don't act",
+	}
+	if note := render.RefusedPlans(res.Stats.Refused); note != "" {
+		out["note"] = out["note"].(string) + "; " + note
 	}
 	if res.Reason != "" {
 		out["available"] = false
@@ -297,6 +303,9 @@ func (p txPlanner) GenericPlan(ctx context.Context, query string) ([]byte, error
 	// the server byte-for-byte.
 	var js []byte
 	err := p.inSavepoint(ctx, func() error {
+		if err := advisor.RefuseFunctionRun(ctx, p.tx, query); err != nil {
+			return err
+		}
 		res, err := p.tx.Conn().SimpleQuery(ctx, "EXPLAIN (GENERIC_PLAN, VERBOSE, FORMAT JSON) "+query)
 		if err != nil {
 			return err

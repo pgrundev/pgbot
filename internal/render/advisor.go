@@ -3,6 +3,7 @@ package render
 import (
 	"fmt"
 	"io"
+	"slices"
 	"strings"
 
 	"github.com/pgrundev/pgbot/internal/advisor"
@@ -18,6 +19,7 @@ type AdvisorInput struct {
 	Planned         int
 	Candidates      int
 	SkippedStale    int
+	Refused         []string // see RefusedPlans
 }
 
 // AdvisorReport renders validated index recommendations. Every line makes the
@@ -36,6 +38,10 @@ func AdvisorReport(w io.Writer, in AdvisorInput) error {
 		fmt.Fprintln(&b, st.dim(fmt.Sprintf(
 			"considered %d slow quer(y/ies), planned %d, tested %d candidate(s) — the planner didn't confirm a cost win for any.",
 			in.Considered, in.Planned, in.Candidates)))
+		if note := RefusedPlans(in.Refused); note != "" {
+			fmt.Fprintln(&b, note)
+			return writeTextReport(w, b.String())
+		}
 		fmt.Fprintln(&b, st.dim("That's a good sign: the queries pgbot could plan are already served by existing indexes."))
 		return writeTextReport(w, b.String())
 	}
@@ -70,6 +76,9 @@ func AdvisorReport(w io.Writer, in AdvisorInput) error {
 	}
 	tail := fmt.Sprintf("Validated %d candidate(s) across %d planned quer(y/ies); only planner-confirmed wins are shown.",
 		in.Candidates, in.Planned)
+	if note := RefusedPlans(in.Refused); note != "" {
+		fmt.Fprintln(&b, note)
+	}
 	if in.SkippedStale > 0 {
 		tail += fmt.Sprintf(" %d candidate(s) skipped: table statistics too stale to trust the estimate (ANALYZE first).", in.SkippedStale)
 	}
@@ -102,4 +111,21 @@ func trimCost(c float64) string {
 // split multibyte SQL text into invalid UTF-8.
 func oneLineTrunc(s string, max int) string {
 	return truncate(s, max)
+}
+
+// RefusedPlans says which queries were left out because planning them would run
+// a function of the application, or "" when there are none.
+func RefusedPlans(names []string) string {
+	if len(names) == 0 {
+		return ""
+	}
+	list := slices.Clone(names)
+	for i, n := range list {
+		if n == "" {
+			list[i] = "an unreadable quoted name"
+		}
+	}
+	slices.Sort(list)
+	return fmt.Sprintf("%d of the slow queries not planned, and so not checked: planning alone would run %s, which is not PostgreSQL's own",
+		len(names), strings.Join(slices.Compact(list), ", "))
 }

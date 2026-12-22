@@ -2,6 +2,7 @@ package advisor
 
 import (
 	"context"
+	"errors"
 	"strings"
 )
 
@@ -45,6 +46,8 @@ type Stats struct {
 	QueriesConsidered int
 	QueriesPlanned    int // successfully planned (GENERIC_PLAN worked)
 	CandidatesTested  int
+	// Refused names the function planning would have run, one entry a query.
+	Refused           []string
 	SkippedStaleStats int // candidates skipped because the table's stats are stale
 }
 
@@ -71,6 +74,10 @@ func Advise(ctx context.Context, p Planner, queries []QueryInput, opts Options) 
 			continue
 		}
 		baseJS, err := p.GenericPlan(ctx, clean)
+		var runs *RunsFunctionError
+		if errors.As(err, &runs) {
+			st.Refused = append(st.Refused, runs.Name)
+		}
 		if err != nil {
 			continue // can't plan it (temp tables, unsupported params) — skip, don't fail
 		}
