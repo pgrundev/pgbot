@@ -7,6 +7,8 @@
 -- public, so an unqualified name fails for a read-only role). query text is
 -- normalized ($1) for DML — but pgss stores UTILITY statements verbatim (with
 -- literals), so the collector runs it through conn.ScrubQueryText, not verbatim.
+-- %%[3]s and %%[4]s are the I/O-time and entry-age expressions for this extension
+-- version, also from a fixed allowlist.
 SELECT queryid,
        left(query, 4000)   AS query,
        calls,
@@ -16,6 +18,9 @@ SELECT queryid,
        rows,
        shared_blks_hit,
        shared_blks_read,
+       temp_blks_read + temp_blks_written AS temp_blks,
+       %[3]s               AS io_ms,
+       %[4]s               AS stats_since,
        wal_bytes,
        -- window sum runs before LIMIT, so this is total exec time across ALL
        -- statements (not just the top 20) — the denominator for prop_exec_time.

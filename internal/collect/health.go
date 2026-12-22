@@ -61,7 +61,7 @@ func (healthCollector) Assemble(c *model.Context, _ conn.Capabilities, s sampled
 		c.Health = &model.Health{Section: unavail(s.Err, "pg_stat_database unavailable")}
 		return
 	}
-	h := &model.Health{Connections: int(b.Numbackends)}
+	h := &model.Health{Connections: int(b.Numbackends), DeadlocksTotal: &b.Deadlocks}
 	// pgbot's own commits inside the window (the wait sampler's polls) are not the
 	// database's throughput: take them off sample B's commit counter before
 	// computing rates. Clamped so a reset (b < a) is still detected as such (PR#1).

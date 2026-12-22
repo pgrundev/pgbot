@@ -66,6 +66,11 @@ type Context struct {
 	Events                []Event      `json:"events,omitempty"`       // what changed since the last run (T7)
 	WaitProfile           *WaitProfile `json:"wait_profile,omitempty"` // where time went, from ASH sampling (T8)
 	Findings              []Finding    `json:"findings"`
+	// Advice are the few strongest recommendations not already told by a finding;
+	// `pgbot advise --kind all` has every one in full.
+	Advice []AdviceRef `json:"advice,omitempty"`
+	// NotChecked names what this run could not see and what would add it.
+	NotChecked []Unchecked `json:"not_checked,omitempty"`
 	// ConfigWarnings are non-fatal problems in the loaded .pgbot.toml — an unknown
 	// finding ID, an unknown threshold key, a malformed glob (B2-1). A typo'd rule
 	// silently not applying is the exact failure suppression exists to prevent, so
@@ -181,6 +186,13 @@ type Limits struct {
 	ConnectionsMax  int   `json:"connections_max"`
 	MaxXIDAge       int64 `json:"max_xid_age"`            // max age(datfrozenxid) across databases; ~2.1e9 is the wraparound wall
 	MaxMXIDAge      int64 `json:"max_mxid_age,omitempty"` // max mxid_age(datminmxid); multixact wraparound, same wall
+	// ConnectionsUsable is what ordinary roles can actually open: max_connections
+	// minus the superuser and pg_use_reserved_connections (PG16+) reservations.
+	ConnectionsUsable   int `json:"connections_usable,omitempty"`
+	ConnectionsReserved int `json:"connections_reserved,omitempty"`
+	// ConnectionsUnclassified counts sessions whose type this role may not read;
+	// they are included in ConnectionsUsed.
+	ConnectionsUnclassified int `json:"connections_unclassified,omitempty"`
 }
 
 // ServerInfo is what we learned at connect time.
@@ -232,6 +244,7 @@ type Health struct {
 	CacheHitRatio   *float64 `json:"cache_hit_ratio,omitempty"`      // 0..1 over the sample window
 	CacheBlocks     *int64   `json:"cache_blocks_sampled,omitempty"` // blks_hit+blks_read within the window — the ratio's denominator
 	DeadlocksPerMin *float64 `json:"deadlocks_per_min,omitempty"`
+	DeadlocksTotal  *int64   `json:"deadlocks_total,omitempty"` // cumulative since window.stats_reset_at
 	TempBytesPerSec *float64 `json:"temp_bytes_per_sec,omitempty"`
 	TupReturnedPerS *float64 `json:"tuples_returned_per_sec,omitempty"`
 	TupWrittenPerS  *float64 `json:"tuples_written_per_sec,omitempty"` // ins+upd+del
@@ -283,6 +296,20 @@ type Locks struct {
 	Section
 	BlockedCount int           `json:"blocked_count"`
 	Chains       []BlockingRow `json:"chains,omitempty"`
+	// Roots are the sessions at the head of the chains: they block others and are
+	// not themselves blocked, so they are where the wait ends.
+	Roots []BlockingRoot `json:"roots,omitempty"`
+}
+
+// BlockingRoot is one session holding up others. The last statement it ran is
+// deliberately not reported as the cause: the lock may come from an earlier one.
+type BlockingRoot struct {
+	PID         int     `json:"pid"` // 0 = a prepared transaction
+	Blocks      int     `json:"blocks"`
+	State       string  `json:"state,omitempty"`
+	AppName     string  `json:"application_name,omitempty"`
+	XactSeconds float64 `json:"xact_seconds,omitempty"`
+	OtherDB     bool    `json:"other_database,omitempty"` // in another database: nothing more is recorded
 }
 
 type BlockingRow struct {
@@ -297,11 +324,15 @@ type BlockingRow struct {
 // temporal view comes from Deltas, not from the short in-process sample.
 type Queries struct {
 	Section
-	Enabled     bool        `json:"enabled"`
-	TotalExecMS float64     `json:"total_exec_ms,omitempty"` // cumulative exec time across ALL statements (prop_exec_time denominator)
-	PgssDealloc int64       `json:"pgss_dealloc,omitempty"`  // pg_stat_statements evictions (PG14+); >0 means the top list is a biased sample
-	PgssCount   int         `json:"pgss_count,omitempty"`    // current entry count
-	PgssMax     int         `json:"pgss_max,omitempty"`      // pg_stat_statements.max
+	Enabled     bool    `json:"enabled"`
+	TotalExecMS float64 `json:"total_exec_ms,omitempty"` // cumulative exec time across ALL statements (prop_exec_time denominator)
+	PgssDealloc int64   `json:"pgss_dealloc,omitempty"`  // pg_stat_statements evictions (PG14+); >0 means the top list is a biased sample
+	PgssCount   int     `json:"pgss_count,omitempty"`    // current entry count
+	PgssMax     int     `json:"pgss_max,omitempty"`      // pg_stat_statements.max
+	// PgssHidden counts entries this role may not read (no pg_read_all_stats):
+	// a short list then means missing privilege, not a quiet database.
+	PgssHidden  int         `json:"pgss_hidden,omitempty"`
+	PgssResetAt *time.Time  `json:"pgss_stats_reset_at,omitempty"` // pg_stat_statements_info.stats_reset (PG14+)
 	Top         []QueryStat `json:"top,omitempty"`
 }
 
@@ -315,6 +346,12 @@ type QueryStat struct {
 	Rows     int64    `json:"rows"`
 	CacheHit *float64 `json:"cache_hit,omitempty"`
 	WALBytes int64    `json:"wal_bytes"`
+	// Absent in snapshots written before 1.7.0; zero is a real zero.
+	SharedHit  *int64     `json:"shared_blks_hit,omitempty"`
+	SharedRead *int64     `json:"shared_blks_read,omitempty"`
+	TempBlocks *int64     `json:"temp_blks,omitempty"`   // read + written
+	IOMS       *float64   `json:"io_ms,omitempty"`       // block I/O time; absent when track_io_timing is off
+	StatsSince *time.Time `json:"stats_since,omitempty"` // when this entry began counting (PG17+)
 }
 
 // Tables is pg_stat_user_tables (cumulative counters + gauges).
@@ -323,6 +360,9 @@ type Tables struct {
 	DBSizeBytes int64             `json:"db_size_bytes"`
 	Top         []TableStat       `json:"top,omitempty"`         // by total size
 	Partitioned []PartitionRollup `json:"partitioned,omitempty"` // leaf partitions rolled up to their root (A10)
+	// Watch holds tables outside Top that rank among the worst for dead tuples or
+	// transaction-id age, so a small neglected table is not missed.
+	Watch []TableStat `json:"watch,omitempty"`
 }
 
 // PartitionRollup aggregates all leaf partitions of one partitioned table — so a
@@ -360,6 +400,17 @@ type TableStat struct {
 	VacuumThresholdOverride  *float64   `json:"vacuum_threshold_override,omitempty"`
 	LastVacuum               *time.Time `json:"last_vacuum,omitempty"`
 	LastAutovac              *time.Time `json:"last_autovacuum,omitempty"`
+	Inserts                  *int64     `json:"inserts,omitempty"`
+	Deletes                  *int64     `json:"deletes,omitempty"`
+	RelTuples                *float64   `json:"reltuples,omitempty"` // pg_class.reltuples, the autovacuum formulas' row count; -1 = never counted
+	RelPages                 *int64     `json:"relpages,omitempty"`
+	RelAllFrozen             *int64     `json:"relallfrozen,omitempty"`         // PG18+
+	InsertsSinceVacuum       *int64     `json:"inserts_since_vacuum,omitempty"` // PG13+
+	XIDAge                   *int64     `json:"xid_age,omitempty"`              // age(relfrozenxid)
+	MXIDAge                  *int64     `json:"mxid_age,omitempty"`             // mxid_age(relminmxid)
+	VacuumCount              *int64     `json:"vacuum_count,omitempty"`
+	// StorageOptions are the table's autovacuum_* overrides as set.
+	StorageOptions map[string]string `json:"storage_options,omitempty"`
 }
 
 // Indexes is pg_stat_user_indexes.
@@ -371,6 +422,9 @@ type Indexes struct {
 	Largest      []IndexStat      `json:"largest,omitempty"`
 	Redundant    []RedundantIndex `json:"redundant,omitempty"`
 	UnindexedFKs []UnindexedFK    `json:"unindexed_fks,omitempty"`
+	// Catalog describes every index of the largest tables, for the index advisor.
+	Catalog          []IndexDetail `json:"catalog,omitempty"`
+	CatalogTruncated bool          `json:"catalog_truncated,omitempty"`
 }
 
 // UnindexedFK is a foreign key with no supporting index on the child table —
@@ -391,6 +445,31 @@ type RedundantIndex struct {
 	Name      string `json:"index"`
 	CoveredBy string `json:"covered_by"`
 	Bytes     int64  `json:"bytes"`
+}
+
+// IndexDetail is the full identity of one index: everything that decides
+// whether another index can stand in for it.
+type IndexDetail struct {
+	Schema          string     `json:"schema"`
+	Table           string     `json:"table"`
+	Name            string     `json:"index"`
+	Method          string     `json:"method"`
+	Keys            []string   `json:"keys"`                 // key columns or expressions, in order
+	Options         []string   `json:"options,omitempty"`    // per key: "", DESC, NULLS FIRST, ...
+	Opclasses       []string   `json:"opclasses,omitempty"`  // per key, "" = the type's default
+	Collations      []string   `json:"collations,omitempty"` // per key, "" = the column's own
+	Include         []string   `json:"include,omitempty"`    // non-key payload columns
+	Predicate       string     `json:"predicate,omitempty"`  // partial index condition (DDL)
+	Expression      bool       `json:"expression,omitempty"`
+	Unique          bool       `json:"unique,omitempty"`
+	Primary         bool       `json:"primary,omitempty"`
+	ReplicaIdentity bool       `json:"replica_identity,omitempty"`
+	Constraint      string     `json:"constraint,omitempty"` // constraint that owns or depends on it
+	Valid           bool       `json:"valid"`
+	Scans           int64      `json:"scans"`
+	LastScan        *time.Time `json:"last_scan,omitempty"` // PG16+
+	Bytes           int64      `json:"bytes"`
+	Definition      string     `json:"definition"` // the exact DDL, so a drop can be reversed
 }
 
 type IndexStat struct {
@@ -435,6 +514,14 @@ type Replication struct {
 	ReceiverLagSec *float64          `json:"receiver_lag_sec,omitempty"`
 	Slots          []ReplicationSlot `json:"slots,omitempty"`
 	Subscriptions  []Subscription    `json:"subscriptions,omitempty"`
+	// ReplayBehindBytes is received-but-not-replayed WAL on a standby. At 0 the
+	// standby has applied all it was sent, and receiver_lag_sec only measures how
+	// long the primary has been idle.
+	ReplayBehindBytes *int64   `json:"replay_behind_bytes,omitempty"`
+	ReceiverStatus    string   `json:"receiver_status,omitempty"` // pg_stat_wal_receiver.status; "none" = no receiver process
+	ReceiverMsgAgeSec *float64 `json:"receiver_msg_age_sec,omitempty"`
+	// Unavailable names what could not be read; it is never reported as zero.
+	Unavailable []string `json:"unavailable,omitempty"`
 }
 
 // StandbyStatus holds standby-only recovery-conflict counters (queries cancelled
@@ -580,12 +667,17 @@ type HorizonHolder struct {
 // ReplicationSlot is one row of pg_replication_slots. An inactive slot holds
 // back WAL removal from RetainedBytes' worth of log — the classic disk-fill.
 type ReplicationSlot struct {
-	Name          string `json:"name"`
-	Type          string `json:"type"` // physical | logical
-	Active        bool   `json:"active"`
-	Database      string `json:"database,omitempty"`
-	RetainedBytes int64  `json:"retained_bytes"`
-	WALStatus     string `json:"wal_status,omitempty"` // reserved|extended|unreserved|lost (PG13+)
+	Name           string     `json:"name"`
+	Type           string     `json:"type"` // physical | logical
+	Active         bool       `json:"active"`
+	Database       string     `json:"database,omitempty"`
+	RetainedBytes  int64      `json:"retained_bytes"`
+	WALStatus      string     `json:"wal_status,omitempty"` // reserved|extended|unreserved|lost (PG13+)
+	XminAge        *int64     `json:"xmin_age,omitempty"`
+	CatalogXminAge *int64     `json:"catalog_xmin_age,omitempty"`
+	SafeWALBytes   *int64     `json:"safe_wal_bytes,omitempty"`      // WAL left before the slot is at risk; absent when unlimited
+	InactiveSince  *time.Time `json:"inactive_since,omitempty"`      // PG17+
+	Invalidation   string     `json:"invalidation_reason,omitempty"` // PG17+
 }
 
 // Subscription is subscriber-side logical-replication health from
@@ -594,6 +686,9 @@ type Subscription struct {
 	Name          string  `json:"name"`
 	WorkerRunning bool    `json:"worker_running"`
 	LastMsgAgeSec float64 `json:"last_msg_age_sec,omitempty"`
+	Enabled       *bool   `json:"enabled,omitempty"`
+	ApplyErrors   *int64  `json:"apply_errors,omitempty"` // cumulative (PG15+)
+	SyncErrors    *int64  `json:"sync_errors,omitempty"`
 }
 
 type ReplicaRow struct {
@@ -606,6 +701,10 @@ type ReplicaRow struct {
 	WriteLagB    int64    `json:"write_lag_bytes"`
 	FlushLagB    int64    `json:"flush_lag_bytes"`
 	ReplayLagB   int64    `json:"replay_lag_bytes"`
+	// SendLagB is WAL generated but not yet sent; total delay is SendLagB plus
+	// ReplayLagB. Both are absent when this role may not read the positions.
+	SendLagB    *int64   `json:"send_lag_bytes,omitempty"`
+	ReplyAgeSec *float64 `json:"reply_age_sec,omitempty"`
 }
 
 // Settings is non-default pg_settings plus sizes worth surfacing.
@@ -651,6 +750,26 @@ const (
 	ActionDropReplicationSlot = "DROP REPLICATION SLOT"
 	ActionAlterColumnType     = "ALTER TABLE ... TYPE"
 )
+
+// AdviceRef is the one-line form of a recommendation.
+type AdviceRef struct {
+	ID         string  `json:"id"` // advice id, stable across runs
+	Advisor    string  `json:"advisor"`
+	Rule       string  `json:"rule"`
+	Severity   string  `json:"severity"`
+	Title      string  `json:"title"`
+	Object     string  `json:"object,omitempty"`
+	QueryID    string  `json:"query_id,omitempty"`
+	Basis      string  `json:"basis"`
+	Confidence float64 `json:"confidence"`
+}
+
+// Unchecked is one area with no evidence — which is not the same as healthy.
+type Unchecked struct {
+	Area    string `json:"area"`
+	Missing string `json:"missing"`
+	Next    string `json:"next"` // the statement or command that would add it
+}
 
 // Finding is deterministic, rule-based analysis computed in Go — never by the
 // LLM. The model layer explains and prioritises Findings; it does not create them.

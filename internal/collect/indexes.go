@@ -18,6 +18,12 @@ var sqlRedundantIndexes string
 //go:embed sql/unindexed_fks.sql
 var sqlUnindexedFKs string
 
+//go:embed sql/index_catalog.sql
+var sqlIndexCatalog string
+
+// maxCatalogIndexes bounds the advisor catalogue (the query reads one more).
+const maxCatalogIndexes = 200
+
 // indexes = pg_stat_user_indexes. Zero-scan, non-trivial indexes that don't
 // back a primary key or unique constraint become the unused-index finding.
 type indexesCollector struct{}
@@ -60,7 +66,41 @@ type fkRow struct {
 	FKColumns  string `db:"fk_columns"`
 }
 
+type indexDetailRow struct {
+	Schema     string     `db:"schema"`
+	Table      string     `db:"table"`
+	Index      string     `db:"index"`
+	Method     string     `db:"method"`
+	Keys       []string   `db:"keys"`
+	Options    []string   `db:"options"`
+	Opclasses  []string   `db:"opclasses"`
+	Collations []string   `db:"collations"`
+	Include    []string   `db:"include"`
+	Predicate  string     `db:"predicate"`
+	Expression bool       `db:"is_expression"`
+	Unique     bool       `db:"is_unique"`
+	Primary    bool       `db:"is_primary"`
+	Replident  bool       `db:"is_replident"`
+	Constraint string     `db:"constraint_name"`
+	Valid      bool       `db:"is_valid"`
+	Scans      int64      `db:"scans"`
+	LastScan   *time.Time `db:"last_scan"`
+	Definition string     `db:"definition"`
+	Bytes      int64      `db:"bytes"`
+}
+
+// nonBlank drops a per-key list that only says "default" for every key.
+func nonBlank(ss []string) []string {
+	for _, s := range ss {
+		if s != "" {
+			return ss
+		}
+	}
+	return nil
+}
+
 type indexesSample struct {
+	Catalog   []indexDetailRow
 	Rows      []indexRow
 	Redundant []redundantRow
 	FKs       []fkRow
@@ -81,6 +121,7 @@ func (indexesCollector) Sample(ctx context.Context, t *conn.Target, _ conn.Capab
 	// in either must not sink the whole indexes section (it degrades to no list).
 	out.Redundant, _ = queryMany[redundantRow](ctx, t, sqlRedundantIndexes)
 	out.FKs, _ = queryMany[fkRow](ctx, t, sqlUnindexedFKs)
+	out.Catalog, _ = queryMany[indexDetailRow](ctx, t, sqlIndexCatalog)
 	return out, nil
 }
 
@@ -96,6 +137,18 @@ func (indexesCollector) Assemble(c *model.Context, _ conn.Capabilities, s sample
 		total = len(rows) // count query failed — fall back to what we scanned
 	}
 	idx := &model.Indexes{Section: model.Section{Exactness: model.ExactnessScraped}, Total: total, Scanned: len(rows)}
+	if len(sm.Catalog) > maxCatalogIndexes {
+		sm.Catalog, idx.CatalogTruncated = sm.Catalog[:maxCatalogIndexes], true
+	}
+	for _, r := range sm.Catalog {
+		idx.Catalog = append(idx.Catalog, model.IndexDetail{
+			Schema: r.Schema, Table: r.Table, Name: r.Index, Method: r.Method, Keys: r.Keys,
+			Options: nonBlank(r.Options), Opclasses: nonBlank(r.Opclasses), Collations: nonBlank(r.Collations),
+			Include: r.Include, Predicate: r.Predicate, Expression: r.Expression, Unique: r.Unique, Primary: r.Primary,
+			ReplicaIdentity: r.Replident, Constraint: r.Constraint, Valid: r.Valid,
+			Scans: r.Scans, LastScan: r.LastScan, Bytes: r.Bytes, Definition: r.Definition,
+		})
+	}
 	for _, r := range sm.Redundant {
 		idx.Redundant = append(idx.Redundant, model.RedundantIndex{
 			Schema: r.Schema, Table: r.Table, Name: r.Redundant, CoveredBy: r.Covering, Bytes: r.Bytes,

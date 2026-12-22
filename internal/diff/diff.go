@@ -294,6 +294,11 @@ func replicationDelta(now, base *model.Context, baseAt time.Time, d *model.Delta
 	if now.Replication.ReceiverLagSec == nil || base.Replication.ReceiverLagSec == nil {
 		return
 	}
+	// Everything received has been replayed: the seconds measure how long the
+	// primary has been idle, not a standby falling behind.
+	if b := now.Replication.ReplayBehindBytes; b != nil && *b == 0 {
+		return
+	}
 	before, after := *base.Replication.ReceiverLagSec, *now.Replication.ReceiverLagSec
 	if after-before >= replLagStepSec {
 		at := baseAt
