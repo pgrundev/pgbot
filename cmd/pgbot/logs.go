@@ -59,6 +59,7 @@ output shows log lines verbatim; --json scrubs literals (the machine contract).`
 	fl.BoolVar(&f.jsonOut, "json", false, "one JSON object per entry (literals scrubbed)")
 	fl.BoolVar(&f.noColor, "no-color", false, "disable ANSI color")
 	fl.DurationVar(&f.timeout, "timeout", 30*time.Second, "wall-clock budget (ignored with --live)")
+	cmd.AddCommand(newLogsImportCmd())
 	return cmd, f
 }
 
