@@ -56,6 +56,8 @@ or the base report. The new failures are real.
   An existing file keeps its mode.
 - `monitor run` on a server with more than 20,000 distinct statements could count PGBot's own
   statements as the application's.
+- Plain text logs without a session id: equal records of one process in the same millisecond
+  could be stored as one, after a restart or with another process's record in between.
 - Text, SARIF and JUnit name the objects of a finding, up to ten. With
   `--fail-on-new` they name and count only the new ones: "1 new foreign key(s)
   without a supporting index, new: public.refunds" instead of "2 foreign key(s)"

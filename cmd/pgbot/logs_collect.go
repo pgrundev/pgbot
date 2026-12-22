@@ -94,7 +94,7 @@ func (p *logPoller) poll(ctx context.Context, t *conn.Target) (sampler.LogResult
 			out.Plans = append(out.Plans, *pl)
 		}
 	}
-	out.Cursor = p.tail.Cursor()
+	out.Cursor = p.ingest.Save(p.tail.Cursor())
 	c, lost := p.tail.Counts()
 	bad := c.Malformed + c.Oversized + c.BadTime + lost
 	out.Dropped, p.bad = bad-p.bad, bad
@@ -148,6 +148,7 @@ func (p *logPoller) start(ctx context.Context, t *conn.Target) error {
 		p.files = pglog.Local{Path: p.f.file}
 	}
 	p.ingest = &pglog.Ingest{Database: t.Caps.Database, VersionNum: t.Caps.VersionNum, Cluster: p.f.cluster}
+	p.ingest.Resume(saved)
 	p.tail, err = pglog.NewTail(p.files, opt, saved, false)
 	if err != nil && p.f.prefix == "" { // the server's prefix is unusable for its text log; other formats do not need it
 		opt.LinePrefix = ""
