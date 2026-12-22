@@ -136,22 +136,20 @@ func runAdviseWithRunner(cmd *cobra.Command, args []string, f adviseFlags, run a
 	}
 	if res.Reason != "" {
 		fmt.Fprintln(os.Stderr, "pgbot advise: "+res.Reason)
+		if f.json {
+			return json.NewEncoder(cmd.OutOrStdout()).Encode(advisor.Report{Database: res.Database, Reason: res.Reason, Recommendations: []advisor.Recommendation{}})
+		}
 		return nil
 	}
 	recs, stats := res.Recs, res.Stats
 
 	if f.json {
-		out := map[string]any{
-			"recommendations": recs,
-			"considered":      stats.QueriesConsidered,
-			"planned":         stats.QueriesPlanned,
-			"candidates":      stats.CandidatesTested,
-			"skipped_stale":   stats.SkippedStaleStats,
+		if recs == nil {
+			recs = []advisor.Recommendation{}
 		}
-		if gap := stats.NotPlanned(); gap != nil {
-			out["not_planned"] = gap
-		}
-		return json.NewEncoder(cmd.OutOrStdout()).Encode(out)
+		return json.NewEncoder(cmd.OutOrStdout()).Encode(advisor.Report{Database: res.Database, Available: true, Recommendations: recs,
+			Considered: stats.QueriesConsidered, Planned: stats.QueriesPlanned, Candidates: stats.CandidatesTested,
+			SkippedStale: stats.SkippedStaleStats, NotPlanned: stats.NotPlanned()})
 	}
 	return render.AdvisorReport(cmd.OutOrStdout(), render.AdvisorInput{
 		Color: useColor(f.noColor), Database: res.Database, VersionNum: res.VersionNum,

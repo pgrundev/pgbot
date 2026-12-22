@@ -13,6 +13,9 @@ separately by `model.SchemaVersion` (currently 1.7.0).
   tables, and that failure used to be dropped silently. The report, `--json` and
   MCP `suggest_indexes` now count those queries, their share of SELECT time and
   the reason (`not_planned`, advise schema 1.1.0).
+- `pgbot advise --json` holds `database` and `available`, as its schema always said,
+  and prints a document with the reason when the advisor cannot run. It used to
+  print nothing.
 - The lock wait gauge no longer says `ok` when sampled sessions waited on locks but
   none was blocked at the end of the window.
 - `pgbot advise` finds the index missing behind `ORDER BY … LIMIT`, looks only at
