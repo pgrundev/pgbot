@@ -317,6 +317,10 @@ func (s *Scanner) splitLine(line string) (prefix, sev, rest string, ok bool) {
 var reSeverityStart = regexp.MustCompile(
 	`^(DEBUG[1-5]?|INFO|NOTICE|WARNING|ERROR|LOG|FATAL|PANIC|DETAIL|HINT|STATEMENT|CONTEXT|QUERY|LOCATION):\s{1,2}(.*)$`)
 
+// reVerboseState is the SQLSTATE that log_error_verbosity = verbose writes before
+// the message. Only PostgreSQL's own classes count: "ORDER: ..." is a message.
+var reVerboseState = regexp.MustCompile(`^(?:[0-57][0-9A-Z]|F0|HV|P0|XX)[0-9A-Z]{3}: `)
+
 func (s *Scanner) recordStderr(raw string) (r Record, stamp string, ok bool) {
 	field, ignored := &r.Message, ""
 	for i, line := range strings.Split(strings.TrimRight(raw, "\r\n"), "\n") {
@@ -332,6 +336,9 @@ func (s *Scanner) recordStderr(raw string) (r Record, stamp string, ok bool) {
 			}
 			r.Severity, r.Message = sev, rest
 			stamp = s.readPrefix(prefix, &r)
+			if m := reVerboseState.FindString(rest); m != "" {
+				r.SQLState, r.Message = m[:5], rest[len(m):]
+			}
 			continue
 		}
 		if !found {
