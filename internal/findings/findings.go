@@ -152,6 +152,7 @@ type Tunables struct {
 	UnusedIndexMinBytes int64   // unused_index_min_size_mb × 1MiB
 	DeadRatioWarn       float64 // dead_ratio_warn
 	ReplicaLagWarnSec   float64 // replica_lag_warn_seconds
+	ReplicaBehindBytes  int64   // no config key: a real standby in a test cannot fall 1 GiB behind
 }
 
 // DefaultTunables returns the compiled-in thresholds.
@@ -160,6 +161,7 @@ func DefaultTunables() Tunables {
 		UnusedIndexMinBytes: unusedIndexMinBytes,
 		DeadRatioWarn:       deadRatioWarn,
 		ReplicaLagWarnSec:   replicaLagWarnSec,
+		ReplicaBehindBytes:  replicaBehindWarnBytes,
 	}
 }
 
@@ -201,7 +203,7 @@ func ComputeWithTunables(c *model.Context, tun Tunables) []model.Finding {
 	replicationSlotRisk(c, add)
 	subscriptionDown(c, add)
 	subscriptionErrors(c, add)
-	replicaBehind(c, add)
+	replicaBehind(c, add, tun)
 	deadlocks(c, add)
 	vacuumHorizonBlocked(c, add)
 	preparedXactAbandoned(c, add)

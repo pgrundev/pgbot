@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/pgrundev/pgbot/internal/findings"
 	"github.com/pgrundev/pgbot/internal/model"
 	"github.com/pgrundev/pggo"
 )
@@ -54,10 +55,14 @@ func TestIntegration_physicalStandby(t *testing.T) {
 		}
 		t.Fatal("the standby never caught up")
 	}
-	waitCaughtUp()
-	time.Sleep(3 * time.Second) // idle: the last write is now in the past
-
-	p := gatherFixture(t, super)
+	var p *model.Context
+	for range 5 { // the server itself writes a little WAL now and then
+		waitCaughtUp()
+		time.Sleep(3 * time.Second) // idle: the last write is now in the past
+		if p = gatherFixture(t, super); p.Replication != nil && len(p.Replication.Replicas) == 1 && p.Replication.Replicas[0].ReplayLagB == 0 {
+			break
+		}
+	}
 	if p.Replication == nil || len(p.Replication.Replicas) != 1 {
 		t.Fatalf("primary sees %+v", p.Replication)
 	}
@@ -73,6 +78,22 @@ func TestIntegration_physicalStandby(t *testing.T) {
 			t.Errorf("an idle pair raised a replication finding: %s", ids)
 		}
 	}
+	// The default threshold is 1 GiB, more than a test should write.
+	behind := func(c *model.Context, limit int64) *model.Finding {
+		tun := findings.DefaultTunables()
+		if limit > 0 {
+			tun.ReplicaBehindBytes = limit
+		}
+		for _, f := range findings.ComputeWithTunables(c, tun) {
+			if f.ID == "replica_behind" {
+				return &f
+			}
+		}
+		return nil
+	}
+	if f := behind(p, 1<<20); f != nil {
+		t.Errorf("a caught-up standby is behind by the lowered limit: %+v", f)
+	}
 
 	repeat(t, standby, 1, `SELECT pg_wal_replay_pause()`, nil)
 	defer func() {
@@ -85,6 +106,14 @@ func TestIntegration_physicalStandby(t *testing.T) {
 	p = gatherFixture(t, super)
 	if r := p.Replication.Replicas[0]; r.ReplayLagB < 20<<20 {
 		t.Errorf("paused replay is not visible on the primary: %+v", r)
+	} else {
+		lag := *r.SendLagB + r.ReplayLagB
+		if f := behind(p, lag); f == nil || f.Severity != model.SeverityWarn || !strings.Contains(strings.Join(f.Evidence, " "), "mostly not replayed") {
+			t.Errorf("%d bytes behind with that limit: %+v", lag, f)
+		}
+		if behind(p, lag+1) != nil || behind(p, 0) != nil {
+			t.Errorf("%d bytes behind raised a finding below its limit", lag)
+		}
 	}
 	s = gatherFixture(t, standbyDSN)
 	if b := s.Replication.ReplayBehindBytes; b == nil || *b < 20<<20 {

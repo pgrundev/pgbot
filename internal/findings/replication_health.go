@@ -15,7 +15,7 @@ const (
 
 // replicaBehind reports a standby far behind in WAL. It is a distance between
 // two positions, so an idle primary with a caught-up standby is at zero.
-func replicaBehind(c *model.Context, add func(model.Finding)) {
+func replicaBehind(c *model.Context, add func(model.Finding), tun Tunables) {
 	if c.Replication == nil {
 		return
 	}
@@ -26,7 +26,7 @@ func replicaBehind(c *model.Context, add func(model.Finding)) {
 			continue
 		}
 		behind := *r.SendLagB + r.ReplayLagB
-		if behind < replicaBehindWarnBytes {
+		if behind < tun.ReplicaBehindBytes {
 			continue
 		}
 		worst = max(worst, behind)
