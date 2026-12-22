@@ -215,6 +215,7 @@ func classify(err error) (status, reason string) {
 	var ne net.Error
 	var ae *pggo.AuthError
 	var se *StatusError
+	var te *pggo.TLSError
 	switch {
 	case errors.As(err, &se):
 		return se.Status, se.Reason
@@ -230,6 +231,8 @@ func classify(err error) (status, reason string) {
 			return telemetry.StatusUnreachable, "SQLSTATE " + pg.Code
 		}
 		return telemetry.StatusError, "SQLSTATE " + pg.Code
+	case errors.As(err, &te):
+		return telemetry.StatusUnreachable, "TLS failed"
 	case errors.As(err, &ae):
 		return telemetry.StatusDenied, "authentication failed"
 	case errors.Is(err, context.DeadlineExceeded):

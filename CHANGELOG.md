@@ -8,6 +8,8 @@ separately by `model.SchemaVersion` (currently 1.7.0).
 ## [Unreleased]
 
 ### Fixed
+- `pgbot logs` on PostgreSQL 16 and older names the grants that are missing for
+  `pg_current_logfile()`, not only the one for reading the file.
 - `pgbot advise` no longer reports "a good sign" when it could not plan some of
   the slow queries. A role with only `pg_monitor` has no `SELECT` on application
   tables, and that failure used to be dropped silently. The report, `--json` and
@@ -23,6 +25,9 @@ separately by `model.SchemaVersion` (currently 1.7.0).
   answered.
 
 ### Added
+- `pgbot monitor run --connect-socket PATH` connects through a local forwarder
+  while TLS keeps checking the real host; `--status-file PATH` reports the
+  collector's state from the start, also when the database was never reached.
 - `pgbot ask --markdown` formats the answer for chat front ends.
 - `pgbot advise --kind index|query|vacuum|plan|all`: advisors with evidence,
   confidence, risk, SQL to review and rollback, and a list of what could not be

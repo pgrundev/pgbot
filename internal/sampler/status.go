@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"sync"
 	"time"
 
@@ -65,6 +66,7 @@ type Tracker struct {
 	mu   sync.Mutex
 	s    Status
 	path string
+	copy string // --status-file
 	push func() any
 }
 
@@ -86,6 +88,31 @@ func (t *Tracker) File(path string, target telemetry.Target) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	t.path, t.s.Target = path, &target
+	t.write()
+}
+
+// Copy also writes the status to path, from now on: before the target is known,
+// this is the only place that tells why it cannot be reached.
+func (t *Tracker) Copy(path string) error {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.copy = path
+	return t.save(path)
+}
+
+// Category records a change of one category's health between batches.
+func (t *Tracker) Category(c telemetry.CollectorStatus) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.s.UpdatedAt = time.Now().UTC()
+	cs := append([]telemetry.CollectorStatus(nil), t.s.Collectors...) // the batch owns the old slice
+	i := slices.IndexFunc(cs, func(x telemetry.CollectorStatus) bool { return x.Name == c.Name })
+	if i < 0 {
+		cs = append(cs, c)
+	} else {
+		cs[i] = c
+	}
+	t.s.Collectors = cs
 	t.write()
 }
 
@@ -137,17 +164,23 @@ func (t *Tracker) current() Status {
 }
 
 func (t *Tracker) write() {
-	if t.path == "" {
-		return
+	for _, p := range []string{t.path, t.copy} {
+		if p != "" {
+			_ = t.save(p) // the next batch tries again
+		}
 	}
+}
+
+func (t *Tracker) save(path string) error {
 	b, err := json.MarshalIndent(t.current(), "", "  ")
 	if err != nil {
-		return
+		return err
 	}
-	tmp := t.path + ".tmp"
-	if os.WriteFile(tmp, append(b, '\n'), 0o600) == nil {
-		_ = os.Rename(tmp, t.path) // the next batch tries again
+	tmp := path + ".tmp"
+	if err := os.WriteFile(tmp, append(b, '\n'), 0o600); err != nil {
+		return err
 	}
+	return os.Rename(tmp, path)
 }
 
 // ReadStatuses loads every collector status file in dir.

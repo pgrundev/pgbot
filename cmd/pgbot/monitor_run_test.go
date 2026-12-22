@@ -115,3 +115,22 @@ func seedHistory(t *testing.T, key string, target telemetry.Target) {
 		t.Fatal(err)
 	}
 }
+
+// The status file explains a source that was never reached: without a target
+// there is no batch and no collector-*.json.
+func TestStatusFileBeforeTheFirstConnection(t *testing.T) {
+	t.Setenv("XDG_STATE_HOME", t.TempDir())
+	file := filepath.Join(t.TempDir(), "status.json")
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	if err := runCollector(ctx, "postgres://u:secret-canary@127.0.0.1:1/db", collectorFlags{mode: "eco", every: []string{"activity=1s"}, quiet: true, statusFile: file}); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(raw), telemetry.StatusUnreachable) || strings.Contains(string(raw), "canary") {
+		t.Errorf("%s", raw)
+	}
+}
