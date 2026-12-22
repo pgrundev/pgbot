@@ -22,6 +22,10 @@ or the base report. The new failures are real.
   the base report again to compare exactly.
 
 ### Fixed
+- `vacuum_horizon_blocked` no longer blames a logical slot that holds only `catalog_xmin`
+  for dead rows in user tables. It names the holder that does block them; if there is
+  none, it is an `info` about the system catalogs. Near the wraparound limit it stays
+  `critical`. `table_bloat` points to it only when user tables are held back.
 - `pgbot advise`, `pgbot sql explain` and the MCP tools `suggest_indexes` and `explain_plan`
   refuse a query when planning alone would run one of the application's functions:
   PostgreSQL evaluates `IMMUTABLE` and `STABLE` functions with constant arguments during

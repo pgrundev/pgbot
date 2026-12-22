@@ -615,7 +615,7 @@ func bloatedTables(c *model.Context, add func(model.Finding), tun Tunables) {
 		score *= 0.6 // autovacuum has run recently — the bloat is likely transient
 	}
 	rem := "VACUUM the worst tables, and tune autovacuum (scale factor / cost limit) if the ratio stays high."
-	if c.Horizon != nil && len(c.Horizon.Holders) > 0 && c.Horizon.Holders[0].XminAge >= vacuumHorizonWarnXIDs {
+	if oldestUserRowHolder(c) != nil {
 		rem = "First check vacuum_horizon_blocked — an xmin holder is pinning the horizon, so VACUUM can't reclaim these until it's released. " + rem
 	}
 	add(model.Finding{
@@ -1393,21 +1393,46 @@ func mxidWraparound(c *model.Context, add func(model.Finding)) {
 	})
 }
 
+// oldestUserRowHolder is what keeps vacuum from removing dead rows of user
+// tables, with the age that applies to them; nil when nothing old does.
+func oldestUserRowHolder(c *model.Context) *model.HorizonHolder {
+	if c.Horizon == nil {
+		return nil
+	}
+	var oldest *model.HorizonHolder
+	for _, h := range c.Horizon.Holders {
+		if h.XminAge = c.UserRowAge(h); h.XminAge >= vacuumHorizonWarnXIDs && (oldest == nil || h.XminAge > oldest.XminAge) {
+			oldest = &h
+		}
+	}
+	return oldest
+}
+
 // vacuumHorizonBlocked names WHY dead tuples aren't being reclaimed: the oldest
 // xmin still in use pins the horizon, and VACUUM frees nothing newer. It reports
 // which of the four holders (open transaction, standby feedback, replication
-// slot, prepared 2PC txn) is oldest and how far behind it is.
+// slot, prepared 2PC txn) is oldest and how far behind it is. A slot that holds
+// only catalog_xmin is reported for the system catalogs, which is all it blocks.
 func vacuumHorizonBlocked(c *model.Context, add func(model.Finding)) {
 	if c.Horizon == nil || len(c.Horizon.Holders) == 0 {
 		return
 	}
-	top := c.Horizon.Holders[0] // collector orders oldest-xmin first
-	if top.XminAge < vacuumHorizonWarnXIDs {
+	first := c.Horizon.Holders[0] // collector orders oldest-xmin first
+	if first.XminAge < vacuumHorizonWarnXIDs {
 		return
 	}
-	sev := model.SeverityWarn
-	dim := model.DimStorage
-	score := 45.0
+	sev, dim, score := model.SeverityWarn, model.DimStorage, 45.0
+	title := "Vacuum horizon pinned by %s %s (%s transactions behind)"
+	detail := "Dead tuples can't be reclaimed past the oldest xmin still in use. Until this holder releases it, VACUUM frees nothing newer — bloat grows, and if it persists, transaction-id age climbs toward wraparound."
+	top := oldestUserRowHolder(c)
+	if top == nil || first.XminAge >= xidWraparoundWarn {
+		top = &first
+	}
+	if c.UserRowAge(first) < vacuumHorizonWarnXIDs && top.Holder == first.Holder && top.Source == first.Source {
+		sev, score = model.SeverityInfo, 15
+		title = "%s %s keeps vacuum from cleaning the system catalogs (%s transactions behind)"
+		detail = "What is old is this slot's catalog_xmin, normally all that a logical slot holds. Dead rows in the system catalogs stay until its consumer advances, and the catalogs cannot be frozen past it, which in the end threatens transaction-id wraparound. Dead rows of user tables are not affected."
+	}
 	if top.XminAge >= xidWraparoundWarn { // old enough to threaten wraparound
 		sev = model.SeverityCritical
 		dim = model.DimRisk
@@ -1419,12 +1444,18 @@ func vacuumHorizonBlocked(c *model.Context, add func(model.Finding)) {
 		if h.Detail != "" {
 			d = " — " + h.Detail
 		}
-		ev = append(ev, fmt.Sprintf("%s %s: xmin %s txns behind%s", h.Source, h.Holder, human(h.XminAge), d))
+		age := fmt.Sprintf("xmin %s txns behind", human(h.XminAge))
+		if u := c.UserRowAge(h); u == 0 {
+			age = fmt.Sprintf("catalog_xmin %s txns behind (system catalogs only)", human(h.XminAge))
+		} else if u < h.XminAge {
+			age = fmt.Sprintf("xmin %s, catalog_xmin %s txns behind", human(u), human(h.XminAge))
+		}
+		ev = append(ev, fmt.Sprintf("%s %s: %s%s", h.Source, h.Holder, age, d))
 	}
 	add(model.Finding{
 		ID: "vacuum_horizon_blocked", Severity: sev,
-		Title:       fmt.Sprintf("Vacuum horizon pinned by %s %s (%s transactions behind)", top.Source, top.Holder, human(top.XminAge)),
-		Detail:      "Dead tuples can't be reclaimed past the oldest xmin still in use. Until this holder releases it, VACUUM frees nothing newer — bloat grows, and if it persists, transaction-id age climbs toward wraparound.",
+		Title:       fmt.Sprintf(title, top.Source, top.Holder, human(top.XminAge)),
+		Detail:      detail,
 		Evidence:    cap10(ev),
 		Remediation: horizonRemediation(top.Source),
 		Impact:      impact(dim, score, human(top.XminAge)+" transactions pinned", "oldest backend_xmin / slot xmin / prepared-xact age"),

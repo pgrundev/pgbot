@@ -671,6 +671,23 @@ type HorizonHolder struct {
 	Detail  string  `json:"detail,omitempty"`
 }
 
+// UserRowAge is how far a holder keeps back the rows of ordinary tables. A slot's
+// catalog_xmin, all that a logical slot normally has, protects system catalogs only.
+func (c *Context) UserRowAge(h HorizonHolder) int64 {
+	if h.Source == "replication_slot" && c.Replication != nil {
+		for _, s := range c.Replication.Slots {
+			switch {
+			case s.Name != h.Holder:
+			case s.XminAge != nil:
+				return *s.XminAge
+			case s.CatalogXminAge != nil:
+				return 0
+			}
+		}
+	}
+	return h.XminAge
+}
+
 // ReplicationSlot is one row of pg_replication_slots. An inactive slot holds
 // back WAL removal from RetainedBytes' worth of log — the classic disk-fill.
 type ReplicationSlot struct {
