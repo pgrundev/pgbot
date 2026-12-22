@@ -840,6 +840,14 @@ func (s *Store) host(o Options, r *Report) error {
 	if len(latest) > 0 {
 		h.Latest = &latest[0]
 	}
+	var kinds int
+	if err := s.db.QueryRow(`SELECT count(DISTINCT sample ->> '$.source' || '/' || (sample ->> '$.scope')) FROM hosts WHERE target = ? AND at >= ? AND at < ?`,
+		o.Target, r.Range.From.UnixMilli(), r.Range.To.UnixMilli()).Scan(&kinds); err != nil {
+		return err
+	}
+	if kinds > 1 {
+		r.Notes = append(r.Notes, "the host source changed during this period; its averages mix both")
+	}
 	if h.Available = len(h.Metrics) > 0; !h.Available {
 		h.Reason = "no host source is mapped to this database for this range; host load is never inferred from sessions"
 	}

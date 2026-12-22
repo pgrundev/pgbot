@@ -200,6 +200,11 @@ func int64Array(ids []int64) string {
 	return "{" + strings.Join(s, ",") + "}"
 }
 
+// StatusError is a collection failure whose explanation is safe to store.
+type StatusError struct{ Status, Reason string }
+
+func (e *StatusError) Error() string { return e.Status + ": " + e.Reason }
+
 // classify turns an error into a status without repeating server text, which can
 // quote data, users and addresses.
 func classify(err error) (status, reason string) {
@@ -207,7 +212,10 @@ func classify(err error) (status, reason string) {
 	var ce *pggo.ConnectError
 	var ne net.Error
 	var ae *pggo.AuthError
+	var se *StatusError
 	switch {
+	case errors.As(err, &se):
+		return se.Status, se.Reason
 	case err == nil:
 		return telemetry.StatusOK, ""
 	case errors.As(err, &pg):
