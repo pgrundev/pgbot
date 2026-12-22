@@ -9,7 +9,7 @@ import (
 // Rules for calling a winner.
 const (
 	minRuns   = 5    // fewer timed runs are an anecdote
-	minEffect = 0.10 // below this the difference is noise
+	minEffect = 0.10 // below this the difference is not worth calling
 )
 
 // Standing of a variant against the baseline.
@@ -20,6 +20,7 @@ const (
 	StandFewRuns    = "too_few_runs"
 	StandFaster     = "faster"
 	StandSlower     = "slower"
+	StandUndecided  = "not_decided" // the spread is unknown or larger than the difference
 	StandSame       = "no_clear_difference"
 )
 
@@ -36,7 +37,7 @@ type Row struct {
 }
 
 // Comparison ranks nothing by itself: Winner is empty unless one variant is
-// verified correct and clearly faster on enough runs.
+// verified correct and faster by more than its runs vary.
 type Comparison struct {
 	Rows   []Row  `json:"rows"`
 	Winner string `json:"winner,omitempty"`
@@ -46,12 +47,15 @@ type Comparison struct {
 // Compare judges every variant. Speed never outranks correctness.
 func (w *Workbook) Compare() Comparison {
 	out := Comparison{Rows: []Row{}}
-	best := 0.0
+	best, open := 0.0, ""
 	for _, v := range w.Variants {
 		r := w.judge(v)
 		out.Rows = append(out.Rows, r)
 		if r.Standing == StandFaster && *r.ChangePct < best {
 			best, out.Winner = *r.ChangePct, v.Name
+		}
+		if open == "" && (r.Standing == StandUndecided || r.Standing == StandFewRuns) {
+			open = v.Name + ": " + strings.TrimPrefix(r.Why, notDecided)
 		}
 	}
 	switch {
@@ -59,6 +63,8 @@ func (w *Workbook) Compare() Comparison {
 		out.Reason = fmt.Sprintf("%s returns the same rows and is %.0f%% faster", out.Winner, -best)
 	case len(w.Variants) == 0:
 		out.Reason = "no variants yet"
+	case open != "":
+		out.Reason = notDecided + open
 	default:
 		out.Reason = "no variant is both verified correct and clearly faster"
 	}
@@ -87,15 +93,47 @@ func (w *Workbook) judge(v Variant) Row {
 	case r.ChangePct == nil:
 		r.Standing, r.Why = StandNoData, "baseline and variant have no measurement in common"
 	case r.Runs < minRuns:
-		r.Standing, r.Why = StandFewRuns, fmt.Sprintf("only %d timed run(s) on one side; %d needed", r.Runs, minRuns)
+		r.Standing, r.Why = StandFewRuns, fmt.Sprintf(notDecided+"only %d timed run(s) on one side; %d needed", r.Runs, minRuns)
+	case b.StddevMS == nil || x.StddevMS == nil:
+		r.Standing, r.Why = StandUndecided, notDecided+"no standard deviation is recorded on one side, so the difference may be noise"
+	case math.Abs(*r.ChangePct) >= 100*minEffect && margin(metric, b, x) >= math.Abs(*r.Value-*r.Baseline):
+		r.Standing, r.Why = StandUndecided, fmt.Sprintf(notDecided+"the runs vary too much: %+.0f%% give or take %.0f%%", *r.ChangePct, 100*margin(metric, b, x) / *r.Baseline)
 	case *r.ChangePct <= -100*minEffect:
-		r.Standing, r.Why = StandFaster, strings.TrimSuffix(metric, "_ms")+" time is lower on enough runs"
+		r.Standing, r.Why = StandFaster, strings.TrimSuffix(metric, "_ms")+" time is lower by more than the runs vary"
 	case *r.ChangePct >= 100*minEffect:
-		r.Standing, r.Why = StandSlower, strings.TrimSuffix(metric, "_ms")+" time is higher"
+		r.Standing, r.Why = StandSlower, strings.TrimSuffix(metric, "_ms")+" time is higher by more than the runs vary"
 	default:
 		r.Standing, r.Why = StandSame, fmt.Sprintf("the difference is below %.0f%%", 100*minEffect)
 	}
 	return r
+}
+
+const notDecided = "not decided: "
+
+// margin is the half width of the 95% interval around the difference (Welch).
+// A median varies about 1.25 times as much as a mean; both are approximations
+// that assume no long tail.
+func margin(metric string, b, x *Measurement) float64 {
+	vb, vx := *b.StddevMS**b.StddevMS/float64(b.Runs), *x.StddevMS**x.StddevMS/float64(x.Runs)
+	if vb+vx == 0 {
+		return 0
+	}
+	df := (vb + vx) * (vb + vx) / (vb*vb/float64(b.Runs-1) + vx*vx/float64(x.Runs-1))
+	m := tCritical(df) * math.Sqrt(vb+vx)
+	if metric == "median_ms" {
+		m *= math.Sqrt(math.Pi / 2)
+	}
+	return m
+}
+
+// tCritical is Student's two-sided 95% value, by the usual expansion around the
+// normal one. It is good to 0.001 from 4 degrees of freedom, the fewest minRuns allows.
+func tCritical(df float64) float64 {
+	const z = 1.959964
+	z3 := z * z * z
+	z5, z7, z9 := z3*z*z, z3*z3*z, z3*z3*z3
+	return z + (z3+z)/(4*df) + (5*z5+16*z3+3*z)/(96*df*df) + (3*z7+19*z5+17*z3-15*z)/(384*df*df*df) +
+		(79*z9+776*z7+1482*z5-1920*z3-945*z)/(92160*df*df*df*df)
 }
 
 func (m *Measurement) value(metric string) *float64 {

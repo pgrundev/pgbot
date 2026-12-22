@@ -22,6 +22,11 @@ or the base report. The new failures are real.
   the base report again to compare exactly.
 
 ### Fixed
+- `pgbot workbook compare` takes the spread of the runs into account. A variant wins, or
+  is called slower, only when the difference is larger than its 95% margin. With no
+  `--stddev-ms` on one side, or fewer than 5 runs, the answer is "not decided" with the
+  reason (new standing `not_decided` in `--json`). Old workbook files still open; one
+  without a recorded spread no longer has a winner.
 - `pgbot logs` on PostgreSQL 16 and older names the grants that are missing for
   `pg_current_logfile()`, not only the one for reading the file.
 - `monitor run` keeps reporting a missing `pg_monitor` once sessions were hidden,

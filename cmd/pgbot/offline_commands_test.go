@@ -81,13 +81,17 @@ func TestWorkbookCommands(t *testing.T) {
 	if _, err := runCmd(t, newWorkbookCmd(), "", "create", file, "--title", "again"); err == nil {
 		t.Error("create replaced an existing file")
 	}
-	run("add-variant", file, "baseline", "--median-ms", "30", "--runs", "20")
+	run("add-variant", file, "baseline", "--median-ms", "30", "--stddev-ms", "2", "--runs", "20")
 	run("add-variant", file, "wrong", "--median-ms", "1", "--runs", "20", "--correctness", "different", "--correctness-basis", "compared rows")
 	run("add-variant", file, "unchecked", "--median-ms", "2", "--runs", "20")
 	if out := run("compare", file); !strings.Contains(out, "winner: none") {
 		t.Errorf("a wrong or unchecked variant won:\n%s", out)
 	}
 	run("add-variant", file, "index", "--median-ms", "3", "--runs", "20", "--correctness", "equivalent", "--correctness-basis", "same rows on 1000 samples")
+	if out := run("compare", file); !strings.Contains(out, "winner: none — not decided: index: no standard deviation") {
+		t.Errorf("a variant won without a known spread:\n%s", out)
+	}
+	run("add-variant", file, "index", "--median-ms", "3", "--stddev-ms", "0.2", "--runs", "20", "--correctness", "equivalent", "--correctness-basis", "same rows on 1000 samples")
 	run("note", file, "built on a copy", "--link", "https://example.com/pr/1")
 	var c workbook.Comparison
 	if err := json.Unmarshal([]byte(run("compare", file, "--json")), &c); err != nil || c.Winner != "index" {

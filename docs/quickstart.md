@@ -168,8 +168,8 @@ your own, and say how you know that the rows are the same.
 ```bash
 echo "$LOOKUP" > lookup-query.sql
 pgbot workbook create lookup.workbook.json --title "Order lookup by customer" --query-id "$QUERY_ID" --sql lookup-query.sql
-pgbot workbook add-variant lookup.workbook.json baseline --plan after.json --median-ms 21.4 --runs 20
-pgbot workbook add-variant lookup.workbook.json with-index --plan before.json --median-ms 0.1 --runs 20 \
+pgbot workbook add-variant lookup.workbook.json baseline --plan after.json --median-ms 21.4 --stddev-ms 1.2 --runs 20
+pgbot workbook add-variant lookup.workbook.json with-index --plan before.json --median-ms 0.1 --stddev-ms 0.02 --runs 20 \
   --correctness equivalent --correctness-basis "an index does not change the rows"
 pgbot workbook note lookup.workbook.json "The index was dropped as unused."
 pgbot workbook compare lookup.workbook.json

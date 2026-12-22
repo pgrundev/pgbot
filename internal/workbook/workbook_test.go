@@ -15,7 +15,7 @@ var now = time.Date(2026, 6, 1, 12, 0, 0, 0, time.UTC)
 func f(v float64) *float64 { return &v }
 
 func runs(n int, median float64) []Measurement {
-	return []Measurement{{At: now, Source: "manual", Runs: n, MedianMS: f(median)}}
+	return []Measurement{{At: now, Source: "manual", Runs: n, MedianMS: f(median), StddevMS: f(median / 50)}}
 }
 
 func book(t *testing.T) *Workbook {

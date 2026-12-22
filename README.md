@@ -854,8 +854,8 @@ pgbot plan import before.json --query-id 4711   # EXPLAIN (FORMAT JSON) output o
 pgbot plan diff plan_e2ea… plan_b98d…            # structure changed, only the time changed, or not enough evidence
 
 pgbot workbook create orders.json --title "Order lookup" --query-id 4711
-pgbot workbook add-variant orders.json baseline --median-ms 34 --runs 20
-pgbot workbook add-variant orders.json index --median-ms 3 --runs 20 \
+pgbot workbook add-variant orders.json baseline --median-ms 34 --stddev-ms 2 --runs 20
+pgbot workbook add-variant orders.json index --median-ms 3 --stddev-ms 0.3 --runs 20 \
   --correctness equivalent --correctness-basis "same rows on 1000 samples"
 pgbot workbook compare orders.json
 
@@ -866,7 +866,9 @@ pgbot verify result result.json --request request.json
 
 Constants, parameter values and comments are removed from a plan before it is
 stored. A workbook variant that returns other rows never wins, however fast, and one
-nobody checked is not a winner. `verify` moves files only: a separate runner tests the
+nobody checked is not a winner. Neither is one whose lead is within the variation of
+its runs: without `--stddev-ms` on both sides, or with fewer than 5 runs, the answer
+is "not decided". `verify` moves files only: a separate runner tests the
 change on copies, and pgbot refuses a result that was edited, is incomplete or
 answers another request. Its exit code is 0 for pass, 2 for fail, 1 for anything
 undecided and 3 for a refused file. None of these commands connects to a database.
