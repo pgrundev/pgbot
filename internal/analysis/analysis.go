@@ -149,7 +149,7 @@ func finish(a advice.Advice) advice.Advice {
 	if a.Advisor == advice.AdvisorIndex {
 		id = "" // the index is the subject; which query argues for it can vary
 	}
-	a.ID = advice.StableID(a.Rule, a.Object, id)
+	a.ID = advice.StableID(a.Rule, sameIndex(a.Object), id)
 	limit := maxWorkloadConfidence
 	if a.Basis == advice.BasisPlanner {
 		limit = maxPlannerConfidence
