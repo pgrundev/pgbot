@@ -27,7 +27,8 @@ separately by `model.SchemaVersion` (currently 1.7.0).
 ### Added
 - `pgbot monitor run --connect-socket PATH` connects through a local forwarder
   while TLS keeps checking the real host; `--status-file PATH` reports the
-  collector's state from the start, also when the database was never reached.
+  collector's state from the start, also when the database was never reached;
+  `--collector-id NAME` keeps a collector's name when it is replaced.
 - `pgbot ask --markdown` formats the answer for chat front ends.
 - `pgbot advise --kind index|query|vacuum|plan|all`: advisors with evidence,
   confidence, risk, SQL to review and rollback, and a list of what could not be
