@@ -202,27 +202,3 @@ func RedactConnString(cs string) string {
 	// keyword/DSN form: password=secret or password='secret'
 	return reKeywordPassword.ReplaceAllString(cs, `${1}REDACTED`)
 }
-
-// Server error text quotes data in its own syntax: DETAIL "Key (cols)=(values)",
-// "Failing row contains (values)", and messages ending `type X: "value"`.
-var (
-	reErrKey     = regexp.MustCompile(`(Key \([^)]*\)=\()[\s\S]*?(\) (?:already exists|is not present|is still referenced|conflicts)[^\n]*)`)
-	reErrKeyTail = regexp.MustCompile(`(Key \([^)]*\)=\()[\s\S]*$`)
-	reErrRow     = regexp.MustCompile(`(Failing row contains \()[\s\S]*(\))`)
-	reErrValue   = regexp.MustCompile(`((?:invalid input (?:syntax|value) for (?:type|enum) [^:]+|value [^:]* out of range[^:]*|malformed [^:]+ literal): )"[\s\S]*"`)
-)
-
-// ScrubErrorText removes row values from server error messages and details,
-// then applies ScrubQueryText for any SQL they quote.
-func ScrubErrorText(s string) string {
-	if s == "" {
-		return s
-	}
-	s = reErrKey.ReplaceAllString(s, "${1}?${2}")
-	if !strings.Contains(s, "=(?)") {
-		s = reErrKeyTail.ReplaceAllString(s, "${1}?)")
-	}
-	s = reErrRow.ReplaceAllString(s, "${1}?${2}")
-	s = reErrValue.ReplaceAllString(s, `${1}"?"`)
-	return ScrubQueryText(s)
-}
