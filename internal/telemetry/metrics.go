@@ -33,6 +33,7 @@ var Metrics = map[string]MetricDef{
 	"pg_sessions_waiting":            gauge("sessions"),
 	"pg_connections_used":            gauge("connections"),
 	"pg_connections_max":             gauge("connections"),
+	"pg_connections_usable":          gauge("connections"), // max minus the slots reserved for superusers and pg_use_reserved_connections
 	"pg_blocked_sessions":            gauge("sessions"),
 	"pg_longest_transaction":         gauge("seconds"),
 	"pg_longest_idle_in_transaction": gauge("seconds"),

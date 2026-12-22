@@ -152,6 +152,8 @@ type SessionSample struct {
 	QuerySeconds float64   `json:"query_seconds"`
 	QueryID      string    `json:"query_id,omitempty"`
 	QueryText    string    `json:"query_text,omitempty"` // scrubbed; the LAST statement seen, not proof it took the lock
+	// BackendType is set when this is not a client, e.g. "autovacuum worker".
+	BackendType string `json:"backend_type,omitempty"`
 }
 
 // BlockEdge is one waiter→blocker edge seen at one instant.
@@ -262,6 +264,9 @@ const (
 	MaxInterval   = 15 * time.Minute
 	MaxItems      = 20000 // per list
 	MaxTextBytes  = 8 << 10
+	// MaxQueries is how many statements a collector lists, by time spent. A
+	// shorter list is complete: what is not on it did not run.
+	MaxQueries = 200
 )
 
 // Decode parses and validates one batch.

@@ -169,6 +169,7 @@ func (s *Sampler) activity(ctx context.Context, every time.Duration) error {
 	s.gauge("pg_up", "", h.At, 1)
 	s.gauge("pg_connections_used", "", h.At, float64(h.Used))
 	s.gauge("pg_connections_max", "", h.At, float64(h.MaxConnections))
+	s.gauge("pg_connections_usable", "", h.At, float64(h.MaxConnections-h.Reserved))
 	const hidden = "other roles' sessions are hidden; grant pg_monitor"
 	s.hidden = h.Masked > 0 || (s.hidden && !h.SeesAll)
 	if h.Masked > 0 {
@@ -223,14 +224,19 @@ func (s *Sampler) activity(ctx context.Context, every time.Duration) error {
 		if r.LeaderPID != 0 {
 			continue
 		}
-		longest = max(longest, r.XactS)
+		kind := ""
+		if r.BackendType != "client backend" {
+			kind = r.BackendType
+		} else { // a long vacuum is no forgotten transaction
+			longest = max(longest, r.XactS)
+		}
 		idle := strings.HasPrefix(r.State, "idle in transaction")
 		if idle {
 			idleLongest = max(idleLongest, r.StateS)
 		}
 		if r.XactS >= 60 || idle && r.StateS >= 10 || r.WaitType == "Lock" {
 			s.session(r.PID, r.BackendStart, telemetry.SessionSample{At: r.At, State: r.State, WaitClass: class, WaitEvent: event,
-				XactSeconds: r.XactS, QuerySeconds: r.QueryS, QueryID: s.queryID(r), QueryText: clip(conn.ScrubStatement(r.Query), 500)})
+				XactSeconds: r.XactS, QuerySeconds: r.QueryS, QueryID: s.queryID(r), QueryText: clip(conn.ScrubStatement(r.Query), 500), BackendType: kind})
 		}
 	}
 	s.gauge("pg_sessions_waiting", "", h.At, float64(waiting))

@@ -39,6 +39,7 @@ type activityRow struct {
 	Started        time.Time `db:"started"`
 	InRecovery     bool      `db:"in_recovery"`
 	MaxConnections int       `db:"max_connections"`
+	Reserved       int       `db:"reserved"`
 	Used           int       `db:"used"`
 	Active         int       `db:"n_active"`
 	Idle           int       `db:"n_idle"`

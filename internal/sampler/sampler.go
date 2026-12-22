@@ -41,7 +41,6 @@ const (
 	// FlushEvery is the batch length; batches end on whole source-clock minutes.
 	FlushEvery = time.Minute
 
-	maxQueries  = 200 // statements per batch; the rest stays in the totals
 	maxSessions = 100
 	maxEdges    = 5000
 	maxLogs     = 5000
@@ -411,9 +410,9 @@ func (s *Sampler) attachTexts(b *telemetry.Batch) {
 		}
 		return x.QueryID+x.UserScope < y.QueryID+y.UserScope
 	})
-	if n := len(b.Queries); n > maxQueries {
-		b.Coverage.DroppedItems += int64(n - maxQueries)
-		b.Queries = b.Queries[:maxQueries]
+	if n := len(b.Queries); n > telemetry.MaxQueries {
+		b.Coverage.DroppedItems += int64(n - telemetry.MaxQueries)
+		b.Queries = b.Queries[:telemetry.MaxQueries]
 	}
 	for i := range b.Queries {
 		if t := s.texts[b.Queries[i].QueryID]; t != nil && !t.sent && t.text != "" {
