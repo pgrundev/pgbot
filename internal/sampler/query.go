@@ -134,6 +134,8 @@ type statementText struct {
 	QueryID int64  `db:"queryid"`
 	Query   string `db:"query"`
 	Own     bool   `db:"own"`
+	Control bool   `db:"control"`
+	Role    uint32 `db:"role"`
 }
 
 var errNotConnected = errors.New("not connected")
