@@ -180,3 +180,62 @@ func (s *staticPlanner) CreateHypoIndex(context.Context, string) (string, int64,
 	return "<1>btree_orders", 0, nil
 }
 func (s *staticPlanner) ResetHypo(context.Context) error { return nil }
+
+func planOf(t *testing.T, js string) planNode {
+	t.Helper()
+	root, err := parsePlan([]byte(js))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return root
+}
+
+func TestCandidatesFromPlan_filterOnTopOfAnIndexScan(t *testing.T) {
+	c := candidatesFromPlan(planOf(t, `[{"Plan":{"Node Type":"Limit","Total Cost":2662,"Plans":[
+		{"Node Type":"Index Scan","Scan Direction":"Backward","Index Name":"orders_created","Relation Name":"orders",
+		 "Schema":"public","Alias":"orders","Filter":"(orders.customer_id = $1)","Total Cost":26619}]}}]`))
+	if len(c) != 1 || c[0].DDL() != "CREATE INDEX ON public.orders (customer_id)" {
+		t.Fatalf("got %+v", c)
+	}
+	after := planOf(t, `[{"Plan":{"Node Type":"Sort","Sort Key":["orders.created_at DESC"],"Plans":[
+		{"Node Type":"Index Scan","Relation Name":"orders","Schema":"public","Alias":"orders","Index Name":"<1>x","Index Cond":"(orders.customer_id = $1)"}]}}]`)
+	w, ok := c[0].withSortKey(after)
+	if !ok || w.DDL() != "CREATE INDEX ON public.orders (customer_id, created_at DESC)" {
+		t.Fatalf("wider: %v %s", ok, w.DDL())
+	}
+	// A sort on another table's column, or on an expression, adds nothing.
+	for _, key := range []string{"customers.region", "(lower(orders.note))"} {
+		after.SortKey = []string{key}
+		if _, ok := c[0].withSortKey(after); ok {
+			t.Errorf("sort key %q must not extend the index", key)
+		}
+	}
+}
+
+func TestCandidatesFromPlan_joinColumnOfFullyReadTable(t *testing.T) {
+	c := candidatesFromPlan(planOf(t, `[{"Plan":{"Node Type":"Hash Join","Hash Cond":"(o.customer_id = c.id)","Plans":[
+		{"Node Type":"Seq Scan","Relation Name":"orders","Schema":"public","Alias":"o"},
+		{"Node Type":"Hash","Plans":[{"Node Type":"Index Scan","Relation Name":"customers","Schema":"public","Alias":"c","Index Cond":"(c.email = $1)"}]}]}}]`))
+	if len(c) != 1 || c[0].DDL() != "CREATE INDEX ON public.orders (customer_id)" {
+		t.Fatalf("got %+v", c)
+	}
+}
+
+func TestFilterColumns_forms(t *testing.T) {
+	for in, want := range map[string]string{
+		`((o.status)::text = $1)`:               "status",
+		`(o."customerId" = $1)`:                 "customerId",
+		`(o.id = ANY ($1))`:                     "id",
+		`((o.a > $1) AND (o.a <= $2))`:          "a",
+		`((o.ts)::date = $1)`:                   "",
+		`((o.a + 1) = $1)`:                      "",
+		`(o.a <> $1)`:                           "",
+		`((lower(o.a) = $1) AND (o.b >= $2))`:   "b",
+		`((o.a = $1) AND (o.b IS NOT NULL))`:    "a",
+		`((o.email)::text = lower(($1)::text))`: "",
+	} {
+		if got := strings.Join(filterColumns(in), ","); got != want {
+			t.Errorf("%s: got %q, want %q", in, got, want)
+		}
+	}
+}

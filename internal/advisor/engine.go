@@ -2,6 +2,7 @@ package advisor
 
 import (
 	"context"
+	"regexp"
 	"strings"
 )
 
@@ -92,7 +93,17 @@ func Advise(ctx context.Context, p Planner, queries []QueryInput, opts Options) 
 				continue
 			}
 			st.CandidatesTested++
-			if rec, ok := validate(ctx, p, q, cand, clean, costBefore, opts); ok {
+			rec, after, ok := validate(ctx, p, q, cand, clean, costBefore, opts)
+			// The plan with the candidate in place may still sort: try the same
+			// index extended with that sort key, and keep it only if it is clearly
+			// cheaper than the narrower one.
+			if wider, has := cand.withSortKey(after); has {
+				st.CandidatesTested++
+				if r2, _, ok2 := validate(ctx, p, q, wider, clean, costBefore, opts); ok2 && (!ok || r2.CostAfter < 0.8*rec.CostAfter) {
+					rec, ok = r2, true
+				}
+			}
+			if ok {
 				recs = append(recs, rec)
 			}
 		}
@@ -101,22 +112,22 @@ func Advise(ctx context.Context, p Planner, queries []QueryInput, opts Options) 
 }
 
 // validate creates one hypothetical index, re-plans, and confirms the planner
-// switches to it with a real cost drop. It always resets hypopg afterward so the
+// switches to it with a real cost drop. The plan it got is returned either way. It always resets hypopg afterward so the
 // next candidate is tested in isolation.
-func validate(ctx context.Context, p Planner, q QueryInput, cand Candidate, query string, costBefore float64, opts Options) (Recommendation, bool) {
+func validate(ctx context.Context, p Planner, q QueryInput, cand Candidate, query string, costBefore float64, opts Options) (Recommendation, planNode, bool) {
 	name, estBytes, err := p.CreateHypoIndex(ctx, cand.DDL())
 	if err != nil || name == "" {
-		return Recommendation{}, false // bad DDL / nonexistent column — hypopg rejected it
+		return Recommendation{}, planNode{}, false // bad DDL / nonexistent column — hypopg rejected it
 	}
 	defer p.ResetHypo(ctx) //nolint:errcheck // reset is best-effort; the tx is read-only
 
 	afterJS, err := p.GenericPlan(ctx, query)
 	if err != nil {
-		return Recommendation{}, false
+		return Recommendation{}, planNode{}, false
 	}
 	after, err := parsePlan(afterJS)
 	if err != nil {
-		return Recommendation{}, false
+		return Recommendation{}, planNode{}, false
 	}
 	costAfter := planCost(after)
 
@@ -124,7 +135,7 @@ func validate(ctx context.Context, p Planner, q QueryInput, cand Candidate, quer
 	// (name match), AND the estimated total cost must fall by the threshold. Either
 	// alone is too weak — cost can wobble, and an unused index proves nothing.
 	if !usesIndex(after, name) || costAfter >= costBefore*(1-opts.MinImprovement) {
-		return Recommendation{}, false
+		return Recommendation{}, after, false
 	}
 	rec := Recommendation{
 		Candidate: cand, IndexDDL: cand.DDL(),
@@ -141,8 +152,14 @@ func validate(ctx context.Context, p Planner, q QueryInput, cand Candidate, quer
 		rec.Caveats = append(rec.Caveats,
 			"this table is write-heavy — the index is maintained on every INSERT/UPDATE; weigh the read gain against the added write cost (cf. low_hot_update_ratio)")
 	}
-	return rec, true
+	if reParamLimit.MatchString(query) {
+		rec.Caveats = append(rec.Caveats,
+			"the LIMIT value is not in the normalized query text, so both costs assume it returns a tenth of the rows; the real gain depends on the real LIMIT")
+	}
+	return rec, after, true
 }
+
+var reParamLimit = regexp.MustCompile(`(?i)\blimit\s+\$\d`)
 
 // SanitizeSelect is the exported guard for any surface that EXPLAINs
 // agent-supplied SQL (the MCP explain_plan tool): it returns the trimmed query if

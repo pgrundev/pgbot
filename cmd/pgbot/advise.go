@@ -211,10 +211,15 @@ func topSlowSelects(ctx context.Context, t *conn.Target, top int) ([]advisor.Que
 		FROM %[2]s
 		WHERE queryid IS NOT NULL AND calls > 0
 		  AND query ~* '^\s*select\M'
+		  -- this database only, and never PGBot's own monitoring: both would take
+		  -- the slots of queries that can be advised
+		  AND dbid = (SELECT oid FROM pg_database WHERE datname = current_database())
+		  AND position('/* pgbot:' IN query) = 0
+		  AND query NOT ILIKE '%%pg_stat_statements%%'
 		ORDER BY %[1]s DESC
 		LIMIT $1`, col, t.Caps.Pgss("pg_stat_statements"))
 
-	rows, err := t.Pool.Query(ctx, sql, top)
+	rows, err := t.Pool.Query(ctx, conn.Tag(sql), top)
 	if err != nil {
 		return nil, err
 	}
@@ -241,12 +246,12 @@ func topSlowSelects(ctx context.Context, t *conn.Target, top int) ([]advisor.Que
 // new index is maintained on every write). Both keyed "schema.table".
 func relationStats(ctx context.Context, t *conn.Target) (stale, writeHeavy map[string]bool) {
 	stale, writeHeavy = map[string]bool{}, map[string]bool{}
-	rows, err := t.Pool.Query(ctx, `
+	rows, err := t.Pool.Query(ctx, conn.Tag(`
 		SELECT schemaname || '.' || relname AS rel,
 		       (last_analyze IS NULL AND last_autoanalyze IS NULL)
 		         OR n_mod_since_analyze > 0.2 * n_live_tup + 50           AS stale,
 		       (n_tup_ins + n_tup_upd + n_tup_del) > 100000               AS write_heavy
-		FROM pg_stat_user_tables`)
+		FROM pg_stat_user_tables`))
 	if err != nil {
 		return stale, writeHeavy
 	}
@@ -318,7 +323,7 @@ func (p txPlanner) CreateHypoIndex(ctx context.Context, ddl string) (string, int
 	var estBytes int64
 	err := p.inSavepoint(ctx, func() error {
 		// The DDL is passed as a bind parameter to hypopg_create_index — not spliced.
-		if err := p.tx.QueryRow(ctx, "SELECT indexrelid, indexname FROM "+p.hypo("hypopg_create_index")+"($1)", ddl).Scan(&oid, &name); err != nil {
+		if err := p.tx.QueryRow(ctx, "SELECT "+conn.Marker+" indexrelid, indexname FROM "+p.hypo("hypopg_create_index")+"($1)", ddl).Scan(&oid, &name); err != nil {
 			return err
 		}
 		// hypopg's size estimate for the index that would be built (best-effort).
