@@ -46,6 +46,7 @@ type activityRow struct {
 	IdleAborted    int       `db:"n_idle_aborted"`
 	Other          int       `db:"n_other"`
 	Masked         int       `db:"n_masked"`
+	SeesAll        bool      `db:"sees_all"`
 
 	PID          int        `db:"pid"`
 	LeaderPID    int        `db:"leader_pid"`
