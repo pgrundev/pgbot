@@ -54,6 +54,8 @@ or the base report. The new failures are real.
   every record in them was of unknown kind and no plan was captured.
 - A new baseline store is created readable by its owner only, as the history file was already.
   An existing file keeps its mode.
+- `monitor run` on a server with more than 20,000 distinct statements could count PGBot's own
+  statements as the application's.
 - Text, SARIF and JUnit name the objects of a finding, up to ten. With
   `--fail-on-new` they name and count only the new ones: "1 new foreign key(s)
   without a supporting index, new: public.refunds" instead of "2 foreign key(s)"

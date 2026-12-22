@@ -147,9 +147,10 @@ type Sampler struct {
 	edges     []telemetry.BlockEdge
 	queries   map[string]*telemetry.QueryDelta
 	texts     map[string]*stmtText
-	hidden    bool   // sessions of other roles were hidden from us; until the role may see them
-	role      uint32 // the role PGBot logs in with
-	hasIDs    bool   // the server computes query ids
+	flagged   map[string]stmtText // of the statements poll under way: PGBot's own and control statements
+	hidden    bool                // sessions of other roles were hidden from us; until the role may see them
+	role      uint32              // the role PGBot logs in with
+	hasIDs    bool                // the server computes query ids
 	logs      []telemetry.LogEvent
 	plans     []telemetry.PlanRecord
 	cursor    string
