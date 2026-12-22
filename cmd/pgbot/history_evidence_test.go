@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -167,6 +168,35 @@ func TestReadHistoryWindows_choosesTheSource(t *testing.T) {
 	cmpr := analysis.CompareQueries(got.windows, nil)
 	if cov := *cmpr.Current.Coverage; cov > 0.4 || len(cmpr.Weak) < 2 {
 		t.Errorf("coverage %v, weak %v", cov, cmpr.Weak)
+	}
+}
+
+// Another program's tests can compare the advice on their store with ours over the
+// same batches: PGBOT_RECORD_HISTORY is a history file, PGBOT_RECORD_SNAPSHOT an
+// inspection of its database, PGBOT_RECORD_ANALYSIS the document to write.
+func TestRecordAnalysis(t *testing.T) {
+	file, snapshot, out := os.Getenv("PGBOT_RECORD_HISTORY"), os.Getenv("PGBOT_RECORD_SNAPSHOT"), os.Getenv("PGBOT_RECORD_ANALYSIS")
+	if file == "" || snapshot == "" || out == "" {
+		t.Skip("PGBOT_RECORD_HISTORY, PGBOT_RECORD_SNAPSHOT and PGBOT_RECORD_ANALYSIS name no files")
+	}
+	raw, err := os.ReadFile(snapshot)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := new(model.Context)
+	if err := json.Unmarshal(raw, c); err != nil {
+		t.Fatal(err)
+	}
+	got := readHistoryWindows(file, c, 0, nil)
+	if got.note != "" {
+		t.Log(got.note)
+	}
+	doc, err := json.Marshal(analysis.AnalyzeInput(&analysis.Input{Snapshot: c}, analysis.Evidence{Windows: got.windows, Plans: got.plans}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(out, doc, 0o600); err != nil {
+		t.Fatal(err)
 	}
 }
 

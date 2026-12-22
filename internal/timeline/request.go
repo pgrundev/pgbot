@@ -115,6 +115,32 @@ func or(limit, def int) int {
 	return limit
 }
 
+// CheckLoad and CheckCounters refuse too many rows and numbers no store can have
+// measured.
+func CheckLoad(name string, rows []LoadRow) error {
+	if len(rows) > MaxRows {
+		return fmt.Errorf("%s has %d rows, limit %d", name, len(rows), MaxRows)
+	}
+	for i, r := range rows {
+		if !(r.Seconds >= 0) || r.Samples < 0 || !telemetry.WaitClasses[r.Class] {
+			return fmt.Errorf("%s[%d]: negative seconds or unknown wait class %q", name, i, r.Class)
+		}
+	}
+	return nil
+}
+
+func CheckCounters(name string, rows []CounterRow) error {
+	if len(rows) > MaxRows {
+		return fmt.Errorf("%s has %d rows, limit %d", name, len(rows), MaxRows)
+	}
+	for i, r := range rows {
+		if r.Calls < 0 || !(r.TotalMS >= 0) {
+			return fmt.Errorf("%s[%d]: a counter cannot be negative", name, i)
+		}
+	}
+	return nil
+}
+
 // check bounds the lists and refuses numbers no store can have measured.
 func (q *Request) check() error {
 	var problem error
@@ -124,19 +150,13 @@ func (q *Request) check() error {
 		}
 	}
 	load := func(name string, rows []LoadRow) {
-		size(name, len(rows))
-		for i, r := range rows {
-			if problem == nil && (r.Seconds < 0 || !telemetry.WaitClasses[r.Class]) {
-				problem = fmt.Errorf("%s[%d]: negative seconds or unknown wait class %q", name, i, r.Class)
-			}
+		if problem == nil {
+			problem = CheckLoad(name, rows)
 		}
 	}
 	counters := func(name string, rows []CounterRow) {
-		size(name, len(rows))
-		for i, r := range rows {
-			if problem == nil && (r.Calls < 0 || r.TotalMS < 0) {
-				problem = fmt.Errorf("%s[%d]: a counter cannot be negative", name, i)
-			}
+		if problem == nil {
+			problem = CheckCounters(name, rows)
 		}
 	}
 	if o := q.Observed; o != nil {

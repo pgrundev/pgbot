@@ -38,7 +38,7 @@ func (d *deepFlags) register(cmd *cobra.Command) {
 	fl.BoolVar(&d.noStore, "no-store", false, "with --kind: do not read or write the local store, nor read the monitor history (no comparison, no states)")
 	fl.StringVar(&d.storePath, "store", "", "with --kind: baseline DB path (default: XDG state dir)")
 	fl.StringVar(&d.history, "history", "", "with --kind: history file of `pgbot monitor run` (default ~/.local/state/pgbot/history.db)")
-	fl.DurationVar(&d.since, "since", 15*time.Minute, "with --kind: how long the recent period is that queries are judged on; the time before it is the baseline")
+	fl.DurationVar(&d.since, "since", time.Duration(analysis.WindowDefaults.LengthSeconds)*time.Second, "with --kind: how long the recent period is that queries are judged on; the time before it is the baseline")
 	fl.StringVar(&d.config, "config", "", "with --kind: path to .pgbot.toml")
 }
 

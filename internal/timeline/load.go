@@ -14,6 +14,7 @@ type LoadRow struct {
 	Event   string  `json:"wait_event"`
 	QueryID string  `json:"query_id"` // "" = not attributable
 	Seconds float64 `json:"seconds"`
+	Samples int     `json:"samples,omitempty"` // how many polls saw it; only for query windows
 }
 
 // LoadRows is a load section's input: rows by step and class, and those of the
