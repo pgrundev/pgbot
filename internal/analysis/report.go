@@ -233,6 +233,9 @@ func AnalyzeInput(in *Input, ev Evidence) *Report {
 			c.Deltas = diff.Compute(&c, &diff.Baseline{CollectedAt: prev.CollectedAt, Context: prev}, nil)
 		}
 	}
+	if c.DeltaSuppressedReason == "" {
+		c.Baseline = in.PreviousSnapshot
+	}
 	c.Findings = findings.Compute(&c)
 	// index_invalid is judged from catalogue state that never leaves the
 	// collecting process, so the collector's own finding is kept.

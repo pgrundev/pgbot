@@ -34,15 +34,18 @@ Lost durability, corruption, wraparound, replication — things that end in an o
 - **[pgaudit_silent](pgaudit_silent.md)** · Warn — pgaudit is installed but pgaudit.log selects no classes — the audit trail does not exist
 - **[prepared_xact_abandoned](prepared_xact_abandoned.md)** · Warn — a prepared (2PC) transaction left open, blocking vacuum forever
 - **[recovery_conflicts](recovery_conflicts.md)** · Warn — queries on a standby cancelled by recovery conflicts
+- **[replica_behind](replica_behind.md)** · Warn — a standby is more than 1 GiB of WAL behind the primary
 - **[replica_disconnected](replica_disconnected.md)** · Warn — a streaming standby that was present has dropped off
 - **[replica_lag_time](replica_lag_time.md)** · Warn — a replica's replay lag has grown past the threshold
 - **[replication_slot_inactive](replication_slot_inactive.md)** · Warn — an inactive replication slot is pinning WAL from removal
 - **[sequence_exhaustion](sequence_exhaustion.md)** · Warn — a sequence near its effective terminal bound in the increment direction
+- **[subscription_errors](subscription_errors.md)** · Warn — a logical subscription keeps failing to apply or copy changes
 - **[subscription_worker_down](subscription_worker_down.md)** · Warn — a logical subscription's apply worker isn't running
 - **[table_never_vacuumed](table_never_vacuumed.md)** · Warn — a sizable table with no vacuum on record
 - **[txid_wraparound](txid_wraparound.md)** · Warn — transaction-id age climbing toward the 2.1-billion read-only wall
 - **[work_mem_overcommit](work_mem_overcommit.md)** · Warn — work_mem × max_connections exceeds effective_cache_size — OOM risk
 - **[checksums_disabled](checksums_disabled.md)** · Info — data checksums are off, so this class of corruption is silent
+- **[deadlocks](deadlocks.md)** · Info — PostgreSQL cancelled transactions to break deadlocks since the previous run
 - **[statement_timeout_unset](statement_timeout_unset.md)** · Info — no cluster-wide statement_timeout — a runaway query can run forever
 
 ## Storage

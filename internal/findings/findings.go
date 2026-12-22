@@ -134,8 +134,8 @@ var knownIDs = map[string]bool{
 	"full_page_writes_off": true, "autovacuum_off": true, "random_page_cost_high": true,
 	"work_mem_overcommit": true, "statement_timeout_unset": true, "io_timing_off": true,
 	"high_rollback_ratio": true, "pg_stat_statements_missing": true,
-	"stale_stats_window": true,
-	"pgaudit_silent":     true, "pgaudit_logs_parameters": true, "pgaudit_double_logging": true,
+	"stale_stats_window": true, "deadlocks": true, "replica_behind": true, "subscription_errors": true,
+	"pgaudit_silent": true, "pgaudit_logs_parameters": true, "pgaudit_double_logging": true,
 	// B2 meta-findings (the suppression system reporting on itself).
 	"suppression_expired": true, "suppression_unused": true,
 }
@@ -200,6 +200,9 @@ func ComputeWithTunables(c *model.Context, tun Tunables) []model.Finding {
 	failoverReadiness(c, add, tun)
 	replicationSlotRisk(c, add)
 	subscriptionDown(c, add)
+	subscriptionErrors(c, add)
+	replicaBehind(c, add)
+	deadlocks(c, add)
 	vacuumHorizonBlocked(c, add)
 	preparedXactAbandoned(c, add)
 	querySlowdown(c, add)

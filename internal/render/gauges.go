@@ -233,7 +233,8 @@ func buildChecked(c *model.Context) []string {
 			[]string{"table_bloat", "autovacuum_disabled_on_table", "table_never_vacuumed", "autovacuum_starved", "autovacuum_saturated",
 				"autovacuum_long_running", "stale_statistics", "never_analyzed", "low_hot_update_ratio", "vacuum_horizon_blocked", "autovacuum_off"}},
 		{"replication", c.Replication != nil,
-			[]string{"sync_rep_degraded", "replica_lag_time", "recovery_conflicts", "replica_disconnected", "replication_slot_inactive", "subscription_worker_down"}},
+			[]string{"sync_rep_degraded", "replica_lag_time", "recovery_conflicts", "replica_disconnected", "replication_slot_inactive", "subscription_worker_down",
+				"subscription_errors", "replica_behind"}},
 		{"checkpoints", c.WAL != nil, []string{"checkpoints_forced"}},
 		{"connections", c.Limits != nil && c.Limits.ConnectionsMax > 0,
 			[]string{"connection_saturation", "connections_overprovisioned", "idle_in_transaction", "long_running_transaction", "prepared_xact_abandoned"}},
@@ -241,7 +242,7 @@ func buildChecked(c *model.Context) []string {
 			[]string{"work_mem_low", "fsync_off", "full_page_writes_off", "autovacuum_off", "random_page_cost_high", "work_mem_overcommit",
 				"statement_timeout_unset", "io_timing_off", "checksums_disabled", "ignore_checksum_failure_on"}},
 		{"wraparound", c.Limits != nil && c.Limits.MaxXIDAge > 0, []string{"txid_wraparound", "mxid_wraparound", "sequence_exhaustion"}},
-		{"deadlocks", deadlocksClean, []string{"blocking_chains"}},
+		{"deadlocks", deadlocksClean, []string{"blocking_chains", "deadlocks"}},
 	}
 	// A subsystem whose gauge is already orange or red stays off the line, so
 	// the line never contradicts the strip.
