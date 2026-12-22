@@ -120,6 +120,10 @@ func TestAskWithoutKeyShowsHelp(t *testing.T) {
 	if err != nil {
 		t.Fatalf("a missing key must not be an error: %v", err)
 	}
+	forFrontEnd := captureStdout(t, func() { err = runAsk(&cobra.Command{}, "why slow?", "", inspectFlags{}, false, true, "") })
+	if !errors.Is(err, ai.ErrNoModel) || forFrontEnd != "" {
+		t.Errorf("a front end would show this as the answer: %v %q", err, forFrontEnd)
+	}
 	for _, want := range []string{"pgbot ask needs an AI model", "export OPENAI_API_KEY", "export ANTHROPIC_API_KEY", "pgbot inspect"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("help should mention %q, got:\n%s", want, out)

@@ -56,9 +56,10 @@ func newAskCmd() *cobra.Command {
 
 func runAsk(cmd *cobra.Command, question, url string, f inspectFlags, yes, markdown bool, evidence string) error {
 	llm, err := ai.Resolve()
-	if errors.Is(err, ai.ErrNoModel) {
+	if errors.Is(err, ai.ErrNoModel) && !markdown {
 		// A missing key is a setup step, not a failure: say how to add one and
-		// exit 0. The deterministic report needs no key at all.
+		// exit 0. The deterministic report needs no key at all. A front end
+		// (--markdown) shows stdout as the answer, so it gets the error instead.
 		printNoModelHelp(os.Stdout, "pgbot ask")
 		return nil
 	}
