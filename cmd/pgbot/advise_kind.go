@@ -109,6 +109,9 @@ func adviseKind(ctx context.Context, connString string, f adviseFlags) (*analysi
 	if ev.Plans, err = st.PlansFor(c.Fingerprint); err != nil {
 		return nil, err
 	}
+	if ev.Dismissed, err = st.DismissedAdvice(c.Fingerprint); err != nil {
+		return nil, err
+	}
 	r := analysis.Analyze(ev, f.deep.kind)
 	r.Notes = append(r.Notes, notes...)
 	if f.deep.readHistory {

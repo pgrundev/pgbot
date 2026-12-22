@@ -35,7 +35,7 @@ var always = []string{"index.missing", "query.more_calls", "query.slower_per_cal
 // not already tell, and the areas it could not see. A healthy database gets
 // neither. It needs c.Findings, and c.Baseline for comparisons.
 func Fold(c *model.Context) {
-	r := Analyze(Evidence{Snapshot: c, Previous: c.Baseline}, "all")
+	r := Analyze(Evidence{Snapshot: c, Previous: c.Baseline, Dismissed: c.Dismissed}, "all")
 	c.NotChecked = r.NotChecked
 	if slices.ContainsFunc(c.Findings, func(f model.Finding) bool { return f.ID == "pg_stat_statements_missing" }) {
 		c.NotChecked = slices.DeleteFunc(c.NotChecked, func(u model.Unchecked) bool { return u.Area == "query workload" })
@@ -45,7 +45,7 @@ func Fold(c *model.Context) {
 		if len(c.Advice) == maxFolded {
 			break
 		}
-		if a.Confidence < 0.5 || a.Severity == model.SeverityInfo && !slices.Contains(always, a.Rule) || told(c.Findings, a) {
+		if c.Dismissed[a.ID] || a.Confidence < 0.5 || a.Severity == model.SeverityInfo && !slices.Contains(always, a.Rule) || told(c.Findings, a) {
 			continue
 		}
 		c.Advice = append(c.Advice, model.AdviceRef{ID: a.ID, Advisor: a.Advisor, Rule: a.Rule, Severity: a.Severity,
@@ -61,8 +61,8 @@ func told(fs []model.Finding, a advice.Advice) bool {
 		// A finding about other objects does not cover this one.
 		switch {
 		case a.QueryID != "":
-			// query_slowdown names only the worst query, with its ID cut short.
-			if f.ID != "query_slowdown" || strings.Contains(f.Title, "queryid "+a.QueryID[:min(3, len(a.QueryID))]) {
+			// query_slowdown names only the worst query.
+			if f.ID != "query_slowdown" || strings.Contains(f.Title, "Query "+a.QueryID+" ") {
 				return true
 			}
 		case len(f.Objects) == 0 || slices.Contains(f.Objects, a.Object):

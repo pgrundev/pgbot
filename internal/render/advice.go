@@ -21,8 +21,16 @@ func Analysis(w io.Writer, r *analysis.Report, color bool, width int) error {
 	} else if len(r.Advice) == 0 {
 		fmt.Fprintf(&b, "%s\n\n", st.warn("○ no recommendations, but not everything could be checked (see below)"))
 	}
+	dismissed := 0
 	for _, a := range r.Advice {
+		if r.States[a.ID] == advice.StateDismissed {
+			dismissed++
+			continue
+		}
 		writeAdvice(&b, st, a, r.States[a.ID], width)
+	}
+	if dismissed > 0 {
+		fmt.Fprintf(&b, "%s\n", st.dim(fmt.Sprintf("%d dismissed recommendation(s) not shown; pgbot advise list --all has them", dismissed)))
 	}
 	if q := r.Comparison; q != nil && q.Baseline != nil {
 		fmt.Fprintf(&b, "%s\n", st.dim(fmt.Sprintf("compared %s to %s with the baseline from %s",

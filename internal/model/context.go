@@ -83,6 +83,8 @@ type Context struct {
 	Schema *SchemaFingerprint `json:"-"`
 	// Baseline is the earlier run this one was compared with; never serialized.
 	Baseline *Context `json:"-"`
+	// Dismissed are the advice IDs somebody set aside, from the local store.
+	Dismissed map[string]bool `json:"-"`
 }
 
 // Event is a derived change in the database's schema, configuration, or

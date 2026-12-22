@@ -48,7 +48,10 @@ type Evidence struct {
 	Planned   map[int64]bool
 	// Unplanned are the queries the planner could not be asked about, and
 	// PlannerNote says why it was not asked about any.
-	Unplanned   []advisor.Unplanned
+	Unplanned []advisor.Unplanned
+	// Dismissed advice IDs: what somebody turned down cannot stand in for
+	// another recommendation.
+	Dismissed   map[string]bool
 	PlannerNote string
 }
 
