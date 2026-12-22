@@ -69,6 +69,17 @@
           },
           "locations": [
             {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": ".pgbot.toml"
+                },
+                "region": {
+                  "startLine": 1,
+                  "startColumn": 1,
+                  "endLine": 1,
+                  "endColumn": 2
+                }
+              },
               "logicalLocations": [
                 {
                   "fullyQualifiedName": "setting:fsync",
@@ -90,6 +101,17 @@
           },
           "locations": [
             {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": ".pgbot.toml"
+                },
+                "region": {
+                  "startLine": 1,
+                  "startColumn": 1,
+                  "endLine": 1,
+                  "endColumn": 2
+                }
+              },
               "logicalLocations": [
                 {
                   "fullyQualifiedName": "public.idx_a",
@@ -115,6 +137,17 @@
           },
           "locations": [
             {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": ".pgbot.toml"
+                },
+                "region": {
+                  "startLine": 1,
+                  "startColumn": 1,
+                  "endLine": 1,
+                  "endColumn": 2
+                }
+              },
               "logicalLocations": [
                 {
                   "fullyQualifiedName": "setting:track_io_timing",
@@ -136,6 +169,17 @@
           },
           "locations": [
             {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": ".pgbot.toml"
+                },
+                "region": {
+                  "startLine": 1,
+                  "startColumn": 1,
+                  "endLine": 1,
+                  "endColumn": 2
+                }
+              },
               "logicalLocations": [
                 {
                   "fullyQualifiedName": "setting:data_checksums",
@@ -150,9 +194,6 @@
           "suppressions": [
             {
               "kind": "external",
-              "status": null,
-              "location": null,
-              "guid": null,
               "justification": "managed provider"
             }
           ]

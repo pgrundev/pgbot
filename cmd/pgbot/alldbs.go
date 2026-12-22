@@ -333,7 +333,7 @@ func renderAll(contexts []*model.Context, f inspectFlags) error {
 		// A top-level array; each entry is the existing (additive) Context shape.
 		return json.NewEncoder(os.Stdout).Encode(contexts)
 	case "sarif":
-		return render.SARIF(os.Stdout, mergeContexts(contexts))
+		return render.SARIF(os.Stdout, mergeContexts(contexts), f.sarifFile)
 	case "junit":
 		return render.JUnit(os.Stdout, mergeContexts(contexts), f.failOn)
 	case "prometheus":

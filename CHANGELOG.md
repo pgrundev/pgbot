@@ -66,6 +66,11 @@ or the base report. The new failures are real.
   without a supporting index, new: public.refunds" instead of "2 foreign key(s)"
   at "cluster". JSON keeps every field and adds `new_objects`. Space to reclaim is
   added up for the new indexes only.
+- SARIF results point to a file (`physicalLocation`), which GitHub documents as required
+  and earlier versions left out: `.pgbot.toml`, or the file given with `--sarif-file`
+  (action input `sarif-file`). The object names stay in `logicalLocations`. This follows
+  GitHub's documentation; an upload to GitHub was not tried.
+- SARIF of a suppressed finding contained `null` members, which SARIF 2.1.0 does not allow.
 - SARIF results carry `partialFingerprints.primaryLocationLineHash`, made of the
   finding and its single object. GitHub documents that it recognizes an alert by this
   value and the rule id, so an alert now stays the same when a finding gains an object.

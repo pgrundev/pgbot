@@ -44,6 +44,7 @@ type inspectFlags struct {
 	ignore       []string // one-off --ignore finding[:object] rules (B2-4)
 	failOn       string   // exit non-zero on findings at/above this severity (B5-1)
 	format       string   // text|json|sarif|junit (B5-2)
+	sarifFile    string   // repository file SARIF results point to ("" = default)
 	allDatabases bool     // inspect every database in the cluster (B3)
 	allInstances bool     // Aurora: inspect every writer/reader instance behind the endpoint (experimental)
 	parallel     int      // max concurrent target inspections (B3); default 1 = serial
@@ -85,6 +86,7 @@ func newInspectCmd() *cobra.Command {
 	fl.StringArrayVar(&f.ignore, "ignore", nil, "suppress a finding for this run: finding[:object] (repeatable)")
 	fl.StringVar(&f.failOn, "fail-on", "warn", "exit non-zero on findings at/above this severity: critical|warn|info|none")
 	fl.StringVar(&f.format, "format", "text", "output format: text|json|sarif|junit|prometheus")
+	fl.StringVar(&f.sarifFile, "sarif-file", "", "with --format=sarif: the repository file the alerts point to, e.g. a schema or migration file (default "+render.DefaultSARIFFile+")")
 	fl.StringVar(&f.profile, "profile", "full", "which findings to run: full (a live database) | schema (catalog-only, safe on an empty CI database)")
 	fl.StringVar(&f.failOnNew, "fail-on-new", "", "path to a base report (JSON); mark findings already in it preexisting and act only on new ones")
 	fl.BoolVar(&f.allDatabases, "all-databases", false, "inspect every database in the cluster (cluster-wide findings reported once)")
@@ -102,6 +104,14 @@ func runInspect(cmd *cobra.Command, args []string, f inspectFlags) error {
 	}
 	if !validFormat(f.format) {
 		return usageErrf("--format must be text|json|sarif|junit|prometheus, got %q", f.format)
+	}
+	if f.sarifFile != "" {
+		if f.format != "sarif" {
+			return usageErrf("--sarif-file needs --format=sarif")
+		}
+		if _, err := render.SARIFFileURI(f.sarifFile); err != nil {
+			return usageErrf("--sarif-file: %v", err)
+		}
 	}
 	if f.profile != "full" && f.profile != "schema" {
 		return usageErrf("--profile must be full|schema, got %q", f.profile)
@@ -153,7 +163,7 @@ func runInspect(cmd *cobra.Command, args []string, f inspectFlags) error {
 			return err
 		}
 	case "sarif":
-		if err := render.SARIF(os.Stdout, c); err != nil {
+		if err := render.SARIF(os.Stdout, c, f.sarifFile); err != nil {
 			return err
 		}
 	case "junit":

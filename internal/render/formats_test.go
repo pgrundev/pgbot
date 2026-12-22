@@ -68,7 +68,7 @@ func golden(t *testing.T, name string, got []byte) {
 
 func TestSARIF_golden(t *testing.T) {
 	var buf bytes.Buffer
-	if err := SARIF(&buf, sampleContextForFormats()); err != nil {
+	if err := SARIF(&buf, sampleContextForFormats(), ""); err != nil {
 		t.Fatal(err)
 	}
 	golden(t, "sample.sarif", buf.Bytes())

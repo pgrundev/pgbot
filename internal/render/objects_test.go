@@ -43,7 +43,7 @@ func TestSARIF_alertIdentity(t *testing.T) {
 	print := func(f model.Finding) string {
 		t.Helper()
 		var b bytes.Buffer
-		if err := SARIF(&b, &model.Context{Findings: []model.Finding{f}}); err != nil {
+		if err := SARIF(&b, &model.Context{Findings: []model.Finding{f}}, ""); err != nil {
 			t.Fatal(err)
 		}
 		m := regexp.MustCompile(`"primaryLocationLineHash": "([0-9a-f]{16}:1)"`).FindStringSubmatch(b.String())
