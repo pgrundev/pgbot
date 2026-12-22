@@ -48,6 +48,8 @@ separately by `model.SchemaVersion` (currently 1.7.0).
   before the change and the first after it, says whether the structure changed,
   and prints the `pgbot plan diff` command. `plan show` and `plan diff` also find
   the plans `monitor run` captured.
+- [docs/quickstart.md](docs/quickstart.md): one slow query from the first report to a
+  test request, on a sample database.
 - `pgbot prompt` writes a review brief for a recommendation or finding, without AI.
 - `pgbot inspect` shows the strongest recommendations its findings do not already
   tell, and a NOT CHECKED list with the missing privilege and the next command.

@@ -20,13 +20,12 @@ func buildPGBot(t *testing.T) string {
 }
 
 var (
-	reSaidCommand = regexp.MustCompile("(?:^|[`(;| ])pgbot ([a-z][a-z-]*)(?: ([a-z][a-z-]*))?([^`|\n]*)")
+	reSaidCommand = regexp.MustCompile("(?:^|[`(;|\n ])pgbot ([a-z][a-z-]*)(?: ([a-z][a-z-]*))?([^`|\n]*)")
 	reSaidFlag    = regexp.MustCompile(`--[a-z][a-z-]*`)
 	reSaidTool    = regexp.MustCompile("`([a-z]+(?:_[a-z]+)+)`")
 )
 
-// What the plugin, the skill and the slash commands tell an agent to call must
-// exist, with the flags they show.
+// What the plugin, the skill, the slash commands and the quickstart say must exist, with the flags they show.
 func TestAgentTextsNameRealCommandsAndTools(t *testing.T) {
 	bin := buildPGBot(t)
 	tools := map[string]bool{}
@@ -34,7 +33,7 @@ func TestAgentTextsNameRealCommandsAndTools(t *testing.T) {
 		tools[tool.Name] = true
 	}
 	notTools := map[string]bool{"workload_evidence": true, "planner_validated": true, "not_checked": true, "more_calls": true,
-		"connection_string": true, "pg_monitor": true, "pg_stat_statements": true, "pg_stat_user_indexes": true}
+		"connection_string": true, "pg_monitor": true, "shared_preload_libraries": true, "pg_stat_statements": true, "pg_stat_user_indexes": true}
 	help := func(args ...string) string {
 		out, err := exec.Command(bin, append(args, "--help")...).CombinedOutput()
 		if err != nil {
@@ -44,6 +43,7 @@ func TestAgentTextsNameRealCommandsAndTools(t *testing.T) {
 	}
 	files, _ := filepath.Glob("../../commands/*.md")
 	files = append(files, "../../skills/postgres-diagnostics/SKILL.md")
+	files = append(files, "../../docs/quickstart.md")
 	commands := 0
 	for _, f := range files {
 		raw, err := os.ReadFile(f)
@@ -77,7 +77,7 @@ func TestAgentTextsNameRealCommandsAndTools(t *testing.T) {
 			}
 		}
 	}
-	if commands < 20 {
+	if commands < 45 {
 		t.Errorf("only %d command lines were recognized", commands)
 	}
 	skill, _ := os.ReadFile("../../skills/postgres-diagnostics/SKILL.md")
