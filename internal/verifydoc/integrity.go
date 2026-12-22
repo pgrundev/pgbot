@@ -26,8 +26,9 @@ const MaxBytes = 4 << 20
 //	            and signature removed
 //	signature = hex HMAC-SHA-256 of the 32 raw digest bytes (optional)
 //
-// "Compact" keeps the file's own key order, number spelling and string escapes,
-// so a document re-indented by a tool still verifies, and a field this build
+// "Compact" keeps the file's own key order and number spelling. Strings are
+// spelled as encoding/json does by default ("<", ">" and "&" escaped), so a
+// document that jq or Python wrote again still verifies, and a field this build
 // does not know is covered by the digest like any other.
 const integrityKey = "provenance"
 
@@ -104,8 +105,40 @@ func join(ms []member) []byte {
 	return b.Bytes()
 }
 
+// respell rewrites every string of a compact JSON document the way
+// encoding/json writes it. Everything else is copied.
+func respell(compact []byte) ([]byte, error) {
+	out := make([]byte, 0, len(compact))
+	for i := 0; i < len(compact); i++ {
+		if compact[i] != '"' {
+			out = append(out, compact[i])
+			continue
+		}
+		end := i + 1
+		for compact[end] != '"' { // valid JSON, so the string is closed
+			if compact[end] == '\\' {
+				end++
+			}
+			end++
+		}
+		var v string
+		if err := json.Unmarshal(compact[i:end+1], &v); err != nil {
+			return nil, errors.New("not valid JSON")
+		}
+		q, err := json.Marshal(v)
+		if err != nil {
+			return nil, err
+		}
+		out, i = append(out, q...), end
+	}
+	return out, nil
+}
+
 // Digest computes the document digest described above.
-func Digest(raw []byte) ([32]byte, error) {
+func Digest(raw []byte) ([32]byte, error) { return digest(raw, respell) }
+
+// digest hashes the document with its strings as spell returns them.
+func digest(raw []byte, spell func([]byte) ([]byte, error)) ([32]byte, error) {
 	var zero [32]byte
 	if len(raw) > MaxBytes {
 		return zero, fmt.Errorf("document is %d bytes, limit %d", len(raw), MaxBytes)
@@ -114,7 +147,11 @@ func Digest(raw []byte) ([32]byte, error) {
 	if err := json.Compact(&compact, raw); err != nil {
 		return zero, errors.New("not valid JSON")
 	}
-	top, err := members(compact.Bytes())
+	doc, err := spell(compact.Bytes())
+	if err != nil {
+		return zero, err
+	}
+	top, err := members(doc)
 	if err != nil {
 		return zero, err
 	}
@@ -166,15 +203,25 @@ const (
 
 // checkIntegrity compares the digest and, with a key, the signature. The digest
 // alone proves the file is undamaged, not who wrote it.
-func checkIntegrity(raw []byte, digest, signature string, key []byte) (string, error) {
+func checkIntegrity(raw []byte, stated, signature string, key []byte) (string, error) {
 	want, err := Digest(raw)
 	if err != nil {
 		return "", err
 	}
-	if digest == "" {
+	if stated == "" {
 		return "", errors.New("the document has no digest, so an edit could not be noticed")
 	}
-	if !hmac.Equal([]byte(strings.ToLower(digest)), []byte(hex.EncodeToString(want[:]))) {
+	matches := func() bool {
+		return hmac.Equal([]byte(strings.ToLower(stated)), []byte(hex.EncodeToString(want[:])))
+	}
+	if !matches() {
+		// A writer that copied a string through with an unusual escape hashed it
+		// as it stands in the file.
+		if want, err = digest(raw, func(b []byte) ([]byte, error) { return b, nil }); err != nil {
+			return "", err
+		}
+	}
+	if !matches() {
 		return "", errors.New("the digest does not match the content: the document was edited or cut")
 	}
 	switch {

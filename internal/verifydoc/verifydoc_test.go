@@ -82,6 +82,62 @@ func TestReadResult_unknownFieldsStayCovered(t *testing.T) {
 	}
 }
 
+// jq and Python write ">" where Go writes \u003e. That is the same document; any
+// change of content, order or numbers is not.
+func TestReadResult_acceptsAnotherSpellingOfStrings(t *testing.T) {
+	doc := goodResult()
+	doc.Queries[0].Candidate.PlanShape = "Limit > Index Scan <é & \u2028\t\"\\>"
+	raw := seal(t, doc, []byte("k"))
+	if !bytes.Contains(raw, []byte(`\u003e Index Scan`)) {
+		t.Fatalf("the runner's spelling is gone: %s", raw)
+	}
+	resaved := map[string][]byte{}
+	var b bytes.Buffer
+	enc := json.NewEncoder(&b)
+	enc.SetEscapeHTML(false)
+	enc.SetIndent("", "  ")
+	if err := enc.Encode(json.RawMessage(raw)); err != nil {
+		t.Fatal(err)
+	}
+	literal := strings.NewReplacer(`\u003e`, `>`, `\u003c`, `<`, `\u0026`, `&`, `\u2028`, "\u2028").Replace(b.String())
+	resaved["literal"] = []byte(literal)
+	resaved["ascii"] = []byte(strings.NewReplacer("é", `\u00E9`, "\u2028", `\u2028`).Replace(literal))
+	for name, doc := range resaved {
+		if bytes.Equal(doc, raw) || !bytes.Contains(doc, []byte("Limit > Index Scan")) {
+			t.Fatalf("%s: not another spelling", name)
+		}
+		if _, sig, err := ReadResult(doc, ReadOptions{Key: []byte("k")}); err != nil || sig != SignatureValid {
+			t.Errorf("%s: %q %v", name, sig, err)
+		}
+	}
+	for name, c := range map[string][2]string{
+		"edited value":     {"Limit > Index", "Limit > Seq"},
+		"dropped mark":     {"Limit > Index", "Limit Index"},
+		"changed number":   {`"rounds": 5`, `"rounds": 6`},
+		"respelled number": {`"median_ms": 19`, `"median_ms": 19.0`},
+		"duplicate key":    {`"job_id": "job1"`, `"job_id": "job1", "\u006aob_id": "job1"`},
+		"nested duplicate": {`"role": "target"`, `"role": "target", "role": "target"`},
+		"reordered keys":   {`"job_id": "job1",`, ``},
+	} {
+		edited := strings.Replace(literal, c[0], c[1], 1)
+		if name == "reordered keys" {
+			edited = strings.Replace(edited, "{", `{"job_id": "job1",`, 1)
+		}
+		if edited == literal {
+			t.Fatalf("%s: the edit did not apply", name)
+		}
+		if _, _, err := ReadResult([]byte(edited), ReadOptions{}); err == nil {
+			t.Errorf("%s: accepted", name)
+		}
+	}
+	// A string copied through with an escape Go would not write was hashed as is.
+	js, _ := json.Marshal(goodResult())
+	js = []byte(strings.Replace(string(js), `"job_id"`, `"future":"a\/b \u0061 \ufffd","job_id"`, 1))
+	if _, _, err := ReadResult(seal(t, json.RawMessage(js), nil), ReadOptions{}); err != nil {
+		t.Errorf("verbatim escape: %v", err)
+	}
+}
+
 func TestReadResult_refuses(t *testing.T) {
 	for name, edit := range map[string]func(*Result){
 		"other schema":          func(r *Result) { r.SchemaVersion = "2.0.0" },
