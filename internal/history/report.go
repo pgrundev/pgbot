@@ -5,44 +5,33 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"regexp"
-	"sort"
+	"maps"
+	"slices"
 	"strings"
 	"time"
 
 	"github.com/pgrundev/pgbot/internal/telemetry"
+	"github.com/pgrundev/pgbot/internal/timeline"
 )
 
 // SchemaVersion versions the `pgbot history --json` document.
-const SchemaVersion = "1.0.0"
+const SchemaVersion = "1.1.0"
 
 // Sections of a report, in display order.
 var Sections = []string{"overview", "load", "waits", "queries", "blocking", "logs", "plans", "host"}
 
-// Range is half-open: [From, To).
-type Range struct {
-	From time.Time `json:"from"`
-	To   time.Time `json:"to"`
-}
-
-func (r Range) seconds() float64 { return r.To.Sub(r.From).Seconds() }
-
-// Coverage says how much of a range was observed.
-type Coverage struct {
-	WallSeconds    float64 `json:"wall_seconds"`
-	CoveredSeconds float64 `json:"covered_seconds"`
-	Ratio          float64 `json:"ratio"`
-	Polls          int64   `json:"polls"`
-	FailedPolls    int64   `json:"failed_polls,omitempty"`
-	MissedPolls    int64   `json:"missed_polls,omitempty"`
-	Dropped        int64   `json:"dropped,omitempty"`
-}
-
-// Gap is a stretch in which nothing was observed.
-type Gap struct {
-	Range
-	Reason string `json:"reason"`
-}
+// The parts of a report that package timeline works out.
+type (
+	Range      = timeline.Range
+	Coverage   = timeline.Coverage
+	Gap        = timeline.Gap
+	Previous   = timeline.Previous
+	Load       = timeline.Load
+	LoadBucket = timeline.LoadBucket
+	WaitRow    = timeline.WaitRow
+	Queries    = timeline.Queries
+	Query      = timeline.Query
+)
 
 // Report is one range of history. A nil number means "not known"; it is never
 // reported as zero.
@@ -68,18 +57,12 @@ type Report struct {
 	Logs     *Logs           `json:"logs,omitempty"`
 	Plans    []Plan          `json:"plans,omitempty"`
 	Host     *Host           `json:"host,omitempty"`
+
+	period *timeline.Period
 }
 
 // CollectorStatus is the newest status of one category.
 type CollectorStatus = telemetry.CollectorStatus
-
-// Previous is the equal period just before, when it was collected.
-type Previous struct {
-	Range
-	Available bool      `json:"available"`
-	Reason    string    `json:"reason,omitempty"`
-	Coverage  *Coverage `json:"coverage,omitempty"`
-}
 
 // MetricSummary is one series over the range.
 type MetricSummary struct {
@@ -94,67 +77,6 @@ type MetricSummary struct {
 	Previous *float64 `json:"previous,omitempty"`   // the same average or rate, one period earlier
 }
 
-// Load is sampled database time.
-type Load struct {
-	Seconds     float64      `json:"database_seconds"`
-	AAS         *float64     `json:"average_active_sessions"` // Seconds / covered seconds
-	PreviousAAS *float64     `json:"previous_average_active_sessions,omitempty"`
-	Classes     []WaitRow    `json:"classes"`
-	Buckets     []LoadBucket `json:"buckets"`
-}
-
-// LoadBucket is one point of the load series. AAS is nil when nothing was observed.
-type LoadBucket struct {
-	Start          time.Time          `json:"start"`
-	CoveredSeconds float64            `json:"covered_seconds"`
-	AAS            *float64           `json:"average_active_sessions"`
-	Seconds        map[string]float64 `json:"seconds_by_class,omitempty"`
-}
-
-// WaitRow is load attributed to one wait class or event.
-type WaitRow struct {
-	Class       string   `json:"wait_class"`
-	Event       string   `json:"wait_event,omitempty"`
-	Seconds     float64  `json:"seconds"`
-	Share       float64  `json:"share"`
-	AAS         *float64 `json:"average_active_sessions,omitempty"`
-	PreviousAAS *float64 `json:"previous_average_active_sessions,omitempty"`
-}
-
-// Queries lists statements by represented database time, then by execution time.
-type Queries struct {
-	// StatementsAvailable: pg_stat_statements counters exist for the range.
-	StatementsAvailable bool    `json:"statements_available"`
-	LoadSeconds         float64 `json:"load_seconds"`
-	TotalMS             float64 `json:"total_ms"`
-	Top                 []Query `json:"top"`
-	// Unattributed load has no statement id; Remainder is what is not listed.
-	UnattributedSeconds float64 `json:"unattributed_load_seconds"`
-	RemainderSeconds    float64 `json:"remainder_load_seconds"`
-	RemainderMS         float64 `json:"remainder_ms"`
-	HiddenHousekeeping  int     `json:"hidden_housekeeping,omitempty"`
-}
-
-// Query is one statement.
-type Query struct {
-	QueryID        string   `json:"query_id"`
-	Text           string   `json:"text,omitempty"`
-	LoadSeconds    float64  `json:"load_seconds"`
-	LoadShare      float64  `json:"load_share"`
-	TopWait        string   `json:"top_wait,omitempty"`
-	Calls          int64    `json:"calls"`
-	TotalMS        float64  `json:"total_ms"`
-	MeanMS         *float64 `json:"mean_ms,omitempty"` // TotalMS / Calls, never an average of means
-	Rows           int64    `json:"rows"`
-	SharedHit      int64    `json:"shared_blks_hit"`
-	SharedRead     int64    `json:"shared_blks_read"`
-	TempBlocks     int64    `json:"temp_blks"`
-	WALBytes       int64    `json:"wal_bytes"`
-	Partial        bool     `json:"partial,omitempty"`
-	PreviousMeanMS *float64 `json:"previous_mean_ms,omitempty"`
-	PreviousCalls  *int64   `json:"previous_calls,omitempty"`
-}
-
 // Logs is the classified server log for the range.
 type Logs struct {
 	Total         int64                `json:"total"`
@@ -167,15 +89,17 @@ type Logs struct {
 
 // Plan is one captured plan; Record is set when it was asked for by id.
 type Plan struct {
-	PlanID        string                `json:"plan_id"`
-	ObservedAt    time.Time             `json:"observed_at"`
-	QueryID       string                `json:"query_id,omitempty"`
-	Linkage       string                `json:"linkage"`
-	Source        string                `json:"source"`
-	Mode          string                `json:"mode"`
-	StructureHash string                `json:"structure_hash"`
-	DurationMS    *float64              `json:"duration_ms,omitempty"`
-	Record        *telemetry.PlanRecord `json:"record,omitempty"`
+	PlanID        string    `json:"plan_id"`
+	ObservedAt    time.Time `json:"observed_at"`
+	QueryID       string    `json:"query_id,omitempty"`
+	Linkage       string    `json:"linkage"`
+	Source        string    `json:"source"`
+	Mode          string    `json:"mode"`
+	StructureHash string    `json:"structure_hash"`
+	DurationMS    *float64  `json:"duration_ms,omitempty"`
+	// PreviousPlan is the plan the statement had before, when its shape differs.
+	PreviousPlan string                `json:"previous_plan_id,omitempty"`
+	Record       *telemetry.PlanRecord `json:"record,omitempty"`
 }
 
 // Host is the operator-mapped host. Unavailable targets say why.
@@ -256,7 +180,7 @@ func (s *Store) Report(o Options) (*Report, error) {
 	if !o.To.After(o.From) {
 		return nil, errors.New("the range is empty: --to must be after --from")
 	}
-	r := &Report{SchemaVersion: SchemaVersion, Requested: Range{o.From.UTC(), o.To.UTC()}, Gaps: []Gap{}}
+	r := &Report{SchemaVersion: SchemaVersion, Requested: Range{From: o.From.UTC(), To: o.To.UTC()}, Gaps: []Gap{}}
 	var identity string
 	var first, last int64
 	err = s.db.QueryRow(`SELECT identity, first_at, last_at FROM targets WHERE target = ?`, o.Target).Scan(&identity, &first, &last)
@@ -272,30 +196,26 @@ func (s *Store) Report(o Options) (*Report, error) {
 	r.CollectionStartedAt, r.LastBatchAt = time.UnixMilli(first).UTC(), time.UnixMilli(last).UTC()
 
 	// Minutes exist only for recent data; an older range is answered in hours.
-	res := time.Minute
-	var hours int
-	if err := s.db.QueryRow(`SELECT count(*) FROM coverage WHERE target = ? AND res = 3600 AND ts + 3600 > ? AND ts < ?`,
-		o.Target, o.From.Unix(), o.To.Unix()).Scan(&hours); err != nil {
+	kept := timeline.Kept{StartedAt: &r.CollectionStartedAt, LastEnd: &r.LastBatchAt, From: s.now().Add(-s.limits.Retention)}
+	if kept.MinutesFrom, err = s.minutesFrom(o.Target, o.To); err != nil {
 		return nil, err
 	}
-	if hours > 0 {
-		res = time.Hour
+	p, err := timeline.NewPeriod(s.now(), r.Requested, kept)
+	if err != nil {
+		return nil, err
+	}
+	if p.Resolution == hourRes {
 		r.Notes = append(r.Notes, "part of this range is kept only as hourly summaries; sessions and blocking are not kept that long")
 	}
-	r.ResolutionSeconds = int64(res.Seconds())
-	r.Range = Range{o.From.UTC().Truncate(res), ceil(o.To.UTC(), res)}
-	// The running collector has not flushed the current minute yet: that is not a gap.
-	if end := ceil(r.LastBatchAt, time.Minute); r.Range.To.After(end) && s.now().Sub(r.LastBatchAt) < 150*time.Second && end.After(r.Range.From) {
-		r.Range.To = end
-	}
-	if r.Coverage, r.Gaps, err = s.coverage(o.Target, r.Range, res); err != nil {
+	seen, err := s.observed(o.Target, p)
+	if err != nil {
 		return nil, err
 	}
+	p.Observe(seen)
+	r.period, r.ResolutionSeconds, r.Range = p, p.Resolution, p.Range
+	r.Coverage, r.Gaps, r.Previous = p.Coverage, p.Gaps, p.Previous
 	if r.CollectionStartedAt.After(r.Range.From) {
 		r.Notes = append(r.Notes, "the range begins before collection started")
-	}
-	if err := s.previous(o.Target, r); err != nil {
-		return nil, err
 	}
 	var statuses string
 	err = s.db.QueryRow(`SELECT collectors FROM batches WHERE target = ? AND end_at <= ? ORDER BY end_at DESC LIMIT 1`,
@@ -321,165 +241,127 @@ func (s *Store) Report(o Options) (*Report, error) {
 	return r, nil
 }
 
-func ceil(t time.Time, d time.Duration) time.Time {
-	if f := t.Truncate(d); f.Before(t) {
-		return f.Add(d)
+// minutesFrom is the end of the newest folded hour before to; zero when there is none.
+func (s *Store) minutesFrom(target string, to time.Time) (time.Time, error) {
+	var end sql.NullInt64
+	err := s.db.QueryRow(`SELECT max(ts) + 3600 FROM coverage WHERE target = ? AND res = 3600 AND ts < ?`, target, to.Unix()).Scan(&end)
+	if err != nil || !end.Valid {
+		return time.Time{}, err
 	}
-	return t
+	return time.Unix(end.Int64, 0).UTC(), nil
 }
 
-func (s *Store) coverage(target string, rg Range, res time.Duration) (Coverage, []Gap, error) {
-	c := Coverage{WallSeconds: rg.seconds()}
+// observed reads the coverage of a period and, when it is wanted, of the one before.
+func (s *Store) observed(target string, p *timeline.Period) (o timeline.Observed, err error) {
+	if o.Rows, err = s.coverage(target, p.Range, p.Resolution); err != nil || p.Previous.Code != "" {
+		return o, err
+	}
+	rows, err := s.coverage(target, p.Previous.Range, int64(p.Previous.Seconds()))
+	if len(rows) > 0 {
+		o.Previous = &rows[0]
+		for _, r := range rows[1:] { // the range need not begin at a multiple of its length
+			o.Previous.Covered += r.Covered
+			o.Previous.Polls, o.Previous.Failed = o.Previous.Polls+r.Polls, o.Previous.Failed+r.Failed
+			o.Previous.Missed, o.Previous.Dropped = o.Previous.Missed+r.Missed, o.Previous.Dropped+r.Dropped
+		}
+	}
+	return o, err
+}
+
+// coverage sums the coverage of rg in buckets of res seconds.
+func (s *Store) coverage(target string, rg Range, res int64) ([]timeline.CoverageRow, error) {
 	rows, err := s.db.Query(`SELECT ts / ?1 * ?1, sum(covered), sum(polls), sum(failed), sum(missed), sum(dropped), max(reason)
-		FROM coverage WHERE target = ?2 AND ts >= ?3 AND ts < ?4 GROUP BY 1`, int64(res.Seconds()), target, rg.From.Unix(), rg.To.Unix())
-	if err != nil {
-		return c, nil, err
-	}
-	defer rows.Close()
-	covered, reasons := map[int64]float64{}, map[int64]string{}
-	for rows.Next() {
-		var ts, polls, failed, missed, dropped int64
-		var cov float64
-		var reason string
-		if err := rows.Scan(&ts, &cov, &polls, &failed, &missed, &dropped, &reason); err != nil {
-			return c, nil, err
-		}
-		covered[ts] = cov
-		if reason == "" {
-			reason = "no successful poll"
-		}
-		reasons[ts] = reason
-		c.CoveredSeconds += cov
-		c.Polls, c.FailedPolls, c.MissedPolls, c.Dropped = c.Polls+polls, c.FailedPolls+failed, c.MissedPolls+missed, c.Dropped+dropped
-	}
-	if err := rows.Err(); err != nil {
-		return c, nil, err
-	}
-	if c.WallSeconds > 0 {
-		c.Ratio = min(1, c.CoveredSeconds/c.WallSeconds)
-	}
-	gaps := []Gap{}
-	for t := rg.From; t.Before(rg.To); t = t.Add(res) {
-		if covered[t.Unix()] > 0 {
-			continue
-		}
-		reason, ok := reasons[t.Unix()]
-		if !ok {
-			reason = "the collector was not running"
-		}
-		if n := len(gaps); n > 0 && gaps[n-1].To.Equal(t) && gaps[n-1].Reason == reason {
-			gaps[n-1].To = t.Add(res)
-		} else {
-			gaps = append(gaps, Gap{Range{t, t.Add(res)}, reason})
-		}
-	}
-	return c, gaps, nil
+		FROM coverage WHERE target = ?2 AND ts >= ?3 AND ts < ?4 GROUP BY 1`, res, target, rg.From.Unix(), rg.To.Unix())
+	return scan(rows, err, func(r *timeline.CoverageRow) []any {
+		return []any{(*unixTime)(&r.At), &r.Covered, &r.Polls, &r.Failed, &r.Missed, &r.Dropped, &r.Reason}
+	})
 }
 
-func (s *Store) previous(target string, r *Report) error {
-	p := &r.Previous
-	p.Range = Range{r.Range.From.Add(-r.Range.To.Sub(r.Range.From)), r.Range.From}
-	oldest := s.now().Add(-s.limits.Retention)
-	switch {
-	case p.From.Before(oldest):
-		p.Reason = "the previous period is older than the retention of this history"
-		return nil
-	case p.From.Before(r.CollectionStartedAt.Truncate(time.Minute)):
-		p.Reason = "collection had not started for all of the previous period"
-		return nil
+// unixTime scans unix seconds.
+type unixTime time.Time
+
+func (t *unixTime) Scan(v any) error {
+	n, ok := v.(int64)
+	if !ok {
+		return fmt.Errorf("a time is stored as %T", v)
 	}
-	if r.ResolutionSeconds == minuteRes {
-		var folded int
-		if err := s.db.QueryRow(`SELECT count(*) FROM coverage WHERE target = ? AND res = 3600 AND ts + 3600 > ? AND ts < ?`,
-			target, p.From.Unix(), p.To.Unix()).Scan(&folded); err != nil {
-			return err
-		}
-		if folded > 0 {
-			p.Reason = "the previous period is kept only as hourly summaries"
-			return nil
-		}
-	}
-	c, _, err := s.coverage(target, p.Range, time.Minute)
-	if err != nil {
-		return err
-	}
-	p.Coverage = &c
-	if c.CoveredSeconds == 0 {
-		p.Reason = "nothing was observed in the previous period"
-		return nil
-	}
-	p.Available = true
+	*t = unixTime(time.Unix(n, 0).UTC())
 	return nil
 }
 
-func ratio(a, b float64) *float64 {
-	if b <= 0 {
-		return nil
-	}
-	v := a / b
-	return &v
-}
-
-func (s *Store) metricSums(target string, rg Range, host bool) (map[[2]string][4]float64, error) {
-	op := "NOT LIKE"
-	if host {
-		op = "LIKE"
-	}
-	rows, err := s.db.Query(`SELECT name, dim, sum(sum), max(max), sum(n), sum(interval_s) FROM metrics
-		WHERE target = ? AND ts >= ? AND ts < ? AND name `+op+` 'host%' GROUP BY name, dim`, target, rg.From.Unix(), rg.To.Unix())
+// scan reads every row into a T whose fields the function names.
+func scan[T any](rows *sql.Rows, err error, fields func(*T) []any) ([]T, error) {
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	out := map[[2]string][4]float64{}
+	out := []T{}
 	for rows.Next() {
-		var k [2]string
-		var v [4]float64
-		if err := rows.Scan(&k[0], &k[1], &v[0], &v[1], &v[2], &v[3]); err != nil {
+		var v T
+		if err := rows.Scan(fields(&v)...); err != nil {
 			return nil, err
 		}
-		out[k] = v
+		out = append(out, v)
 	}
 	return out, rows.Err()
 }
 
+// series sums the metric series of one range.
+func (s *Store) series(target string, rg Range, host bool) ([]timeline.SeriesRow, error) {
+	op := "NOT LIKE"
+	if host {
+		op = "LIKE"
+	}
+	type row struct {
+		name, dim            string
+		sum, max, n, seconds float64
+	}
+	rows, err := s.db.Query(`SELECT name, dim, sum(sum), max(max), sum(n), sum(interval_s) FROM metrics
+		WHERE target = ? AND ts >= ? AND ts < ? AND name `+op+` 'host%' GROUP BY name, dim`, target, rg.From.Unix(), rg.To.Unix())
+	got, err := scan(rows, err, func(r *row) []any { return []any{&r.name, &r.dim, &r.sum, &r.max, &r.n, &r.seconds} })
+	var out []timeline.SeriesRow
+	for _, r := range got {
+		x := timeline.SeriesRow{Name: r.name, Value: &r.sum, Max: &r.max, Seconds: &r.seconds}
+		if telemetry.Metrics[r.name].Kind == telemetry.KindGauge {
+			mean := r.sum / r.n
+			x.Value = &mean
+		}
+		for d := range telemetry.Metrics[r.name].Dims { // the file keeps the value only
+			x.Dims = map[string]string{d: r.dim}
+		}
+		out = append(out, x)
+	}
+	return out, err
+}
+
 func (s *Store) summaries(o Options, r *Report, host bool) ([]MetricSummary, error) {
-	cur, err := s.metricSums(o.Target, r.Range, host)
+	rows, err := s.series(o.Target, r.Range, host)
 	if err != nil {
 		return nil, err
 	}
-	prev := map[[2]string][4]float64{}
 	if r.Previous.Available {
-		if prev, err = s.metricSums(o.Target, r.Previous.Range, host); err != nil {
+		prev, err := s.series(o.Target, r.Previous.Range, host)
+		if err != nil {
 			return nil, err
 		}
-	}
-	mean := func(kind string, v [4]float64) *float64 {
-		if kind == telemetry.KindDelta {
-			return ratio(v[0], v[3])
+		for i := range rows {
+			for _, p := range prev {
+				if p.Name == rows[i].Name && maps.Equal(p.Dims, rows[i].Dims) {
+					rows[i].PreviousValue, rows[i].PreviousSeconds = p.Value, p.Seconds
+				}
+			}
 		}
-		return ratio(v[0], v[2])
 	}
 	var out []MetricSummary
-	for k, v := range cur {
-		def, ok := telemetry.Metrics[k[0]]
-		if !ok {
-			continue
-		}
-		m := MetricSummary{Name: k[0], Dim: k[1], Unit: def.Unit, Kind: def.Kind}
-		if def.Kind == telemetry.KindDelta {
-			total := v[0]
-			m.Total, m.PerSec = &total, mean(def.Kind, v)
+	for _, x := range r.period.Metrics(rows) {
+		m := MetricSummary{Name: x.Name, Dim: x.Dim(), Unit: x.Unit, Kind: x.Kind, Max: x.Max, Total: x.Total, Previous: x.Previous}
+		if x.PerSecond {
+			m.PerSec = x.Average
 		} else {
-			top := v[1]
-			m.Average, m.Max = mean(def.Kind, v), &top
-		}
-		if p, ok := prev[k]; ok {
-			m.Previous = mean(def.Kind, p)
+			m.Average = x.Average
 		}
 		out = append(out, m)
 	}
-	sort.Slice(out, func(i, j int) bool { return out[i].Name+out[i].Dim < out[j].Name+out[j].Dim })
 	return out, nil
 }
 
@@ -488,238 +370,84 @@ func (s *Store) overview(o Options, r *Report) (err error) {
 	return err
 }
 
-func (s *Store) loadBy(target string, rg Range, event bool) (map[[2]string]float64, float64, error) {
-	col := "''"
-	if event {
-		col = "wait_event"
-	}
-	rows, err := s.db.Query(`SELECT wait_class, `+col+`, sum(seconds) FROM load WHERE target = ? AND ts >= ? AND ts < ? GROUP BY 1, 2`,
-		target, rg.From.Unix(), rg.To.Unix())
-	if err != nil {
-		return nil, 0, err
-	}
-	defer rows.Close()
-	out, total := map[[2]string]float64{}, 0.0
-	for rows.Next() {
-		var k [2]string
-		var v float64
-		if err := rows.Scan(&k[0], &k[1], &v); err != nil {
-			return nil, 0, err
-		}
-		out[k] = v
-		total += v
-	}
-	return out, total, rows.Err()
-}
-
-func (s *Store) waitRows(o Options, r *Report, event bool) ([]WaitRow, float64, error) {
-	cur, total, err := s.loadBy(o.Target, r.Range, event)
-	if err != nil {
-		return nil, 0, err
-	}
-	prev := map[[2]string]float64{}
-	if r.Previous.Available {
-		if prev, _, err = s.loadBy(o.Target, r.Previous.Range, event); err != nil {
-			return nil, 0, err
+// loadRows sums the load of a range by the given columns, from step, wait_class,
+// wait_event and query_id; the others stay empty. A step is counted from the start.
+func (s *Store) loadRows(target string, rg Range, step int64, by ...string) ([]timeline.LoadRow, error) {
+	cols := []string{"0", "''", "''", "''"}
+	for i, c := range []string{"step", "wait_class", "wait_event", "query_id"} {
+		if slices.Contains(by, c) {
+			cols[i] = c
 		}
 	}
-	out := []WaitRow{}
-	for k, v := range cur {
-		w := WaitRow{Class: k[0], Event: k[1], Seconds: v, AAS: ratio(v, r.Coverage.CoveredSeconds)}
-		if total > 0 {
-			w.Share = v / total
-		}
-		if r.Previous.Available {
-			w.PreviousAAS = ratio(prev[k], r.Previous.Coverage.CoveredSeconds)
-		}
-		out = append(out, w)
-	}
-	sort.Slice(out, func(i, j int) bool {
-		if out[i].Seconds != out[j].Seconds {
-			return out[i].Seconds > out[j].Seconds
-		}
-		return out[i].Class+out[i].Event < out[j].Class+out[j].Event
+	rows, err := s.db.Query(strings.Replace(`SELECT `+strings.Join(cols, ", ")+`, sum(seconds) FROM load WHERE target = ?1 AND ts >= ?2 AND ts < ?3
+		GROUP BY 1, 2, 3, 4 ORDER BY 1, 2, 3, 4`, "step", fmt.Sprintf("(ts - ?2) / %d", step), 1), target, rg.From.Unix(), rg.To.Unix())
+	return scan(rows, err, func(r *timeline.LoadRow) []any {
+		return []any{&r.Step, &r.Class, &r.Event, &r.QueryID, &r.Seconds}
 	})
-	return out, total, nil
 }
 
-func (s *Store) waits(o Options, r *Report) (err error) {
-	r.Waits, _, err = s.waitRows(o, r, true)
-	return err
+func (s *Store) waits(o Options, r *Report) error {
+	var in timeline.WaitRows
+	var err error
+	if in.Rows, err = s.loadRows(o.Target, r.Range, 1, "wait_class", "wait_event"); err != nil {
+		return err
+	}
+	if r.Previous.Available {
+		if in.Previous, err = s.loadRows(o.Target, r.Previous.Range, 1, "wait_class", "wait_event"); err != nil {
+			return err
+		}
+	}
+	r.Waits = r.period.Waits(in).Events
+	return nil
 }
 
 func (s *Store) load(o Options, r *Report) error {
-	classes, total, err := s.waitRows(o, r, false)
-	if err != nil {
+	var in timeline.LoadRows
+	var err error
+	if in.Rows, err = s.loadRows(o.Target, r.Range, r.period.Step, "step", "wait_class"); err != nil {
 		return err
 	}
-	l := &Load{Seconds: total, AAS: ratio(total, r.Coverage.CoveredSeconds), Classes: classes}
 	if r.Previous.Available {
-		_, prev, err := s.loadBy(o.Target, r.Previous.Range, false)
-		if err != nil {
+		if in.Previous, err = s.loadRows(o.Target, r.Previous.Range, 1, "wait_class"); err != nil {
 			return err
 		}
-		l.PreviousAAS = ratio(prev, r.Previous.Coverage.CoveredSeconds)
 	}
-	// At most ~120 points, in whole multiples of the resolution.
-	step := r.ResolutionSeconds
-	for _, n := range []int64{1, 5, 10, 30, 60, 180, 360, 720, 1440} {
-		if step = r.ResolutionSeconds * n; int64(r.Range.seconds())/step <= 120 {
-			break
-		}
-	}
-	origin := r.Range.From.Unix()
-	at := map[int64]*LoadBucket{}
-	for t := origin; t < r.Range.To.Unix(); t += step {
-		at[t] = &LoadBucket{Start: time.Unix(t, 0).UTC(), Seconds: map[string]float64{}}
-	}
-	rows, err := s.db.Query(`SELECT ?1 + (ts - ?1) / ?2 * ?2, '', sum(covered) FROM coverage WHERE target = ?3 AND ts >= ?1 AND ts < ?4 GROUP BY 1
-		UNION ALL SELECT ?1 + (ts - ?1) / ?2 * ?2, wait_class, sum(seconds) FROM load WHERE target = ?3 AND ts >= ?1 AND ts < ?4 GROUP BY 1, 2`,
-		origin, step, o.Target, r.Range.To.Unix())
-	if err != nil {
-		return err
-	}
-	defer rows.Close()
-	for rows.Next() {
-		var t int64
-		var class string
-		var v float64
-		if err := rows.Scan(&t, &class, &v); err != nil {
-			return err
-		}
-		if b := at[t]; b == nil {
-			continue
-		} else if class == "" {
-			b.CoveredSeconds = v
-		} else {
-			b.Seconds[class] = v
-		}
-	}
-	for t := origin; t < r.Range.To.Unix(); t += step {
-		b := at[t]
-		sum := 0.0
-		for _, v := range b.Seconds {
-			sum += v
-		}
-		b.AAS = ratio(sum, b.CoveredSeconds)
-		l.Buckets = append(l.Buckets, *b)
-	}
-	r.Load = l
-	return rows.Err()
+	r.Load = r.period.Load(in)
+	return nil
 }
 
-var reHousekeeping = regexp.MustCompile(`(?i)^\s*(set|show|reset|begin|start|commit|rollback|abort|end|savepoint|release|discard|deallocate)\b`)
-
-func (s *Store) queryStats(target string, rg Range) (map[string]Query, error) {
-	rows, err := s.db.Query(`SELECT query_id, sum(calls), sum(total_ms), sum(rows), sum(hit), sum(read), sum(temp), sum(wal), max(partial)
-		FROM queries WHERE target = ? AND ts >= ? AND ts < ? GROUP BY query_id`, target, rg.From.Unix(), rg.To.Unix())
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	out := map[string]Query{}
-	for rows.Next() {
-		var q Query
-		if err := rows.Scan(&q.QueryID, &q.Calls, &q.TotalMS, &q.Rows, &q.SharedHit, &q.SharedRead, &q.TempBlocks, &q.WALBytes, &q.Partial); err != nil {
-			return nil, err
-		}
-		q.MeanMS = ratio(q.TotalMS, float64(q.Calls))
-		out[q.QueryID] = q
-	}
-	return out, rows.Err()
+// counters sums the statement counters of a range.
+func (s *Store) counters(target string, rg Range) ([]timeline.CounterRow, error) {
+	rows, err := s.db.Query(`SELECT query_id, top_level, sum(calls), sum(total_ms), sum(rows), sum(hit), sum(read), sum(temp), sum(wal), max(partial)
+		FROM queries WHERE target = ? AND ts >= ? AND ts < ? GROUP BY 1, 2 ORDER BY 1, 2`, target, rg.From.Unix(), rg.To.Unix())
+	return scan(rows, err, func(q *timeline.CounterRow) []any {
+		return []any{&q.QueryID, &q.TopLevel, &q.Calls, &q.TotalMS, &q.Rows, &q.SharedHit, &q.SharedRead, &q.TempBlocks, &q.WALBytes, &q.Partial}
+	})
 }
 
 func (s *Store) queries(o Options, r *Report) error {
-	stats, err := s.queryStats(o.Target, r.Range)
-	if err != nil {
+	in := timeline.QueryRows{QueryID: o.QueryID, All: o.All, Limit: o.Limit}
+	var err error
+	if in.Counters, err = s.counters(o.Target, r.Range); err != nil {
 		return err
 	}
-	prev := map[string]Query{}
 	if r.Previous.Available {
-		if prev, err = s.queryStats(o.Target, r.Previous.Range); err != nil {
+		if in.Previous, err = s.counters(o.Target, r.Previous.Range); err != nil {
 			return err
 		}
 	}
-	out := &Queries{StatementsAvailable: len(stats) > 0, Top: []Query{}}
-	if !out.StatementsAvailable {
+	if in.Load, err = s.loadRows(o.Target, r.Range, 1, "wait_class", "wait_event", "query_id"); err != nil {
+		return err
+	}
+	if in.Texts, err = s.queryTexts(o.Target); err != nil {
+		return err
+	}
+	if r.Queries, err = r.period.Queries(in); err != nil {
+		return err
+	}
+	if !r.Queries.StatementsAvailable {
 		r.Notes = append(r.Notes, "no pg_stat_statements counters for this range: calls and execution time are unknown, load is sampled")
 	}
-	rows, err := s.db.Query(`SELECT query_id, wait_class, wait_event, sum(seconds) FROM load WHERE target = ? AND ts >= ? AND ts < ?
-		GROUP BY 1, 2, 3 ORDER BY 4 DESC`, o.Target, r.Range.From.Unix(), r.Range.To.Unix())
-	if err != nil {
-		return err
-	}
-	for rows.Next() {
-		var id, class, event string
-		var sec float64
-		if err := rows.Scan(&id, &class, &event, &sec); err != nil {
-			rows.Close()
-			return err
-		}
-		out.LoadSeconds += sec
-		if id == "" {
-			out.UnattributedSeconds += sec
-			continue
-		}
-		q := stats[id]
-		q.QueryID = id
-		if q.LoadSeconds += sec; q.TopWait == "" && class != "none" {
-			q.TopWait = class + ":" + strings.TrimPrefix(event, class+":")
-		}
-		stats[id] = q
-	}
-	if err := rows.Err(); err != nil {
-		rows.Close()
-		return err
-	}
-	rows.Close()
-
-	texts, err := s.queryTexts(o.Target)
-	if err != nil {
-		return err
-	}
-
-	all := make([]Query, 0, len(stats))
-	for id, q := range stats {
-		out.TotalMS += q.TotalMS
-		q.Text = texts[id]
-		// COMMIT is noise until it is where the time goes, waiting for the WAL.
-		if !o.All && o.QueryID == "" && reHousekeeping.MatchString(q.Text) && q.LoadSeconds <= 0.01*out.LoadSeconds {
-			out.HiddenHousekeeping++
-			continue
-		}
-		if o.QueryID != "" && id != o.QueryID {
-			continue
-		}
-		if out.LoadSeconds > 0 {
-			q.LoadShare = q.LoadSeconds / out.LoadSeconds
-		}
-		if p, ok := prev[id]; ok && p.Calls > 0 {
-			q.PreviousMeanMS, q.PreviousCalls = p.MeanMS, &p.Calls
-		}
-		all = append(all, q)
-	}
-	sort.Slice(all, func(i, j int) bool {
-		a, b := all[i], all[j]
-		if a.LoadSeconds != b.LoadSeconds {
-			return a.LoadSeconds > b.LoadSeconds
-		}
-		if a.TotalMS != b.TotalMS {
-			return a.TotalMS > b.TotalMS
-		}
-		return a.QueryID < b.QueryID
-	})
-	if len(all) > o.Limit {
-		all = all[:o.Limit]
-	}
-	out.Top = append(out.Top, all...)
-	out.RemainderSeconds, out.RemainderMS = out.LoadSeconds-out.UnattributedSeconds, out.TotalMS
-	for _, q := range all {
-		out.RemainderSeconds -= q.LoadSeconds
-		out.RemainderMS -= q.TotalMS
-	}
-	out.RemainderSeconds, out.RemainderMS = max(0, out.RemainderSeconds), max(0, out.RemainderMS)
-	r.Queries = out
 	return nil
 }
 
@@ -760,36 +488,16 @@ func (s *Store) blocking(o Options, r *Report) error {
 }
 
 func (s *Store) logs(o Options, r *Report) error {
-	l := &Logs{ByCategory: map[string]int64{}, BySeverity: map[string]int64{}, Events: []telemetry.LogEvent{}}
-	r.Logs = l
 	from, to := r.Range.From.UnixMilli(), r.Range.To.UnixMilli()
-	rows, err := s.db.Query(`SELECT category, severity, scope, sum(n) FROM logs WHERE target = ? AND at >= ? AND at < ? GROUP BY 1, 2, 3`, o.Target, from, to)
+	rows, err := s.db.Query(`SELECT scope, category, severity, sum(n) FROM logs WHERE target = ?1 AND at >= ?2 AND at < ?3
+		AND (?4 = '' OR category = ?4) GROUP BY 1, 2, 3`, o.Target, from, to, o.Category)
+	counts, err := scan(rows, err, func(l *timeline.LogRow) []any { return []any{&l.Scope, &l.Category, &l.Severity, &l.Count} })
 	if err != nil {
 		return err
 	}
-	for rows.Next() {
-		var category, severity, scope string
-		var n int64
-		if err := rows.Scan(&category, &severity, &scope, &n); err != nil {
-			rows.Close()
-			return err
-		}
-		if scope != "database" && !o.Cluster {
-			l.ClusterHidden += n
-			continue
-		}
-		if o.Category != "" && category != o.Category {
-			continue
-		}
-		l.Total += n
-		l.ByCategory[category] += n
-		l.BySeverity[severity] += n
-	}
-	if err := rows.Err(); err != nil {
-		rows.Close()
-		return err
-	}
-	rows.Close()
+	c := timeline.Logs(timeline.LogRows{Rows: counts, Cluster: o.Cluster})
+	l := &Logs{Total: c.Total, ByCategory: c.ByCategory, BySeverity: c.BySeverity, ClusterHidden: c.ClusterHidden}
+	r.Logs = l
 	l.Events, err = decodeAll[telemetry.LogEvent](s, `SELECT event FROM logs WHERE target = ?1 AND at >= ?2 AND at < ?3
 		AND (?4 OR scope = 'database') AND (?5 = '' OR category = ?5) ORDER BY at DESC, event_id LIMIT ?6`,
 		o.Target, from, to, o.Cluster, o.Category, o.Limit+1)
@@ -800,19 +508,45 @@ func (s *Store) logs(o Options, r *Report) error {
 }
 
 func (s *Store) plans(o Options, r *Report) error {
+	from := r.Range.From.UnixMilli()
 	recs, err := decodeAll[telemetry.PlanRecord](s, `SELECT record FROM plans WHERE target = ?1 AND at >= ?2 AND at < ?3
-		AND (?4 = '' OR plan_id = ?4) AND (?5 = '' OR query_id = ?5) ORDER BY at DESC LIMIT ?6`,
-		o.Target, r.Range.From.UnixMilli(), r.Range.To.UnixMilli(), o.PlanID, o.QueryID, o.Limit)
-	r.Plans = []Plan{}
+		AND (?4 = '' OR plan_id = ?4) AND (?5 = '' OR query_id = ?5) ORDER BY at DESC, plan_id LIMIT ?6`,
+		o.Target, from, r.Range.To.UnixMilli(), o.PlanID, o.QueryID, o.Limit)
+	if err != nil {
+		return err
+	}
+	var in timeline.PlanRows
+	oldest := map[string]time.Time{}
 	for _, p := range recs {
-		row := Plan{PlanID: p.PlanID, ObservedAt: p.ObservedAt, QueryID: p.QueryID, Linkage: p.Linkage, Source: p.Source,
-			Mode: p.Mode, StructureHash: p.StructureHash, DurationMS: p.DurationMS}
+		in.Rows = append(in.Rows, planRow(p))
+		oldest[p.QueryID] = p.ObservedAt // newest first, so the last one stays
+	}
+	delete(oldest, "")
+	for q, at := range oldest {
+		before, err := decodeAll[telemetry.PlanRecord](s, `SELECT record FROM plans WHERE target = ? AND query_id = ? AND at < ? ORDER BY at DESC, plan_id LIMIT 1`,
+			o.Target, q, at.UnixMilli())
+		if err != nil {
+			return err
+		}
+		for _, p := range before {
+			in.Before = append(in.Before, planRow(p))
+		}
+	}
+	r.Plans = []Plan{}
+	for i, x := range timeline.Plans(in) {
+		row := Plan{PlanID: x.PlanID, ObservedAt: x.ObservedAt, QueryID: x.QueryID, Linkage: x.Linkage, Source: x.Source,
+			Mode: x.Mode, StructureHash: x.StructureHash, DurationMS: x.DurationMS, PreviousPlan: x.PreviousPlan}
 		if o.PlanID != "" {
-			row.Record = &p
+			row.Record = &recs[i]
 		}
 		r.Plans = append(r.Plans, row)
 	}
-	return err
+	return nil
+}
+
+func planRow(p telemetry.PlanRecord) timeline.Plan {
+	return timeline.Plan{PlanID: p.PlanID, ObservedAt: p.ObservedAt, QueryID: p.QueryID, StructureHash: p.StructureHash,
+		Source: p.Source, Mode: p.Mode, Linkage: p.Linkage, DurationMS: p.DurationMS}
 }
 
 func (s *Store) host(o Options, r *Report) error {
@@ -829,15 +563,17 @@ func (s *Store) host(o Options, r *Report) error {
 	if len(latest) > 0 {
 		h.Latest = &latest[0]
 	}
-	var kinds int
-	if err := s.db.QueryRow(`SELECT count(DISTINCT sample ->> '$.source' || '/' || (sample ->> '$.scope')) FROM hosts WHERE target = ? AND at >= ? AND at < ?`,
-		o.Target, r.Range.From.UnixMilli(), r.Range.To.UnixMilli()).Scan(&kinds); err != nil {
+	rows, err := s.db.Query(`SELECT DISTINCT coalesce(sample ->> '$.source', ''), coalesce(sample ->> '$.scope', '') FROM hosts WHERE target = ? AND at >= ? AND at < ?`,
+		o.Target, r.Range.From.UnixMilli(), r.Range.To.UnixMilli())
+	sources, err := scan(rows, err, func(h *timeline.HostSource) []any { return []any{&h.Source, &h.Scope} })
+	if err != nil {
 		return err
 	}
-	if kinds > 1 {
+	state := timeline.Host(timeline.HostRows{Sources: sources, Metrics: len(h.Metrics) > 0})
+	if state.Mixed {
 		r.Notes = append(r.Notes, "the host source changed during this period; its averages mix both")
 	}
-	if h.Available = len(h.Metrics) > 0; !h.Available {
+	if h.Available = state.Available; !h.Available {
 		h.Reason = "no host source is mapped to this database for this range; host load is never inferred from sessions"
 	}
 	return nil

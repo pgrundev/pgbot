@@ -21,6 +21,29 @@ or the base report. The new failures are real.
   `row_keys`: those rows are compared by count per object, and stderr says so. Write
   the base report again to compare exactly.
 
+### Added
+- `pgbot evaluate` has the kind `history`: a program that keeps collected batches in a
+  store of its own sends grouped rows and gets the sections of `pgbot history` back. The
+  request and the defaults are described in `docs/monitor-run.md` and `--describe`.
+- `pgbot history --json` (schema 1.1.0) says when a statement ran inside a function
+  (`top_level`), which plan a statement had before its shape changed
+  (`previous_plan_id`), and gives each gap and missing comparison a `code`.
+
+### Changed in `pgbot history`
+- `calls` and `total_ms` are null in `--json`, no longer 0, for a statement without
+  `pg_stat_statements` counters; `mean_ms` is then null, no longer left out.
+  `hidden_housekeeping` and `seconds_by_class` are always there.
+- A statement that ran both by itself and inside a function is two rows. The time inside
+  functions is part of the caller's and no longer counts twice in `total_ms` and in what
+  is not listed.
+- Time in the future is not a gap, and an open bucket is measured up to now only.
+- A gap before the first batch says that collection had not started.
+- Where only hours are kept, the period ends on a whole hour, like the one it is compared
+  with. It used to be compared with hours cut in half.
+- The load chart uses finer steps (up to 120 points) for periods above two hours.
+- With `--category`, hidden events that name no database are counted for that category.
+- The collector counts as running for 3 minutes after its last batch, not 2.5.
+
 ### Fixed
 - The periodic inspection inside the batches of `monitor run` (`--push`, `--ndjson`, the
   spool and `history.db`) held role names, application names, standby addresses, constants
