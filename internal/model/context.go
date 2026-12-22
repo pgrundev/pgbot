@@ -81,6 +81,8 @@ type Context struct {
 	// separately; it is NOT part of the JSON contract (too large, and it can echo
 	// object names repeatedly).
 	Schema *SchemaFingerprint `json:"-"`
+	// Baseline is the earlier run this one was compared with; never serialized.
+	Baseline *Context `json:"-"`
 }
 
 // Event is a derived change in the database's schema, configuration, or

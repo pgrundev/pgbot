@@ -47,6 +47,9 @@ type Stats struct {
 	QueriesPlanned    int // successfully planned (GENERIC_PLAN worked)
 	CandidatesTested  int
 	SkippedStaleStats int // candidates skipped because the table's stats are stale
+	// PlannedIDs are the queries the planner answered for, with or without a
+	// recommendation: a weaker guess about them would contradict it.
+	PlannedIDs map[int64]bool
 }
 
 // advisorConfidence is the ceiling on any recommendation's confidence: it is a
@@ -63,7 +66,7 @@ func Advise(ctx context.Context, p Planner, queries []QueryInput, opts Options) 
 		opts.MinImprovement = 0.5
 	}
 	var recs []Recommendation
-	var st Stats
+	st := Stats{PlannedIDs: map[int64]bool{}}
 
 	for _, q := range queries {
 		st.QueriesConsidered++
@@ -80,6 +83,7 @@ func Advise(ctx context.Context, p Planner, queries []QueryInput, opts Options) 
 			continue
 		}
 		st.QueriesPlanned++
+		st.PlannedIDs[q.QueryID] = true
 		costBefore := planCost(base)
 		if costBefore <= 0 {
 			continue

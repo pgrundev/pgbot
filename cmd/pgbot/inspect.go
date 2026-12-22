@@ -247,6 +247,7 @@ func withStore(path string, c *model.Context) (map[string][]float64, string) {
 				yday = &diff.Baseline{CollectedAt: y.CollectedAt, Context: y.Context}
 			}
 			c.Deltas = diff.Compute(c, &diff.Baseline{CollectedAt: baseline.CollectedAt, Context: baseline.Context}, yday)
+			c.Baseline = baseline.Context
 		}
 	}
 

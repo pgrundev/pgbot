@@ -141,6 +141,7 @@ func Terminal(w io.Writer, c *model.Context, opts Options) error {
 		// every section.
 		renderBoard(&b, st, buildBoard(c))
 		renderFindings(&b, st, c.Findings, width)
+		renderAdvice(&b, st, c, width)
 		renderHealth(&b, st, c, opts)
 		renderActivity(&b, st, c)
 		renderWaits(&b, st, c)
