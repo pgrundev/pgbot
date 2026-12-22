@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"sort"
+	"strconv"
 	"strings"
 	"text/tabwriter"
 	"time"
@@ -434,8 +435,8 @@ func sampleParen(text string) string {
 	return " (" + truncate(text, 32) + ")"
 }
 
-// queryTag mirrors findings.queryTag: the low 4 hex digits of a query_id.
-func queryTag(id int64) string { return fmt.Sprintf("%04x", uint64(id)&0xffff) }
+// queryTag mirrors findings.queryTag: the whole id, so it can be looked up.
+func queryTag(id int64) string { return strconv.FormatInt(id, 10) }
 
 // trimZero formats a seconds value without a trailing ".0".
 func trimZero(v float64) string {

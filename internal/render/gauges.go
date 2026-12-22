@@ -16,12 +16,16 @@ import (
 // why, instead of showing an empty bar that looks like zero.
 //
 //	cache hit  [████████████████████]  99.2%     ok
-//	lock wait  [████████████░░░░░░░░]  61.0%     query 4f2a
+//	lock wait  [████████████░░░░░░░░]  61.0%     query 4711
 //	rollbacks  [██░░░░░░░░░░░░░░░░░░]  12.0%     watch
 //	idle idx   [██████░░░░░░░░░░░░░░]  43.0 GiB  review
 //
 // Below it, the "checked" line names the subsystems that were collected and
 // produced no finding — the compact form of the old GOOD list.
+
+// lockShareWorthWatching: a sampled lock share from here on is not called ok,
+// even when no session is blocked at the end of the window.
+const lockShareWorthWatching = 0.1
 
 // gaugeWidth is the bar length in cells.
 const gaugeWidth = 20
@@ -30,7 +34,7 @@ type gauge struct {
 	label      string
 	share      float64 // bar fill, 0..1
 	value      string  // "99.4%", "43.0 GiB", or "—"
-	status     string  // "ok", "low", "watch", "review", "query 4f2a", "2 blocked", or why it is not measurable
+	status     string  // "ok", "low", "watch", "review", "query 4711", "2 blocked", or why it is not measurable
 	kind       statusKind
 	measurable bool
 }
@@ -114,13 +118,26 @@ func lockWaitGauge(c *model.Context) gauge {
 	if c.Locks == nil {
 		return g
 	}
+	// The bar is the sampled window, the blocked count is this moment. Waits that
+	// ended before the count was taken are still waits.
 	blocked := c.Locks.BlockedCount
-	if blocked == 0 {
-		g.status, g.kind = "ok", kOK
+	contended := firedIDs(c)["wait_lock_contention"]
+	if blocked == 0 && !contended {
+		switch {
+		case g.share < lockShareWorthWatching:
+			g.status, g.kind = "ok", kOK
+		case wp.Thin():
+			g.status = "few samples"
+		default:
+			g.status, g.kind = "none blocked now", kWatch
+		}
 		return g
 	}
 	g.kind = kBad
-	g.status = fmt.Sprintf("%d blocked", blocked)
+	g.status = "contention"
+	if blocked > 0 {
+		g.status = fmt.Sprintf("%d blocked", blocked)
+	}
 	if profiled {
 		best := -1.0
 		var culprit int64
@@ -130,16 +147,10 @@ func lockWaitGauge(c *model.Context) gauge {
 			}
 		}
 		if best > 0 {
-			g.status = "query " + queryHex4(culprit)
+			g.status = "query " + queryTag(culprit)
 		}
 	}
 	return g
-}
-
-// queryHex4 is the first four hex digits of a query_id — enough to find it in
-// `pgbot queries` / pg_stat_statements without eating the row.
-func queryHex4(id int64) string {
-	return fmt.Sprintf("%016x", uint64(id))[:4]
 }
 
 // rollbacksGauge: the rollback ratio over the sample window, graded by the

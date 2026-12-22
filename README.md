@@ -149,7 +149,7 @@ pinning and model/endpoint overrides: [the AI layer](#explain--optional-ai-layer
 connected · db.example.com · postgres 17.4 · read-only · 6h20m window
 
   cache hit  [████████████████████]  99.4%     ok
-  lock wait  [████████████░░░░░░░░]  61.0%     query 4f2a
+  lock wait  [████████████░░░░░░░░]  61.0%     query 4711
   rollbacks  [██░░░░░░░░░░░░░░░░░░]  12.0%     watch
   idle idx   [██████░░░░░░░░░░░░░░]  18.0 GiB  review
 
