@@ -89,15 +89,6 @@ func TestUsesIndex(t *testing.T) {
 	}
 }
 
-func TestQuoteIdent(t *testing.T) {
-	if quoteIdent("customer_id") != "customer_id" {
-		t.Error("safe identifier should not be quoted")
-	}
-	if quoteIdent("Weird Col") != `"Weird Col"` {
-		t.Errorf("unsafe identifier should be quoted, got %s", quoteIdent("Weird Col"))
-	}
-}
-
 func TestSanitizeQuery(t *testing.T) {
 	cases := map[string]string{
 		"SELECT * FROM t WHERE a = $1":    "SELECT * FROM t WHERE a = $1",

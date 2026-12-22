@@ -6,7 +6,10 @@ package model
 
 import (
 	"regexp"
+	"slices"
+	"strings"
 	"time"
+	"unicode"
 )
 
 // Exactness labels tell a consumer how much to trust a section's numbers.
@@ -449,8 +452,11 @@ type UnindexedFK struct {
 	Schema     string `json:"schema"`
 	Table      string `json:"table"`
 	Constraint string `json:"constraint"`
-	Columns    string `json:"columns"`
+	Columns    string `json:"columns"` // to read; ColumnNames has the exact names
 	ChildBytes int64  `json:"child_bytes"`
+	// Since 1.8.0. An index on a partitioned table cannot be built CONCURRENTLY.
+	ColumnNames []string `json:"column_names,omitempty"`
+	Partitioned bool     `json:"partitioned,omitempty"`
 }
 
 // RedundantIndex is an index whose columns are a leading prefix of (or identical
@@ -888,11 +894,45 @@ type Finding struct {
 	// its key from run to run. Aligned with Evidence. Since 1.7.0.
 	RowKeys []string `json:"row_keys,omitempty"`
 
+	// Fix is the SQL for this finding, only where it can be stated exactly. Since 1.8.0.
+	Fix *Fix `json:"fix,omitempty"`
+
 	// For the renderers of this process only.
 	NewNames []string `json:"-"` // the new rows as people read them, one per NewObjects entry
 	RowBytes []int64  `json:"-"` // the size behind each row of Objects, where the text adds them up
 	AllBytes int64    `json:"-"` // that sum, as the text has it
 	NewBytes int64    `json:"-"` // the part of it that is new against the base
+}
+
+// Fix is a statement for review. PGBot never runs it.
+type Fix struct {
+	SQL   string   `json:"sql"`             // one statement per line
+	Risk  string   `json:"risk"`            // low | medium: what running it can break
+	Notes []string `json:"notes,omitempty"` // what to know or check before running it
+
+	Rows []string `json:"-"` // the statement for each row of Objects, "" for none
+}
+
+// Risk of a Fix.
+const (
+	RiskLow    = "low"    // blocks neither reads nor writes, and dropping what it made undoes it
+	RiskMedium = "medium" // removes something: check the notes first
+)
+
+// NewFix joins the statements of the rows. It is nil when no row has one.
+func NewFix(rows []string, risk string, notes []string) *Fix {
+	var sql []string
+	for _, s := range rows {
+		// Two foreign keys can need the same index. A name with a line break or
+		// an invisible character is left out: the statement would not read as what it is.
+		if s != "" && !slices.Contains(sql, s) && !strings.ContainsFunc(s, func(r rune) bool { return unicode.In(r, unicode.Cc, unicode.Cf) }) {
+			sql = append(sql, s)
+		}
+	}
+	if len(sql) == 0 {
+		return nil
+	}
+	return &Fix{SQL: strings.Join(sql, "\n"), Risk: risk, Notes: notes, Rows: rows}
 }
 
 // Impact is why a finding matters and how much, in ONE dimension. Two findings

@@ -151,7 +151,10 @@
        "table": "orders",
        "constraint": "orders_customer_id_fkey",
        "columns": "customer_id",
-       "child_bytes": 9663676416
+       "child_bytes": 9663676416,
+       "column_names": [
+        "customer_id"
+       ]
       }
      ],
      "catalog": [
@@ -331,7 +334,17 @@
     "confidence": 0.85,
     "row_keys": [
      "customer_id"
-    ]
+    ],
+    "fix": {
+     "sql": "CREATE INDEX CONCURRENTLY orders_customer_id_idx ON public.orders (customer_id);",
+     "risk": "low",
+     "notes": [
+      "CONCURRENTLY cannot run inside a transaction block; it blocks neither reads nor writes but waits for older transactions",
+      "the build reads the whole table twice and needs disk space for the index",
+      "every insert and every non-HOT update must also maintain it",
+      "a failed or cancelled concurrent build leaves an INVALID index: drop it before trying again"
+     ]
+    }
    }
   ],
   "health_score": {

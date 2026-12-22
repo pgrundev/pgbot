@@ -113,6 +113,13 @@ func Render(c *model.Context, version string) string {
 			if f.Remediation != "" {
 				body.w(`<p class="fix">Fix: %s</p>`, esc(f.Remediation))
 			}
+			if f.Fix != nil {
+				body.w(`<p>SQL for review, %s risk:</p><pre>%s</pre><ul>`, esc(f.Fix.Risk), esc(f.Fix.SQL))
+				for _, note := range f.Fix.Notes {
+					body.w(`<li>%s</li>`, esc(note))
+				}
+				body.w(`</ul>`)
+			}
 			if f.Safety != nil {
 				for _, guard := range f.Safety.BlockingCaveats {
 					label := "Caution before"
@@ -291,6 +298,7 @@ func Render(c *model.Context, version string) string {
   .finding.info .sev{color:var(--muted)} .finding.suppressed{opacity:.55}
   .fbody p{margin:.3rem 0;color:var(--muted)} .fbody b{color:var(--fg)}
   .evi{color:var(--muted);font-size:.82rem;padding-left:.8rem}
+  pre{white-space:pre-wrap}
   .fix{color:var(--green)} .guard,.caveat{color:var(--orange);font-size:.82rem}
   footer{padding:1rem 2rem;color:var(--dim);border-top:1px solid var(--line);font-size:.8rem}
 </style></head><body>

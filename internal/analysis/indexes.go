@@ -28,8 +28,6 @@ const (
 	maxIndexKeys       = 3
 )
 
-const concurrentlyNote = "CONCURRENTLY cannot run inside a transaction block; it blocks neither reads nor writes but waits for older transactions"
-
 // Indexes reviews the workload for missing indexes and the catalogue for ones
 // that cost more than they give.
 func Indexes(ev Evidence) (out []advice.Advice, notes []string) {
@@ -345,14 +343,11 @@ func missingAdvice(c *model.Context, p *proposal) advice.Advice {
 
 // createIndex fills the migration, its cost and its way back.
 func createIndex(c *model.Context, a *advice.Advice, t model.TableStat, keys []string) {
-	name := indexName(t.Name, keys)
-	on := fmt.Sprintf("%s ON %s (%s);", conn.QuoteIdent(name), quoted(t.Schema, t.Name), strings.Join(keys, ", "))
-	a.SQL = "CREATE INDEX CONCURRENTLY " + on
-	a.Rollback = fmt.Sprintf("DROP INDEX CONCURRENTLY IF EXISTS %s;", quoted(t.Schema, name))
-	a.Action = "Test it on a copy, then build it off-peak. " + concurrentlyNote + "."
+	a.SQL, a.Rollback = advice.CreateIndex(t.Schema, t.Name, keys)
+	a.Action = "Test it on a copy, then build it off-peak. " + advice.ConcurrentlyNote + "."
 	a.Risks = append(a.Risks,
-		fmt.Sprintf("the build reads the whole table (%s) twice and needs disk space for the index", bytesText(t.TotalBytes)),
-		"a failed or cancelled concurrent build leaves an INVALID index: drop it before trying again",
+		advice.BuildNote(bytesText(t.TotalBytes)),
+		advice.FailedBuildNote,
 		writeCost(c, t))
 	if t.Updates > 0 && float64(t.HotUpdates) > 0.5*float64(t.Updates) {
 		a.Risks = append(a.Risks, "many updates here are HOT (they touch no index); if they change an indexed column, they no longer will be")
@@ -379,7 +374,7 @@ func writeCost(c *model.Context, t model.TableStat) string {
 			}
 		}
 	}
-	s := fmt.Sprintf("every insert and every non-HOT update must also maintain it, beside the %d index(es) already there", existing)
+	s := fmt.Sprintf(advice.IndexWriteNote+", beside the %d index(es) already there", existing)
 	if w := writes(t); w > 0 {
 		if days := statsDays(c); days >= 1 {
 			s += fmt.Sprintf(" (about %s row writes a day)", count(w/days))
@@ -398,19 +393,6 @@ func writes(t model.TableStat) float64 {
 	return n
 }
 
-func indexName(table string, keys []string) string {
-	s := table
-	for _, k := range keys {
-		s += "_" + strings.Trim(strings.TrimSuffix(k, " DESC"), `"`)
-	}
-	s = strings.ReplaceAll(s, `""`, `"`) + "_idx"
-	for len(s) > 63 { // NAMEDATALEN - 1, cut on a rune boundary
-		r := []rune(strings.TrimSuffix(s, "_idx"))
-		s = string(r[:len(r)-1]) + "_idx"
-	}
-	return s
-}
-
 func foreignKeys(c *model.Context) (out []advice.Advice) {
 	if c.Indexes == nil {
 		return nil
@@ -420,9 +402,13 @@ func foreignKeys(c *model.Context) (out []advice.Advice) {
 		if !ok || t.LiveTuples < minIndexTableRows {
 			continue
 		}
+		cols := fk.ColumnNames
+		if len(cols) == 0 { // a snapshot without the exact names
+			cols = strings.Split(fk.Columns, ", ")
+		}
 		var keys []string
-		for _, col := range strings.Split(fk.Columns, ",") {
-			keys = append(keys, conn.QuoteIdent(strings.Trim(strings.TrimSpace(col), `"`)))
+		for _, col := range cols {
+			keys = append(keys, conn.QuoteIdent(col))
 		}
 		a := advice.Advice{
 			Rule: "index.foreign_key", Severity: model.SeverityInfo, Object: indexObject(fk.Schema, fk.Table, keys), Confidence: 0.5,
@@ -582,9 +568,9 @@ var reMasked = regexp.MustCompile(`\$\d`)
 
 // dropIndex fills the statement, its cautions and the exact way back.
 func dropIndex(c *model.Context, a *advice.Advice, ix model.IndexDetail) {
-	a.SQL = fmt.Sprintf("DROP INDEX CONCURRENTLY %s;", quoted(ix.Schema, ix.Name))
+	a.SQL = advice.DropIndex(ix.Schema, ix.Name)
 	a.Rollback = strings.Replace(ix.Definition, "INDEX ", "INDEX CONCURRENTLY ", 1) + ";"
-	a.Action = "Confirm nothing outside these statistics needs it (standbys, monthly jobs, query hints by name), then drop it. " + concurrentlyNote + "."
+	a.Action = "Confirm nothing outside these statistics needs it (standbys, monthly jobs, query hints by name), then drop it. " + advice.ConcurrentlyNote + "."
 	if only := "INDEX " + conn.QuoteIdent(ix.Name) + " ON ONLY "; strings.Contains(ix.Definition, only) { // the index of a partitioned table
 		a.SQL = strings.Replace(a.SQL, "CONCURRENTLY ", "", 1)
 		a.Rollback = strings.Replace(ix.Definition, " ON ONLY ", " ON ", 1) + ";"

@@ -1497,6 +1497,11 @@ With gaps the state is at most `good`; with less than 60% of `coverage` it is `u
 unless there is a problem; and when neither the counters nor the sessions could be read
 there is no score. The same evidence always gives the same score.
 
+A finding's `fix` is its SQL, only where the catalog says exactly which statement it is
+(today `fk_unindexed` and `index_invalid`): `sql` with one statement per line, `risk`
+(`low` or `medium`) and `notes` to read first. PGBot never runs it. Without `fix`, the
+`remediation` says in words what to do.
+
 `outlook` says where the trends of earlier runs lead: the days until a sequence runs out,
 the database size in 30 and 90 days, connections that only rise, and the used share of
 the transaction-id limits. A part without enough history is absent.

@@ -45,3 +45,13 @@ func TestBriefs_completeAndInert(t *testing.T) {
 		t.Error("the catalogue page's limits are missing")
 	}
 }
+
+func TestForFinding_carriesTheFix(t *testing.T) {
+	s := ForFinding(model.Finding{ID: "fk_unindexed", Severity: "warn", Title: "t",
+		Fix: &model.Fix{SQL: "CREATE INDEX i ON t (\"a```b\");", Risk: "low", Notes: []string{"read this first"}}}, Context{})
+	for _, want := range []string{"\n````sql\nCREATE INDEX i ON t (\"a```b\");\n````\n", "Risk: low", "read this first"} {
+		if !strings.Contains(s, want) {
+			t.Errorf("no %q in:\n%s", want, s)
+		}
+	}
+}

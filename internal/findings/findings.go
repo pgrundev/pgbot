@@ -471,6 +471,7 @@ func invalidIndexes(c *model.Context, add func(model.Finding)) {
 		Confidence: conf,
 		Caveats:    caveats,
 		Safety:     safety(guard),
+		Fix:        dropInvalidFix(c, objs),
 	})
 }
 
@@ -711,6 +712,7 @@ func unindexedForeignKeys(c *model.Context, add func(model.Finding)) {
 		Remediation: "Add an index on the child's FK columns: CREATE INDEX CONCURRENTLY ON child (fk_columns).",
 		Impact:      impact(model.DimLatency, sizeScore(worst), "largest child "+humanBytes(worst), fmt.Sprintf("%d FKs with no leading-column index", len(ev))),
 		Confidence:  0.85,
+		Fix:         foreignKeyFix(c),
 	})
 }
 

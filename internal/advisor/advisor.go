@@ -19,6 +19,8 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+
+	"github.com/pgrundev/pgbot/internal/conn"
 )
 
 // Candidate is a proposed index: a table and an ordered column list.
@@ -43,12 +45,12 @@ func (c Candidate) order(i int) string {
 func (c Candidate) DDL() string {
 	cols := make([]string, len(c.Columns))
 	for i, col := range c.Columns {
-		cols[i] = quoteIdent(col)
+		cols[i] = conn.QuoteIdent(col)
 		if o := c.order(i); o != "" {
 			cols[i] += " " + o
 		}
 	}
-	return fmt.Sprintf("CREATE INDEX ON %s.%s (%s)", quoteIdent(c.Schema), quoteIdent(c.Table), strings.Join(cols, ", "))
+	return fmt.Sprintf("CREATE INDEX ON %s.%s (%s)", conn.QuoteIdent(c.Schema), conn.QuoteIdent(c.Table), strings.Join(cols, ", "))
 }
 
 // key uniquely identifies a candidate for dedup.
@@ -371,17 +373,6 @@ func usesIndex(root planNode, indexName string) bool {
 	})
 	return found
 }
-
-// quoteIdent double-quotes an identifier only when needed (keeps common DDL
-// readable) and escapes embedded quotes.
-func quoteIdent(s string) string {
-	if reSafeIdent.MatchString(s) {
-		return s
-	}
-	return `"` + strings.ReplaceAll(s, `"`, `""`) + `"`
-}
-
-var reSafeIdent = regexp.MustCompile(`^[a-z_][a-z0-9_]*$`)
 
 // dedupeRecommendations keeps the highest-share recommendation per candidate
 // index — the same index often helps several queries; we attribute it to the

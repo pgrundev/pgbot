@@ -33,7 +33,7 @@ var rules = func() map[string]rule {
 			PartitionRollup: Schema Name
 			IndexStat: Schema Table Name Columns Method
 			RedundantIndex: Schema Table Name CoveredBy
-			UnindexedFK: Schema Table Constraint Columns
+			UnindexedFK: Schema Table Constraint Columns ColumnNames
 			IndexDetail: Schema Table Name Method Options Collations Include Constraint
 			Replication: ReceiverStatus Unavailable
 			ReplicaRow: State SyncState
@@ -58,6 +58,7 @@ var rules = func() map[string]rule {
 			HealthScore: State Completeness Gaps Other
 			CategoryScore: Category State IDs
 			Finding: ID Object Category Severity Title Detail Evidence Objects Remediation Caveats Related SuppressionRule SeverityRemapped NewObjects RowKeys
+			Fix: SQL Risk Notes
 			Impact: Dimension Estimate Basis
 			SafetyGuard: ID Kind Action Text Verify
 			AdviceRef: ID Advisor Rule Severity Title Object QueryID Basis

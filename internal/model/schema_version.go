@@ -36,5 +36,6 @@ package model
 //
 // 1.8.0: additive only — health_score (the score, its state, categories and gaps),
 // outlook (trends of sequences, size and connections, and the shares of the
-// transaction-id limits) and Finding.category. A 1.7.0 consumer still parses it.
+// transaction-id limits), Finding.category and Finding.fix, and the exact column
+// names of an unindexed foreign key. A 1.7.0 consumer still parses it.
 const SchemaVersion = "1.8.0"

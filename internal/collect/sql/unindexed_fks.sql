@@ -8,7 +8,11 @@ SELECT n.nspname   AS schema,
        pg_relation_size(c.oid) AS child_bytes,
        (SELECT string_agg(a.attname, ', ' ORDER BY x.ord)
           FROM unnest(con.conkey) WITH ORDINALITY x(attnum, ord)
-          JOIN pg_attribute a ON a.attrelid = con.conrelid AND a.attnum = x.attnum) AS fk_columns
+          JOIN pg_attribute a ON a.attrelid = con.conrelid AND a.attnum = x.attnum) AS fk_columns,
+       (SELECT array_agg(a.attname::text ORDER BY x.ord)
+          FROM unnest(con.conkey) WITH ORDINALITY x(attnum, ord)
+          JOIN pg_attribute a ON a.attrelid = con.conrelid AND a.attnum = x.attnum) AS column_names,
+       c.relkind = 'p' AS partitioned
 FROM pg_constraint con
 JOIN pg_class c     ON c.oid = con.conrelid
 JOIN pg_namespace n ON n.oid = c.relnamespace

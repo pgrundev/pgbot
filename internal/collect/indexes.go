@@ -59,11 +59,13 @@ type redundantRow struct {
 }
 
 type fkRow struct {
-	Schema     string `db:"schema"`
-	Table      string `db:"child_table"`
-	Constraint string `db:"constraint_name"`
-	ChildBytes int64  `db:"child_bytes"`
-	FKColumns  string `db:"fk_columns"`
+	Schema      string   `db:"schema"`
+	Table       string   `db:"child_table"`
+	Constraint  string   `db:"constraint_name"`
+	ChildBytes  int64    `db:"child_bytes"`
+	FKColumns   string   `db:"fk_columns"`
+	Names       []string `db:"column_names"`
+	Partitioned bool     `db:"partitioned"`
 }
 
 type indexDetailRow struct {
@@ -157,6 +159,7 @@ func (indexesCollector) Assemble(c *model.Context, _ conn.Capabilities, s sample
 	for _, r := range sm.FKs {
 		idx.UnindexedFKs = append(idx.UnindexedFKs, model.UnindexedFK{
 			Schema: r.Schema, Table: r.Table, Constraint: r.Constraint, Columns: r.FKColumns, ChildBytes: r.ChildBytes,
+			ColumnNames: r.Names, Partitioned: r.Partitioned,
 		})
 	}
 	for _, r := range rows {

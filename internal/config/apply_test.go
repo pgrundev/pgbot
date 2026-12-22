@@ -187,3 +187,19 @@ func TestAddInlineIgnores(t *testing.T) {
 		t.Errorf("finding:object parse wrong: %+v", c.Ignore[1])
 	}
 }
+
+func TestApply_fixFollowsItsRows(t *testing.T) {
+	rows := []string{"", "CREATE INDEX b;", "CREATE INDEX c;"}
+	fix := func(ignore ...string) *model.Fix {
+		c := &Config{}
+		c.AddInlineIgnores(ignore)
+		return c.Apply([]model.Finding{{ID: "fk_unindexed", Title: "3 foreign key(s)", Objects: []string{"a", "b", "c"},
+			Fix: model.NewFix(rows, model.RiskLow, []string{"note"})}}, time.Now())[0].Fix
+	}
+	if f := fix("fk_unindexed:b"); f == nil || f.SQL != "CREATE INDEX c;" || f.Risk != model.RiskLow || len(f.Notes) != 1 {
+		t.Errorf("one row hidden: %+v", f)
+	}
+	if f := fix("fk_unindexed:b", "fk_unindexed:c"); f != nil {
+		t.Errorf("no row with a statement left: %+v", f)
+	}
+}

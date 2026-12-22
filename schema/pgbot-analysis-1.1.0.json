@@ -278,6 +278,9 @@
             "type": "string"
           },
           "type": "array"
+        },
+        "fix": {
+          "$ref": "#/$defs/Fix"
         }
       },
       "additionalProperties": false,
@@ -289,6 +292,28 @@
         "detail",
         "impact",
         "confidence"
+      ]
+    },
+    "Fix": {
+      "properties": {
+        "sql": {
+          "type": "string"
+        },
+        "risk": {
+          "type": "string"
+        },
+        "notes": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "sql",
+        "risk"
       ]
     },
     "HealthScore": {

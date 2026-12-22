@@ -236,6 +236,11 @@ func ForFinding(f model.Finding, x Context) string {
 	head(w, f.Title, fmt.Sprintf("PGBot finding %s, severity %s, confidence %.0f%%.", f.ID, f.Severity, f.Confidence*100), x)
 	w.section("Evidence", append([]string{text(f.Detail)}, texts(f.Evidence)...)...)
 	query(w, x)
+	if f.Fix != nil {
+		fmt.Fprintf(w, "\n## Proposed SQL\n\nFor review; PGBot has not run it. Risk: %s.\n", text(f.Fix.Risk))
+		w.code("sql", f.Fix.SQL)
+		w.section("Before running it", texts(f.Fix.Notes)...)
+	}
 	page, _ := docs.Findings.ReadFile("findings/" + f.ID + ".md")
 	w.section("Missing context", append(append(texts(f.Caveats), "The section \"What PGBot cannot see\" below."), gaps(x)...)...)
 	w.section("Proposed investigation", append([]string{text(f.Remediation)},

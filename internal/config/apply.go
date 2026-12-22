@@ -62,7 +62,7 @@ func (c *Config) suppressRows(f *model.Finding, now time.Time) {
 		}
 	}
 	// Otherwise drop only the rows an object-scoped rule matches.
-	var keepEv, keepObj, keepKeys, cut []string
+	var keepEv, keepObj, keepKeys, keepSQL, cut []string
 	var keepBytes []int64
 	var lastRule, lastReason string
 	for i, obj := range f.Objects {
@@ -86,6 +86,9 @@ func (c *Config) suppressRows(f *model.Finding, now time.Time) {
 		if i < len(f.RowBytes) {
 			keepBytes = append(keepBytes, f.RowBytes[i])
 		}
+		if f.Fix != nil && i < len(f.Fix.Rows) {
+			keepSQL = append(keepSQL, f.Fix.Rows[i])
+		}
 	}
 	switch {
 	case len(cut) == 0:
@@ -100,6 +103,9 @@ func (c *Config) suppressRows(f *model.Finding, now time.Time) {
 		// was dropped so the suppression is never silent.
 		f.Evidence, f.Objects = keepEv, keepObj
 		f.RowKeys, f.RowBytes = keepKeys, keepBytes
+		if f.Fix != nil {
+			f.Fix = model.NewFix(keepSQL, f.Fix.Risk, f.Fix.Notes)
+		}
 		f.Title = decrementLeadingCount(f.Title, len(keepObj))
 		f.Caveats = append(f.Caveats, fmt.Sprintf("%d entr%s suppressed by config (%s): %s",
 			len(cut), plural(len(cut), "y", "ies"), lastRule, strings.Join(cut, ", ")))

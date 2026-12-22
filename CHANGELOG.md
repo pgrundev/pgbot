@@ -57,6 +57,9 @@ or the base report. The new failures are real.
 - `replication_slot_inactive` is critical when `wal_status` is `unreserved`.
 - New notes `connections_growing` and `idle_connections_high`.
 - Every finding names its `category`.
+- `fk_unindexed` and `index_invalid` carry `fix`: the statement for review with every name
+  quoted, its risk, and what to check first. It is in `--json`, the terminal, the HTML
+  report and `pgbot prompt`. No statement is given where it cannot be stated exactly.
 - `analyze` keeps the suppressions marked in the snapshot.
 - `pgbot evaluate` has the kind `history`: a program that keeps collected batches in a
   store of its own sends grouped rows and gets the sections of `pgbot history` back. The

@@ -64,6 +64,10 @@ declares them, without locking the table:
 CREATE INDEX CONCURRENTLY ON schema.child_table (fk_col1, fk_col2);
 ```
 
+PGBot writes this statement with the real names, quoted where they need it (`fix` in
+`--json`, and under the finding in the report). A partitioned table gets none: an index on
+it cannot be built `CONCURRENTLY`, so build it on each partition first, then on the table.
+
 A plain b-tree is the right choice — it turns the RI check from a full child scan
 into a single index probe, and it shortens the lock the parent `DELETE`/`UPDATE`
 holds. After it builds, parent deletes and key updates stop scanning the child.

@@ -335,7 +335,7 @@ func baseScenarios() []scenario {
 		}),
 		analysisScenario("missing_indexes", "A large table is read from end to end, over and over, for one column without an index.", []string{"seq_scan_heavy:warn"}, false, func(c *model.Context, _ map[string]any) {
 			c.Tables.Top[0].SeqScans, c.Tables.Top[0].IndexScans = 90_000, 2_000
-			c.Indexes.UnindexedFKs = []model.UnindexedFK{{Schema: "public", Table: "orders", Constraint: "orders_customer_id_fkey", Columns: "customer_id", ChildBytes: 9 << 30}}
+			c.Indexes.UnindexedFKs = []model.UnindexedFK{{Schema: "public", Table: "orders", Constraint: "orders_customer_id_fkey", Columns: "customer_id", ColumnNames: []string{"customer_id"}, ChildBytes: 9 << 30}}
 		}),
 		analysisScenario("high_connection_usage", "190 of 197 usable connections are taken.", []string{"connection_saturation:critical"}, true, func(c *model.Context, _ map[string]any) {
 			c.Limits.ConnectionsUsed, c.Health.Connections, c.Activity.Total, c.Activity.Idle = 190, 190, 190, 186
