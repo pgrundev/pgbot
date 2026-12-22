@@ -5,21 +5,13 @@ import (
 	"fmt"
 	"os"
 	"sort"
-	"strconv"
 	"text/tabwriter"
 	"time"
 
+	"github.com/pgrundev/pgbot/internal/analysis"
 	"github.com/pgrundev/pgbot/internal/model"
 	"github.com/pgrundev/pgbot/internal/render"
 	"github.com/spf13/cobra"
-)
-
-// Postgres' default autovacuum trigger: a table is eligible once its dead-tuple
-// count passes threshold + scale_factor * live_tuples. Per-table storage params
-// can override these, but the cluster defaults cover the overwhelming majority.
-const (
-	avDefaultThreshold   = 50
-	avDefaultScaleFactor = 0.2
 )
 
 // newVacuumCmd — `pgbot vacuum`. Autovacuum health per table: dead tuples, when
@@ -70,15 +62,9 @@ func runVacuum(cmd *cobra.Command, args []string, f inspectFlags) error {
 	tbls := append([]model.TableStat(nil), c.Tables.Top...)
 	sort.SliceStable(tbls, func(i, j int) bool { return tbls[i].DeadTuples > tbls[j].DeadTuples })
 
-	// The trigger is threshold + scale × live_tuples, from the cluster GUCs
-	// (collected in the settings tuning set) with per-table reloptions taking
-	// precedence. Fall back to Postgres' compiled defaults if settings are absent.
-	gThreshold := avVacThreshold(c)
-	gScale := avVacScale(c)
-
 	behind := 0
 	for _, t := range tbls {
-		if expectAutovacuum(t, gThreshold, gScale) {
+		if autovacuumDue(c, t) {
 			behind++
 		}
 	}
@@ -93,7 +79,7 @@ func runVacuum(cmd *cobra.Command, args []string, f inspectFlags) error {
 	fmt.Fprintln(tw, "  table\tlive\tdead\tdead%\tlast autovacuum\tdue?")
 	for _, t := range tbls {
 		due := st.Dim("no")
-		if expectAutovacuum(t, gThreshold, gScale) {
+		if autovacuumDue(c, t) {
 			due = st.Warn("yes")
 		}
 		name := t.Schema + "." + t.Name
@@ -103,51 +89,17 @@ func runVacuum(cmd *cobra.Command, args []string, f inspectFlags) error {
 	}
 	tw.Flush()
 	fmt.Println()
-	fmt.Println(st.Dim(fmt.Sprintf("due? = dead tuples past the autovacuum trigger (threshold %.0f + %.0f%% of live rows; per-table overrides applied).",
-		gThreshold, gScale*100)))
+	fmt.Println(st.Dim("due? = dead or newly inserted rows past the autovacuum trigger, with this server's settings and per-table overrides."))
 	fmt.Println(st.Dim("tables ranked by dead tuples, from the 30 largest by size."))
 	return nil
 }
 
-// expectAutovacuum reports whether a table's dead tuples have passed its
-// autovacuum trigger. Per-table reloptions win over the cluster defaults passed
-// in; a table with autovacuum_enabled=false will never be autovacuumed, so it is
-// never "due" (that's the autovacuum_disabled finding's job, not this column's).
-func expectAutovacuum(t model.TableStat, gThreshold, gScale float64) bool {
-	if t.AutovacuumDisabled {
-		return false
-	}
-	threshold, scale := gThreshold, gScale
-	if t.VacuumThresholdOverride != nil {
-		threshold = *t.VacuumThresholdOverride
-	}
-	if t.VacuumScaleOverride != nil {
-		scale = *t.VacuumScaleOverride
-	}
-	return float64(t.DeadTuples) > threshold+scale*float64(t.LiveTuples)
-}
-
-// avVacThreshold / avVacScale are the cluster autovacuum trigger knobs (with the
-// compiled-in defaults as fallback), shared by the vacuum command and the MCP
-// vacuum_health tool so both grade "due" the same way.
-func avVacThreshold(c *model.Context) float64 {
-	return settingFloat(c, "autovacuum_vacuum_threshold", avDefaultThreshold)
-}
-func avVacScale(c *model.Context) float64 {
-	return settingFloat(c, "autovacuum_vacuum_scale_factor", avDefaultScaleFactor)
-}
-
-// settingFloat reads a numeric parameter from the collected settings, or def.
-func settingFloat(c *model.Context, name string, def float64) float64 {
-	if c.Settings == nil {
-		return def
-	}
-	if v, ok := c.Settings.Params[name]; ok {
-		if f, err := strconv.ParseFloat(v, 64); err == nil {
-			return f
-		}
-	}
-	return def
+// autovacuumDue reports whether PostgreSQL's own rule would now vacuum the table.
+// One with autovacuum turned off is never due: that is the
+// autovacuum_disabled_on_table finding's job, not this column's.
+func autovacuumDue(c *model.Context, t model.TableStat) bool {
+	tr := analysis.TriggerFor(c, t)
+	return !tr.Disabled && tr.VacuumDue()
 }
 
 // agoStr renders how long ago a timestamp was, or "never" if unset.

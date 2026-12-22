@@ -552,7 +552,7 @@ func littleUsed(c *model.Context, ix model.IndexDetail) (a advice.Advice, ok boo
 		return a, false, ""
 	}
 	if days < minUnusedDays {
-		return a, false, fmt.Sprintf("index: scan counts cover only %.1f days (since the last statistics reset); unused indexes are judged after %.0f", days, minUnusedDays)
+		return a, false, fmt.Sprintf("index: scan counts cover %s since the last statistics reset; unused indexes are judged after %.0f days", spanText(days), minUnusedDays)
 	}
 	a = advice.Advice{
 		Rule: "index.unused", Severity: model.SeverityInfo, Object: ix.Schema + "." + ix.Name, Confidence: 0.55,
@@ -587,4 +587,11 @@ func clipText(s string, n int) string {
 		return string(r[:n]) + " ..."
 	}
 	return s
+}
+
+func spanText(days float64) string {
+	if days < 1 {
+		return "less than a day"
+	}
+	return fmt.Sprintf("only %.1f days", days)
 }

@@ -132,3 +132,11 @@ func orNone(s string) string {
 	}
 	return s
 }
+
+// OneAdvice writes a single stored recommendation.
+func OneAdvice(w io.Writer, a advice.Advice, state string, color bool, width int) error {
+	var b strings.Builder
+	writeAdvice(&b, styler{on: color}, a, state, width)
+	_, err := io.WriteString(w, b.String())
+	return err
+}

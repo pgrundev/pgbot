@@ -806,6 +806,11 @@ func autovacuumHealth(c *model.Context, add func(model.Finding)) {
 				sf = *t.VacuumScaleOverride
 			}
 			trigger := th + sf*float64(t.LiveTuples)
+			if c.Server.VersionNum >= 180000 { // PG18 caps the trigger; -1 turns the cap off
+				if limit := settingFloat(c, "autovacuum_vacuum_max_threshold", 100_000_000); limit >= 0 {
+					trigger = min(trigger, limit)
+				}
+			}
 			// Dead tuples well past the trigger while no autovacuum has run: it's behind.
 			if trigger > 0 && float64(t.DeadTuples) >= 1.5*trigger && t.LastAutovac == nil {
 				starved = append(starved, fmt.Sprintf("%s.%s: %s dead (trigger ≈%s), no autovacuum recorded", t.Schema, t.Name, human(t.DeadTuples), human(int64(trigger))))

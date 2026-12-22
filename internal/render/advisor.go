@@ -50,7 +50,7 @@ func AdvisorReport(w io.Writer, in AdvisorInput) error {
 		fmt.Fprintf(&b, "%s %s.%s%s\n", st.warn("⚑"), r.Schema, r.Table, size)
 		fmt.Fprintf(&b, "  %s;\n", st.head(r.IndexDDL))
 		// The query it helps (scrubbed, normalized) and its weight.
-		q := oneLineTrunc(r.QueryText, 96)
+		q := OneLine(r.QueryText, 96)
 		fmt.Fprintf(&b, "  %s %s\n", st.dim("helps:"), q)
 		fmt.Fprintf(&b, "         %s\n", st.dim(fmt.Sprintf("%s calls · %.0f%% of DB time", humanCount(r.Calls), r.SharePct)))
 		// The planner's own verdict — the evidence.
@@ -97,9 +97,9 @@ func trimCost(c float64) string {
 	return fmt.Sprintf("%.1f", c)
 }
 
-// oneLineTrunc flattens whitespace and truncates for a single display line.
+// OneLine flattens whitespace and truncates for a single display line.
 // Delegates to truncate (terminal.go), which cuts by rune — a byte cut here
 // split multibyte SQL text into invalid UTF-8.
-func oneLineTrunc(s string, max int) string {
+func OneLine(s string, max int) string {
 	return truncate(s, max)
 }

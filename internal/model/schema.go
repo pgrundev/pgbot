@@ -11,13 +11,13 @@ import (
 // reflection over the Go types so it can never silently drift from the struct.
 // The committed schema/ file is this output; TestSchema_matchesModel diffs them.
 func ContextSchema() []byte {
-	return reflectSchema(&Context{},
+	return ReflectSchema(&Context{},
 		"https://pgbot.dev/schema/pgbot-context-"+SchemaVersion+".json",
 		"pgbot inspect --json — the versioned Context contract for agents and scripts.")
 }
 
-// reflectSchema produces a stable, indented JSON Schema for v.
-func reflectSchema(v any, id, description string) []byte {
+// ReflectSchema produces a stable, indented JSON Schema for v.
+func ReflectSchema(v any, id, description string) []byte {
 	r := &jsonschema.Reflector{
 		// Emit a self-contained schema (definitions inline under $defs) with field
 		// docs pulled from Go comments where available.

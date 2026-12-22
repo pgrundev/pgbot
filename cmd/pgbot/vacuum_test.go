@@ -7,8 +7,7 @@ import (
 	"github.com/pgrundev/pgbot/internal/model"
 )
 
-func TestExpectAutovacuum(t *testing.T) {
-	const th, sc = avDefaultThreshold, avDefaultScaleFactor
+func TestAutovacuumDue(t *testing.T) {
 	f := func(v float64) *float64 { return &v }
 	cases := []struct {
 		name       string
@@ -31,8 +30,8 @@ func TestExpectAutovacuum(t *testing.T) {
 	for _, c := range cases {
 		ts := model.TableStat{LiveTuples: c.live, DeadTuples: c.dead, AutovacuumDisabled: c.disabled,
 			VacuumThresholdOverride: c.thOver, VacuumScaleOverride: c.scOver}
-		if got := expectAutovacuum(ts, th, sc); got != c.want {
-			t.Errorf("%s: expectAutovacuum(live=%d, dead=%d) = %v, want %v", c.name, c.live, c.dead, got, c.want)
+		if got := autovacuumDue(&model.Context{}, ts); got != c.want {
+			t.Errorf("%s: autovacuumDue(live=%d, dead=%d) = %v, want %v", c.name, c.live, c.dead, got, c.want)
 		}
 	}
 }

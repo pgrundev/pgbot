@@ -264,9 +264,9 @@ func TestPrometheusAll_groupedHeaders(t *testing.T) {
 
 // The advisor's "helps:" line renders live SQL text; a byte-position cut can
 // split a multibyte rune into invalid UTF-8 (the same class fixed in
-// findings.go and terminal.go). oneLineTrunc must cut by rune.
-func TestOneLineTrunc_runeSafe(t *testing.T) {
-	got := oneLineTrunc("SELECT 'приложение' FROM таблица", 20)
+// findings.go and terminal.go). OneLine must cut by rune.
+func TestOneLine_runeSafe(t *testing.T) {
+	got := OneLine("SELECT 'приложение' FROM таблица", 20)
 	if !utf8.ValidString(got) {
 		t.Errorf("truncated advisor line is invalid UTF-8: %q", got)
 	}
