@@ -16,8 +16,10 @@ func Analysis(w io.Writer, r *analysis.Report, color bool, width int) error {
 	st := styler{on: color}
 	var b strings.Builder
 	fmt.Fprintf(&b, "%s %s\n\n", st.head("pgbot advise"), st.dim(fmt.Sprintf("%s · kind %s · nothing was changed or executed", orNone(r.Target.Database), r.Kind)))
-	if len(r.Advice) == 0 {
+	if len(r.Advice) == 0 && len(r.NotChecked) == 0 {
 		fmt.Fprintf(&b, "%s\n\n", st.good("✓ no recommendations from this evidence"))
+	} else if len(r.Advice) == 0 {
+		fmt.Fprintf(&b, "%s\n\n", st.warn("○ no recommendations, but not everything could be checked (see below)"))
 	}
 	for _, a := range r.Advice {
 		writeAdvice(&b, st, a, r.States[a.ID], width)

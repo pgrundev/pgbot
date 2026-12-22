@@ -781,6 +781,14 @@ executing form of EXPLAIN. Requires **hypopg**, **pg_stat_statements**, and
 nothing else. `--json` gives structured recommendations for agents (also exposed
 as the MCP `suggest_indexes` tool).
 
+Planning a query needs `SELECT` on its tables, which a role with only
+`pg_monitor` does not have. `advise` then says how many queries it could not
+check, their share of SELECT time and why (`not_planned` in `--json`); it never
+reads that silence as good news. Granting `SELECT` also lets the role read those
+rows, so decide it table by table. Without a grant, `pgbot advise --kind index`
+proposes indexes from workload statistics, labelled `workload_evidence`; have one
+tested on a separate copy before you build it.
+
 > **Local Docker gotcha:** with a database in Docker Desktop, connect via
 > `127.0.0.1`, not `localhost`. `localhost` resolves to IPv6 (`::1`) first, which
 > Docker Desktop doesn't forward, so the connect stalls for ~10s before falling
@@ -1387,7 +1395,7 @@ Versioning policy: additive fields bump the minor version and are not breaking â
 a `1.5.0` consumer parses `1.6.0` output unchanged; breaking changes to the
 contract are treated as breaking changes to the tool. `pgbot advise --json` has
 its own schema
-([`schema/pgbot-advise-1.0.0.json`](schema/pgbot-advise-1.0.0.json)).
+([`schema/pgbot-advise-1.1.0.json`](schema/pgbot-advise-1.1.0.json)).
 
 </details>
 

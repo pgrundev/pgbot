@@ -80,13 +80,14 @@ func adviseKind(ctx context.Context, connString string, f adviseFlags) (*analysi
 	ev := analysis.Evidence{Snapshot: c}
 	var notes []string
 	if f.deep.kind == "all" || f.deep.kind == advice.AdvisorIndex {
+		const only = ", so proposals rest on workload statistics only"
 		switch res, err := adviseRun(ctx, connString, f.top, f.minImprovement); {
 		case err != nil: // the statistics-only advice still stands
-			notes = append(notes, "index: the planner check failed ("+err.Error()+"), so proposals rest on statistics only")
+			ev.PlannerNote = "the planner check failed (" + err.Error() + ")" + only
 		case res.Reason != "":
-			notes = append(notes, "index: no planner check, so proposals rest on statistics only — "+res.Reason)
+			ev.PlannerNote = "no planner check" + only + " — " + res.Reason
 		default:
-			ev.Validated, ev.Planned = analysis.FromPlanner(c, res.Recs), res.Stats.PlannedIDs
+			ev.Validated, ev.Planned, ev.Unplanned = analysis.FromPlanner(c, res.Recs), res.Stats.PlannedIDs, res.Stats.Unplanned
 			if n := res.Stats.SkippedStaleStats; n > 0 {
 				notes = append(notes, fmt.Sprintf("index: %d candidate(s) skipped because the table's statistics are stale; run ANALYZE first", n))
 			}

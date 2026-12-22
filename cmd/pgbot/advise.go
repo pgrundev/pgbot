@@ -141,18 +141,23 @@ func runAdviseWithRunner(cmd *cobra.Command, args []string, f adviseFlags, run a
 	recs, stats := res.Recs, res.Stats
 
 	if f.json {
-		return json.NewEncoder(os.Stdout).Encode(map[string]any{
+		out := map[string]any{
 			"recommendations": recs,
 			"considered":      stats.QueriesConsidered,
 			"planned":         stats.QueriesPlanned,
 			"candidates":      stats.CandidatesTested,
 			"skipped_stale":   stats.SkippedStaleStats,
-		})
+		}
+		if gap := stats.NotPlanned(); gap != nil {
+			out["not_planned"] = gap
+		}
+		return json.NewEncoder(cmd.OutOrStdout()).Encode(out)
 	}
 	return render.AdvisorReport(cmd.OutOrStdout(), render.AdvisorInput{
 		Color: useColor(f.noColor), Database: res.Database, VersionNum: res.VersionNum,
 		Recommendations: recs, Considered: stats.QueriesConsidered, Planned: stats.QueriesPlanned,
 		Candidates: stats.CandidatesTested, SkippedStale: stats.SkippedStaleStats,
+		NotPlanned: stats.NotPlanned(),
 	})
 }
 
@@ -177,6 +182,10 @@ func suggestIndexesTool(ctx context.Context, args json.RawMessage) (string, erro
 		"candidates":      res.Stats.CandidatesTested,
 		"skipped_stale":   res.Stats.SkippedStaleStats,
 		"note":            "hypothetical validation with hypopg — nothing was built; recommend, don't act",
+	}
+	if gap := res.Stats.NotPlanned(); gap != nil {
+		out["not_planned"] = gap
+		out["note"] = "INCOMPLETE: " + gap.Summary() + ". Do not report that no index is missing. " + out["note"].(string)
 	}
 	if res.Reason != "" {
 		out["available"] = false
@@ -339,14 +348,14 @@ func (p txPlanner) CreateHypoIndex(ctx context.Context, ddl string) (string, int
 			return err
 		}
 		// hypopg's size estimate for the index that would be built (best-effort).
-		_ = p.tx.QueryRow(ctx, "SELECT "+p.hypo("hypopg_relation_size")+"($1)", oid).Scan(&estBytes)
+		_ = p.tx.QueryRow(ctx, "SELECT "+conn.Marker+" "+p.hypo("hypopg_relation_size")+"($1)", oid).Scan(&estBytes)
 		return nil
 	})
 	return name, estBytes, err
 }
 
 func (p txPlanner) ResetHypo(ctx context.Context) error {
-	_, err := p.tx.Exec(ctx, "SELECT "+p.hypo("hypopg_reset")+"()")
+	_, err := p.tx.Exec(ctx, "SELECT "+conn.Marker+" "+p.hypo("hypopg_reset")+"()")
 	return err
 }
 

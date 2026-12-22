@@ -151,9 +151,36 @@ func missingIndexes(ev Evidence) (out []advice.Advice, notes []string) {
 	}
 	order = foldPrefixes(proposals, order)
 	for _, id := range order {
-		out = append(out, missingAdvice(c, proposals[id]))
+		a := missingAdvice(c, proposals[id])
+		for _, u := range ev.Unplanned {
+			if strconv.FormatInt(u.QueryID, 10) == a.QueryID {
+				a.Limitations = append([]string{"the planner could not check this query: " + u.Why()}, a.Limitations...)
+			}
+		}
+		out = append(out, a)
 	}
 	return out, notes
+}
+
+// unreadable counts the busy statements that read a lot but are written in a way
+// readShape does not follow (CTEs, subqueries, ...). Silence about them is a gap,
+// not a clean bill.
+func unreadable(c *model.Context) (n int, share float64) {
+	if c.Queries == nil || !c.Queries.Enabled || c.Queries.TotalExecMS <= 0 {
+		return 0, 0
+	}
+	for _, q := range mergeByID(c.Queries.Top) {
+		if q.TotalMS < minCandidateShare*c.Queries.TotalExecMS || q.Calls <= 0 || q.SharedHit == nil || q.SharedRead == nil ||
+			(*q.SharedHit+*q.SharedRead)/q.Calls < minIndexTablePages || len(readShape(q.Query).tables) > 0 {
+			continue
+		}
+		ts, ok := tokenize(q.Query)
+		if !ok || slices.ContainsFunc(ts, func(t token) bool { return t.is("where", "join") }) {
+			n++
+			share += q.TotalMS / c.Queries.TotalExecMS
+		}
+	}
+	return n, share
 }
 
 // foldPrefixes merges a proposal into a wider one that starts with its keys, so

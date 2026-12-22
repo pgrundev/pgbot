@@ -8,6 +8,13 @@ separately by `model.SchemaVersion` (currently 1.6.0).
 ## [Unreleased]
 
 ### Fixed
+- `pgbot advise` no longer reports "a good sign" when it could not plan some of
+  the slow queries. A role with only `pg_monitor` has no `SELECT` on application
+  tables, and that failure used to be dropped silently. The report, `--json` and
+  MCP `suggest_indexes` now count those queries, their share of SELECT time and
+  the reason (`not_planned`, advise schema 1.1.0).
+- `pgbot advise` finds the index missing behind `ORDER BY … LIMIT`, looks only at
+  the connected database, and leaves out pgbot's own statements.
 - `pgbot ask` answers the question that was asked. It used `explain`'s
   whole-report prompt, so every question got the same health summary. It also
   sees the top statements by total time, so questions about a query id can be

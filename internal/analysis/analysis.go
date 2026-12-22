@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/pgrundev/pgbot/internal/advice"
+	"github.com/pgrundev/pgbot/internal/advisor"
 	"github.com/pgrundev/pgbot/internal/conn"
 	"github.com/pgrundev/pgbot/internal/findings"
 	"github.com/pgrundev/pgbot/internal/model"
@@ -45,6 +46,10 @@ type Evidence struct {
 	// dropped, because the planner has already answered.
 	Validated []advice.Advice
 	Planned   map[int64]bool
+	// Unplanned are the queries the planner could not be asked about, and
+	// PlannerNote says why it was not asked about any.
+	Unplanned   []advisor.Unplanned
+	PlannerNote string
 }
 
 // Analyze computes findings when the snapshot has none yet, then runs the
@@ -85,6 +90,13 @@ func Analyze(ev Evidence, kind string) *Report {
 		add(Plans(ev.Plans), nil)
 	}
 	r.NotChecked = NotChecked(c)
+	if want(advice.AdvisorIndex) {
+		if gap := (advisor.Stats{Unplanned: ev.Unplanned}).NotPlanned(); gap != nil {
+			r.NotChecked = append(r.NotChecked, model.Unchecked{Area: "index planning", Missing: gap.Summary(), Next: gap.Next})
+		} else if ev.Planned == nil {
+			r.Notes = append(r.Notes, "index: "+cmp.Or(ev.PlannerNote, "the planner was not asked, so proposals rest on workload statistics only"))
+		}
+	}
 	rank(r.Advice)
 	return r
 }

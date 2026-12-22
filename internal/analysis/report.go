@@ -187,6 +187,10 @@ func NotChecked(c *model.Context) []model.Unchecked {
 	if i := c.Indexes; i != nil && unavailable(i.Section) {
 		add("indexes", i.Reason, grant)
 	}
+	if n, share := unreadable(c); share >= 0.1 {
+		add("missing indexes", fmt.Sprintf("%d statement(s) that read a lot (%.0f%% of all execution time) are too complex for the statistics check", n, 100*share),
+			"pgbot advise (asks the planner; needs hypopg and SELECT on their tables)")
+	}
 	if l := c.Limits; l != nil && l.ConnectionsUnclassified > 0 {
 		add("connections", fmt.Sprintf("the state of %d other sessions is hidden; they are only counted", l.ConnectionsUnclassified), grant)
 	}

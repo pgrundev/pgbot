@@ -127,7 +127,7 @@ func ForAdvice(a advice.Advice, x Context) string {
 	head(w, a.Title, fmt.Sprintf("PGBot recommendation %s, rule %s, severity %s, confidence %.0f%%.", a.ID, a.Rule, a.Severity, a.Confidence*100), x)
 
 	basis := map[string]string{
-		advice.BasisWorkload: "Basis: collected statistics only. The planner was not asked.",
+		advice.BasisWorkload: "Basis: collected statistics only. The planner has not confirmed it.",
 		advice.BasisPlanner:  "Basis: the planner chose this hypothetically. Costs are estimates; nothing was timed.",
 		advice.BasisMeasured: "Basis: timed on an isolated copy, not in production.",
 	}[a.Basis]
