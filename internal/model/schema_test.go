@@ -7,7 +7,11 @@ import (
 	"testing"
 
 	"github.com/pgrundev/pgbot/internal/advisor"
+	"github.com/pgrundev/pgbot/internal/analysis"
 	"github.com/pgrundev/pgbot/internal/model"
+	"github.com/pgrundev/pgbot/internal/plan"
+	"github.com/pgrundev/pgbot/internal/verifydoc"
+	"github.com/pgrundev/pgbot/internal/workbook"
 )
 
 // repoRoot resolves the repository root from this test's location.
@@ -32,6 +36,12 @@ func TestSchema_matchesModel(t *testing.T) {
 	}{
 		{"pgbot-context-" + model.SchemaVersion + ".json", model.ContextSchema()},
 		{"pgbot-advise-" + advisor.SchemaVersion + ".json", advisor.ReportSchema()},
+		{"pgbot-analyze-input-" + analysis.SchemaVersion + ".json", analysis.InputSchema()},
+		{"pgbot-analysis-" + analysis.SchemaVersion + ".json", analysis.ReportSchema()},
+		{"pgbot-plan-" + plan.DocumentVersion + ".json", plan.Schema()},
+		{"pgbot-workbook-" + workbook.SchemaVersion + ".json", workbook.Schema()},
+		{"pgbot-verify-request-" + verifydoc.RequestVersion + ".json", verifydoc.RequestSchema()},
+		{"pgbot-verify-result-" + verifydoc.ResultVersion + ".json", verifydoc.ResultSchema()},
 	}
 	for _, c := range cases {
 		path := filepath.Join(repoRoot(t), "schema", c.file)

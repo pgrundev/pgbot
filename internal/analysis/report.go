@@ -132,6 +132,13 @@ func ReadInput(r io.Reader) (*Input, Evidence, error) {
 		}
 		ev.Plans = append(ev.Plans, d)
 	}
+	if in.QueryWindows != nil {
+		for _, w := range []*QueryWindow{in.QueryWindows.Baseline, in.QueryWindows.Current} {
+			for i := range w.queries() {
+				w.Queries[i].Text = conn.ScrubQueryText(w.Queries[i].Text)
+			}
+		}
+	}
 	scrub(in.Snapshot)
 	scrub(in.PreviousSnapshot)
 	return &in, ev, nil
@@ -146,6 +153,11 @@ func scrub(c *model.Context) {
 	if c.Queries != nil {
 		for i := range c.Queries.Top {
 			c.Queries.Top[i].Query = conn.ScrubQueryText(c.Queries.Top[i].Query)
+		}
+	}
+	if c.WaitProfile != nil {
+		for i := range c.WaitProfile.ByQuery {
+			c.WaitProfile.ByQuery[i].SampleText = conn.ScrubQueryText(c.WaitProfile.ByQuery[i].SampleText)
 		}
 	}
 	if c.Locks != nil {

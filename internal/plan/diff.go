@@ -67,6 +67,7 @@ func Compare(a, b *Document) *Diff {
 	}
 	add("step", "", strings.Join(sa.steps, ", "), strings.Join(sb.steps, ", "))
 	add("index", "", strings.Join(sa.indexes, ", "), strings.Join(sb.indexes, ", "))
+	add("condition", "", strings.Join(sa.sorts, "; "), strings.Join(sb.sorts, "; "))
 	structural := a.StructureHash != b.StructureHash
 	for _, k := range keys(a.Settings, b.Settings) {
 		add("settings", k, a.Settings[k], b.Settings[k])
@@ -167,6 +168,7 @@ func far(add func(a, o, x, y string), aspect, object string, x, y *float64, unit
 type summary struct {
 	scans, joins map[string][]string
 	steps        []string
+	sorts        []string
 	indexes      []string
 	nodes        map[string][]*DocNode
 }
@@ -190,12 +192,16 @@ func summarize(d *Document) summary {
 			s.joins[k] = append(s.joins[k], n.Type)
 		case n.Type != "Bitmap Index Scan" && n.Type != "BitmapAnd" && n.Type != "BitmapOr" && n.Type != "Hash":
 			s.steps = append(s.steps, strings.TrimSpace(n.Strategy+" "+n.Type))
+			if len(n.SortKey) > 0 {
+				s.sorts = append(s.sorts, "sort by "+strings.Join(n.SortKey, ", "))
+			}
 		}
 		if n.Index != "" && !slices.Contains(s.indexes, n.Index) {
 			s.indexes = append(s.indexes, n.Index)
 		}
 	})
 	sort.Strings(s.steps)
+	sort.Strings(s.sorts)
 	sort.Strings(s.indexes)
 	for _, m := range []map[string][]string{s.scans, s.joins} {
 		for _, v := range m {
