@@ -321,7 +321,12 @@ func (s *Sampler) cut(end time.Time) {
 		return
 	}
 	loads, covered := s.load.Cut(end)
-	covered = min(covered, wall)
+	if covered > wall { // the source clock was set back: some of this time was seen twice
+		for i := range loads {
+			loads[i].Seconds *= wall / covered
+		}
+		covered = wall
+	}
 	defer s.resetBatch()
 	if !s.known {
 		return // the source has never been reached: there is nothing to attribute this to
