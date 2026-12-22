@@ -8,7 +8,7 @@
   "input": {
    "analyze_schema_version": "1.0.0",
    "previous_snapshot": {
-    "schema_version": "1.7.0",
+    "schema_version": "1.8.0",
     "collected_at": "2026-01-15T11:00:00Z",
     "fingerprint": "scenario00000001",
     "server": {
@@ -268,7 +268,7 @@
     "findings": null
    },
    "snapshot": {
-    "schema_version": "1.7.0",
+    "schema_version": "1.8.0",
     "collected_at": "2026-01-15T12:00:00Z",
     "fingerprint": "scenario00000001",
     "server": {
@@ -530,7 +530,7 @@
   }
  },
  "result": {
-  "analysis_schema_version": "1.0.0",
+  "analysis_schema_version": "1.1.0",
   "kind": "all",
   "collected_at": "2026-01-15T12:00:00Z",
   "target": {
@@ -542,6 +542,7 @@
    {
     "id": "deadlocks",
     "object": "db:shop",
+    "category": "locks",
     "severity": "warn",
     "title": "240 deadlock(s) since the previous run",
     "detail": "PostgreSQL broke each one by cancelling a transaction, so an application got an error (SQLSTATE 40P01) and lost that work. Two code paths lock the same rows in a different order.",
@@ -558,6 +559,57 @@
     "confidence": 0.95
    }
   ],
+  "health_score": {
+   "score": 97,
+   "state": "healthy",
+   "completeness": "complete",
+   "coverage": 1,
+   "categories": [
+    {
+     "category": "queries",
+     "score": 100,
+     "state": "healthy",
+     "weight": 0.3
+    },
+    {
+     "category": "connections",
+     "score": 100,
+     "state": "healthy",
+     "weight": 0.2
+    },
+    {
+     "category": "locks",
+     "score": 97,
+     "state": "healthy",
+     "weight": 0.15,
+     "findings": [
+      "deadlocks"
+     ]
+    },
+    {
+     "category": "tables",
+     "score": 100,
+     "state": "healthy",
+     "weight": 0.15
+    },
+    {
+     "category": "indexes",
+     "score": 100,
+     "state": "healthy",
+     "weight": 0.1
+    },
+    {
+     "category": "replication",
+     "score": 100,
+     "state": "healthy",
+     "weight": 0.1
+    }
+   ]
+  },
+  "outlook": {
+   "xid_share": 0.0279,
+   "mxid_share": 0.0005
+  },
   "advice": [],
   "query_comparison": {
    "source": "inspect_runs",

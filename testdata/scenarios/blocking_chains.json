@@ -8,7 +8,7 @@
   "input": {
    "analyze_schema_version": "1.0.0",
    "snapshot": {
-    "schema_version": "1.7.0",
+    "schema_version": "1.8.0",
     "collected_at": "2026-01-15T12:00:00Z",
     "fingerprint": "scenario00000001",
     "server": {
@@ -299,7 +299,7 @@
   }
  },
  "result": {
-  "analysis_schema_version": "1.0.0",
+  "analysis_schema_version": "1.1.0",
   "kind": "all",
   "collected_at": "2026-01-15T12:00:00Z",
   "target": {
@@ -310,6 +310,7 @@
   "findings": [
    {
     "id": "blocking_chains",
+    "category": "locks",
     "severity": "critical",
     "title": "2 session(s) blocked on locks right now",
     "detail": "One or more sessions are waiting on locks held by others. Sustained blocking stalls throughput and can cascade.",
@@ -329,6 +330,7 @@
    },
    {
     "id": "idle_in_transaction",
+    "category": "locks",
     "severity": "warn",
     "title": "1 session(s) idle in transaction",
     "detail": "Idle-in-transaction sessions hold locks and pin the xmin horizon, blocking vacuum. Long-lived ones are a common source of bloat and lock waits.",
@@ -343,6 +345,7 @@
    },
    {
     "id": "long_running_transaction",
+    "category": "locks",
     "severity": "warn",
     "title": "Longest transaction open 420s",
     "detail": "A long-running transaction holds back the xmin horizon so autovacuum can't remove dead rows created since it started.",
@@ -356,6 +359,59 @@
     "confidence": 0.8
    }
   ],
+  "health_score": {
+   "score": 84,
+   "state": "critical",
+   "completeness": "complete",
+   "coverage": 1,
+   "categories": [
+    {
+     "category": "queries",
+     "score": 100,
+     "state": "healthy",
+     "weight": 0.3
+    },
+    {
+     "category": "connections",
+     "score": 100,
+     "state": "healthy",
+     "weight": 0.2
+    },
+    {
+     "category": "locks",
+     "score": 84,
+     "state": "critical",
+     "weight": 0.15,
+     "findings": [
+      "blocking_chains",
+      "idle_in_transaction",
+      "long_running_transaction"
+     ]
+    },
+    {
+     "category": "tables",
+     "score": 100,
+     "state": "healthy",
+     "weight": 0.15
+    },
+    {
+     "category": "indexes",
+     "score": 100,
+     "state": "healthy",
+     "weight": 0.1
+    },
+    {
+     "category": "replication",
+     "score": 100,
+     "state": "healthy",
+     "weight": 0.1
+    }
+   ]
+  },
+  "outlook": {
+   "xid_share": 0.0279,
+   "mxid_share": 0.0005
+  },
   "advice": [],
   "query_comparison": {
    "unavailable": "no earlier run to compare with; run pgbot inspect again later",

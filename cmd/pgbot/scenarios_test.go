@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"flag"
+	"fmt"
 	"math"
 	"os"
 	"path/filepath"
@@ -38,6 +39,26 @@ type scenario struct {
 	want []string
 	// only: nothing but want may be reported.
 	only bool
+}
+
+// scenarioGrades are worked out by hand: 100, less 10 for a critical finding, 3 for a
+// warning and 1 for a note; critical while a critical finding is open; never above
+// good while something could not be read. Advice alone costs nothing.
+var scenarioGrades = map[string]string{
+	"healthy_database":      "100 healthy complete",
+	"slow_queries":          "100 healthy complete", // only advice
+	"query_regressions":     "100 healthy complete", // only advice
+	"missing_indexes":       "94 healthy complete",
+	"high_connection_usage": "90 critical complete",
+	"blocking_chains":       "84 critical complete",
+	"deadlocks":             "97 healthy complete",
+	"replication_lag":       "80 critical complete",
+	"autovacuum_problems":   "84 critical complete",
+	"transaction_id_age":    "90 critical complete",
+	"temporary_file_spills": "97 healthy complete",
+	"excessive_wal":         "97 healthy complete",
+	"missing_permissions":   "100 good partial",
+	"insufficient_history":  "100 healthy complete",
 }
 
 var scenarioTime = time.Date(2026, 1, 15, 12, 0, 0, 0, time.UTC)
@@ -242,7 +263,8 @@ func TestScenarios(t *testing.T) {
 func (s scenario) check(t *testing.T) {
 	var r struct {
 		Findings             []model.Finding
-		NotChecked           []model.Unchecked `json:"not_checked"`
+		NotChecked           []model.Unchecked  `json:"not_checked"`
+		Health               *model.HealthScore `json:"health_score"`
 		Advice               []struct{ Rule, Severity string }
 		Verdict, Performance string
 	}
@@ -272,6 +294,19 @@ func (s scenario) check(t *testing.T) {
 		t.Errorf("only %s was expected: %s", s.want, got)
 	}
 	t.Log(got)
+	if s.Request.Kind != "analysis" {
+		return
+	}
+	if r.Health == nil || r.Health.Score == nil {
+		t.Fatalf("no score: %+v", r.Health)
+	}
+	h := r.Health
+	if grade := fmt.Sprintf("%d %s %s", *h.Score, h.State, h.Completeness); grade != scenarioGrades[s.Name] {
+		t.Errorf("graded %q, want %q", grade, scenarioGrades[s.Name])
+	}
+	if (h.Completeness == "complete") != (len(h.Gaps) == 0) {
+		t.Errorf("%s with the gaps %q", h.Completeness, h.Gaps)
+	}
 }
 
 // interfaces asks the same question in every other way there is.
