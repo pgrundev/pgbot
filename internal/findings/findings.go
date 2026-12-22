@@ -53,6 +53,15 @@ const (
 	// Sequence exhaustion (position within effective bounds in increment direction).
 	seqExhaustionWarn = 0.80
 	seqExhaustionCrit = 0.90
+	// The same by date, at the rate the history shows. A few days of a bulk load can
+	// look like a date close by, so a date alone is critical only past half the range.
+	seqDaysWarn     = 180
+	seqDaysCrit     = 30
+	seqDaysCritUsed = 0.50
+
+	// Idle connections of one application: worth a note from this share of the slots.
+	idleConnectionsMin   = 20
+	idleConnectionsShare = 0.30
 
 	// WAL archiving: pg_wal size at which broken archiving becomes a compound
 	// disk-fill emergency (unarchived WAL can't be recycled).
@@ -123,6 +132,7 @@ var knownIDs = map[string]bool{
 	"full_page_writes_off": true, "autovacuum_off": true, "random_page_cost_high": true,
 	"work_mem_overcommit": true, "statement_timeout_unset": true, "io_timing_off": true,
 	"high_rollback_ratio": true, "pg_stat_statements_missing": true,
+	"connections_growing": true, "idle_connections_high": true,
 	"stale_stats_window": true, "deadlocks": true, "replica_behind": true, "subscription_errors": true,
 	"pgaudit_silent": true, "pgaudit_logs_parameters": true, "pgaudit_double_logging": true,
 	// B2 meta-findings (the suppression system reporting on itself).
@@ -180,6 +190,8 @@ func ComputeWithTunables(c *model.Context, tun Tunables) []model.Finding {
 	idleInTransaction(c, add)
 	longRunningXact(c, add)
 	connectionSaturation(c, add)
+	connectionsGrowing(c, add)
+	idleConnections(c, add)
 	txidWraparound(c, add)
 	mxidWraparound(c, add)
 	sequenceExhaustion(c, add)
@@ -208,6 +220,10 @@ func ComputeWithTunables(c *model.Context, tun Tunables) []model.Finding {
 	missingPgss(c, add)
 	pgssEntriesEvicted(c, add)
 	staleStatsWindow(c, add)
+
+	for i := range f {
+		f[i].Category = Category(f[i].ID)
+	}
 
 	// T9 ordering: risk (time-to-incident) is pinned to the top — a wraparound or
 	// an invalid index outranks any storage or latency win. Within that, sort by
@@ -1253,16 +1269,28 @@ func sequenceExhaustion(c *model.Context, add func(model.Finding)) {
 	if c.Sequences == nil || len(c.Sequences.Items) == 0 {
 		return
 	}
+	left := map[string]model.SequenceOutlook{}
+	if c.Outlook != nil {
+		for _, o := range c.Outlook.Sequences {
+			left[o.Sequence] = o
+		}
+	}
 	var ev, objs []string
 	var worst float64
+	soonest := math.Inf(1)
+	sev := model.SeverityWarn
 	hasDirectionalMetadata := false
 	for _, s := range c.Sequences.Items {
 		legacy := s.Increment == 0
 		if !legacy && s.Cycle && !s.ColumnLimited {
 			continue
 		}
-		if s.PctUsed < seqExhaustionWarn {
+		o, dated := left[s.Schema+"."+s.Name]
+		if s.PctUsed < seqExhaustionWarn && !(dated && o.DaysLeft < seqDaysWarn) {
 			continue
+		}
+		if s.PctUsed >= seqExhaustionCrit || dated && o.DaysLeft < seqDaysCrit && s.PctUsed >= seqDaysCritUsed {
+			sev = model.SeverityCritical
 		}
 		if s.PctUsed > worst {
 			worst = s.PctUsed
@@ -1286,14 +1314,14 @@ func sequenceExhaustion(c *model.Context, add func(model.Finding)) {
 			ev = append(ev, fmt.Sprintf("%s.%s%s: %.0f%% through effective range (%s toward %s %s%s)",
 				s.Schema, s.Name, owned, s.PctUsed*100, human(s.LastValue), boundName, human(bound), qualifier))
 		}
+		if dated {
+			soonest = min(soonest, o.DaysLeft)
+			ev[len(ev)-1] += fmt.Sprintf(", runs out in about %.0f days at %s a day (measured over %.0f days)", o.DaysLeft, human(int64(o.ValuesPerDay)), o.BasisDays)
+		}
 		objs = append(objs, s.Schema+"."+s.Name)
 	}
 	if len(ev) == 0 {
 		return
-	}
-	sev := model.SeverityWarn
-	if worst >= seqExhaustionCrit {
-		sev = model.SeverityCritical
 	}
 	detail := "A sequence at its ceiling raises an error on the next nextval() — a write outage for anything that inserts. An int4 identity/serial column wraps at 2.1 billion even when the sequence's own max_value is higher."
 	remediation := "Migrate the owning column to bigint (ALTER TABLE … ALTER COLUMN … TYPE bigint — plan for the table rewrite). If the column is already bigint, exhaustion is astronomically far off."
@@ -1305,14 +1333,19 @@ func sequenceExhaustion(c *model.Context, add func(model.Finding)) {
 		basis = "direction-aware position within effective sequence and owning-column bounds"
 		estimate = fmt.Sprintf("%.0f%% through effective range", worst*100)
 	}
+	title, urgency := fmt.Sprintf("%d sequence(s) near exhaustion (worst %.0f%%)", len(ev), worst*100), worst*100
+	if soonest < seqDaysWarn {
+		title = fmt.Sprintf("%d sequence(s) near exhaustion (worst %.0f%%, the first in about %.0f days)", len(ev), worst*100, soonest)
+		urgency = max(urgency, 100-soonest/seqDaysWarn*50)
+	}
 	add(model.Finding{
 		ID: "sequence_exhaustion", Severity: sev,
-		Title:       fmt.Sprintf("%d sequence(s) near exhaustion (worst %.0f%%)", len(ev), worst*100),
+		Title:       title,
 		Detail:      detail,
 		Evidence:    ev,
 		Objects:     objs,
 		Remediation: remediation,
-		Impact:      impact(model.DimRisk, worst*100, estimate, basis),
+		Impact:      impact(model.DimRisk, urgency, estimate, basis),
 		Confidence:  0.9,
 		Safety: safety(precondition("narrow_column.table_rewrite", model.ActionAlterColumnType,
 			"ALTER ... TYPE bigint rewrites the whole table under an ACCESS EXCLUSIVE lock.",
@@ -2069,7 +2102,10 @@ func replicationSlotRisk(c *model.Context, add func(model.Finding)) {
 		if s.Active && !lost {
 			continue
 		}
-		if !lost && s.RetainedBytes < slotRetainWarnBytes {
+		// unreserved: PostgreSQL may remove WAL this slot needs at the next checkpoint,
+		// however little it is.
+		losing := s.WALStatus == "unreserved"
+		if !lost && !losing && s.RetainedBytes < slotRetainWarnBytes {
 			continue
 		}
 		sev := model.SeverityWarn
@@ -2080,6 +2116,10 @@ func replicationSlotRisk(c *model.Context, add func(model.Finding)) {
 			sev = model.SeverityCritical
 			score = 92
 			note = "wal_status=lost — required WAL has already been removed"
+		case losing:
+			sev = model.SeverityCritical
+			score = 88
+			note = "inactive, and past max_slot_wal_keep_size: the next checkpoint can remove WAL its consumer still needs"
 		case s.RetainedBytes >= slotRetainCritBytes:
 			sev = model.SeverityCritical
 			score = 85

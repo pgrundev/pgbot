@@ -3,7 +3,7 @@
 All notable changes to pgbot are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/), and the project aims for
 [Semantic Versioning](https://semver.org/). The `--json` contract is versioned
-separately by `model.SchemaVersion` (currently 1.7.0).
+separately by `model.SchemaVersion` (currently 1.8.0).
 
 ## [Unreleased]
 
@@ -35,7 +35,54 @@ or the base report. The new failures are real.
   `row_keys`: those rows are compared by count per object, and stderr says so. Write
   the base report again to compare exactly.
 
+### Health score
+- `inspect --json`, `analyze`, `advise --kind … --json`, MCP `inspect`, the terminal, the
+  HTML report and `monitor` show one `health_score`: the score, a state in words, what
+  could not be seen, and six categories with the findings that cost points. `--json` →
+  **1.8.0**, the analysis documents → **1.1.0** (additive).
+- The formula is the old one (10 / 3 / 1 per critical, warning and note) with one change:
+  a warning with a confidence under 0.5 costs 1 instead of 3, so some scores rise by 2.
+- An open critical finding makes the state `critical` at any score. Without the
+  database's counters and sessions there is no score any more ("not graded"), where an
+  empty report used to read 100/100.
+- Under `--all-databases` a database's score counts the cluster-wide findings that are
+  listed only once, so it is the same as when the database is inspected alone.
+
+### Added
+- `outlook` in `--json`: days until a sequence runs out, database size in 30 and 90 days,
+  connections that only rise, and the used share of the transaction-id limits, from
+  earlier runs in the local store or from `history` in the input of `analyze`.
+- `sequence_exhaustion` also counts the date: a warning under 180 days, critical under 30
+  days once half the range is used.
+- `replication_slot_inactive` is critical when `wal_status` is `unreserved`.
+- New notes `connections_growing` and `idle_connections_high`.
+- Every finding names its `category`.
+- `analyze` keeps the suppressions marked in the snapshot.
+- `pgbot evaluate` has the kind `history`: a program that keeps collected batches in a
+  store of its own sends grouped rows and gets the sections of `pgbot history` back. The
+  request is described in `docs/evaluate.md`, the defaults in `--describe`.
+- `pgbot history --json` (schema 1.1.0) says when a statement ran inside a function
+  (`top_level`), which plan a statement had before its shape changed
+  (`previous_plan_id`), and gives each gap and missing comparison a `code`.
+
+### Changed in `pgbot history`
+- `calls` and `total_ms` are null in `--json`, no longer 0, for a statement without
+  `pg_stat_statements` counters; `mean_ms` is then null, no longer left out.
+  `hidden_housekeeping` and `seconds_by_class` are always there.
+- A statement that ran both by itself and inside a function is two rows. The time inside
+  functions is part of the caller's and no longer counts twice in `total_ms` and in what
+  is not listed.
+- Time in the future is not a gap, and an open bucket is measured up to now only.
+- A gap before the first batch says that collection had not started.
+- Where only hours are kept, the period ends on a whole hour, like the one it is compared
+  with. It used to be compared with hours cut in half.
+- The load chart uses finer steps (up to 120 points) for periods above two hours.
+- With `--category`, hidden events that name no database are counted for that category.
+- The collector counts as running for 3 minutes after its last batch, not 2.5.
+
 ### Fixed
+- The "checked" line of `inspect` no longer lists a subsystem the role could not read, or
+  deadlocks when the server counted some and no earlier run says when.
 - The periodic inspection inside the batches of `monitor run` (`--push`, `--ndjson`, the
   spool and `history.db`) held role names, application names, standby addresses, constants
   of index and constraint definitions, and setting values such as `primary_conninfo`. They
@@ -134,6 +181,8 @@ or the base report. The new failures are real.
   default thresholds. See `docs/evaluate.md`; `testdata/scenarios` holds shared examples.
 - The verdict on a tested change (kind `verify`) is now decided here, from the timings and
   checks a runner recorded, so any runner reaches the same one.
+- `scripts/oss-only.sh` shows that pgbot alone, on a network without a way out, answers every
+  diagnostic question.
 - `pgbot monitor run --connect-socket PATH` connects through a local forwarder
   while TLS keeps checking the real host; `--status-file PATH` reports the
   collector's state from the start, also when the database was never reached;

@@ -393,11 +393,14 @@ func (p *historyPrinter) queries(q *history.Queries) {
 			text = string(r[:99]) + "…"
 		}
 		calls := "calls -"
-		if x.Calls > 0 {
-			calls = fmt.Sprintf("%d calls · mean %s ms %s", x.Calls, num(x.MeanMS, "%.2f"), change(x.MeanMS, x.PreviousMeanMS))
+		if x.Calls != nil {
+			calls = fmt.Sprintf("%d calls · mean %s ms %s", *x.Calls, num(x.MeanMS, "%.2f"), change(x.MeanMS, x.PreviousMeanMS))
 			if x.Partial {
 				calls += " (at least)"
 			}
+		}
+		if !x.TopLevel {
+			calls += " · inside a function"
 		}
 		p.f("  %s  %s\n    %s\n", p.st.Dim(x.QueryID), text, strings.TrimSpace(fmt.Sprintf("load %.1fs (%.0f%%) · %s", x.LoadSeconds, x.LoadShare*100, calls)))
 	}

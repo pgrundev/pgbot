@@ -8,6 +8,7 @@ import (
 	"sort"
 	"time"
 
+	"github.com/pgrundev/pgbot/internal/health"
 	"github.com/pgrundev/pgbot/internal/model"
 )
 
@@ -31,7 +32,7 @@ type RunRecord struct {
 	Fingerprint string         `json:"fingerprint"`
 	Database    string         `json:"database"`
 	Version     string         `json:"version,omitempty"`
-	Score       int            `json:"score"`
+	Score       *int           `json:"score"`                // the inspection's health score; null when it could not be graded
 	Incomplete  []string       `json:"incomplete,omitempty"` // why the data is partial; empty = complete
 	Findings    []FindingState `json:"findings"`             // active (unsuppressed) warn + critical only
 	Notes       int            `json:"notes"`                // count of active info findings
@@ -116,13 +117,13 @@ func (s *State) log(at time.Time, kind, text string) {
 // Snapshot reduces an inspected Context to what the monitor keeps. Suppressed
 // findings (.pgbot.toml [[ignore]]) and --fail-on-new preexisting ones are
 // excluded, exactly as they are excluded from inspect's exit code.
-func Snapshot(c *model.Context, score int, incomplete []string) *RunRecord {
+func Snapshot(c *model.Context, incomplete []string) *RunRecord {
 	r := &RunRecord{
 		At:          c.CollectedAt,
 		Fingerprint: c.Fingerprint,
 		Database:    c.Server.Database,
 		Version:     PGVersion(c.Server.VersionNum),
-		Score:       score,
+		Score:       health.Of(c).Score,
 		Incomplete:  incomplete,
 		Findings:    []FindingState{},
 	}
@@ -200,6 +201,9 @@ func sortFindings(fs []FindingState) {
 		return fs[i].Key() < fs[j].Key()
 	})
 }
+
+// ScoreText is the score as people read it.
+func (r *RunRecord) ScoreText() string { return health.Text(&model.HealthScore{Score: r.Score}) }
 
 // Counts returns (critical, warn) among active findings.
 func (r *RunRecord) Counts() (crit, warn int) {

@@ -140,6 +140,50 @@ func (s *Store) SameHourYesterday(fingerprint string, now time.Time) (*Snapshot,
 		ORDER BY abs(collected_at - ?) ASC LIMIT 1`, fingerprint, lo, hi, target)
 }
 
+// pastWindow is how far back Past looks: long enough for a size trend, short
+// enough to follow a change of course.
+const pastWindow = 30 * 24 * time.Hour
+
+// Past returns what earlier runs measured before now, for internal/outlook.
+func (s *Store) Past(fingerprint string, now time.Time) (*model.Past, error) {
+	rows, err := s.db.Query(`SELECT collected_at, db_size_bytes, connections FROM snapshots
+		WHERE fingerprint = ? AND collected_at < ? AND collected_at >= ? ORDER BY collected_at`,
+		fingerprint, now.Unix(), now.Add(-pastWindow).Unix())
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	p := &model.Past{}
+	for rows.Next() {
+		var at int64
+		var size, connections sql.NullFloat64
+		if err := rows.Scan(&at, &size, &connections); err != nil {
+			return nil, err
+		}
+		t := time.Unix(at, 0).UTC()
+		if size.Valid {
+			p.DatabaseBytes = append(p.DatabaseBytes, model.Point{At: t, Value: size.Float64})
+		}
+		if connections.Valid {
+			p.Connections = append(p.Connections, model.Point{At: t, Value: connections.Float64})
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	// Sequence positions are only in the full document. The newest run that is a
+	// day old gives the current rate.
+	old, err := s.Previous(fingerprint, now, 24*time.Hour)
+	if err != nil || old == nil || old.Context.Sequences == nil || now.Sub(old.CollectedAt) > pastWindow {
+		return p, err
+	}
+	p.Sequences = map[string][]model.Point{}
+	for _, q := range old.Context.Sequences.Items {
+		p.Sequences[q.Schema+"."+q.Name] = []model.Point{{At: old.CollectedAt, Value: float64(q.LastValue)}}
+	}
+	return p, nil
+}
+
 // Trend returns up to n recent scalar values of one metric for sparklines,
 // oldest-first.
 func (s *Store) Trend(fingerprint, column string, n int) ([]float64, error) {

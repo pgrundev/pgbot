@@ -1,0 +1,1381 @@
+{
+ "name": "history_too_short",
+ "summary": "Collection began half an hour ago: the time before it is not idle time, and nothing is compared.",
+ "request": {
+  "evaluate_schema_version": "1.0.0",
+  "id": "history_too_short",
+  "kind": "history",
+  "input": {
+   "now": "2026-01-15T12:00:00Z",
+   "requested": {
+    "from": "2026-01-15T11:00:00Z",
+    "to": "2026-01-15T12:00:00Z"
+   },
+   "kept": {
+    "started_at": "2026-01-15T11:30:00Z",
+    "last_end": "2026-01-15T12:00:00Z"
+   },
+   "observed": {
+    "rows": [
+     {
+      "at": "2026-01-15T11:30:00Z",
+      "covered": 60,
+      "polls": 6,
+      "failed": 0,
+      "missed": 0,
+      "dropped": 0,
+      "reason": ""
+     },
+     {
+      "at": "2026-01-15T11:31:00Z",
+      "covered": 60,
+      "polls": 6,
+      "failed": 0,
+      "missed": 0,
+      "dropped": 0,
+      "reason": ""
+     },
+     {
+      "at": "2026-01-15T11:32:00Z",
+      "covered": 60,
+      "polls": 6,
+      "failed": 0,
+      "missed": 0,
+      "dropped": 0,
+      "reason": ""
+     },
+     {
+      "at": "2026-01-15T11:33:00Z",
+      "covered": 60,
+      "polls": 6,
+      "failed": 0,
+      "missed": 0,
+      "dropped": 0,
+      "reason": ""
+     },
+     {
+      "at": "2026-01-15T11:34:00Z",
+      "covered": 60,
+      "polls": 6,
+      "failed": 0,
+      "missed": 0,
+      "dropped": 0,
+      "reason": ""
+     },
+     {
+      "at": "2026-01-15T11:35:00Z",
+      "covered": 60,
+      "polls": 6,
+      "failed": 0,
+      "missed": 0,
+      "dropped": 0,
+      "reason": ""
+     },
+     {
+      "at": "2026-01-15T11:36:00Z",
+      "covered": 60,
+      "polls": 6,
+      "failed": 0,
+      "missed": 0,
+      "dropped": 0,
+      "reason": ""
+     },
+     {
+      "at": "2026-01-15T11:37:00Z",
+      "covered": 60,
+      "polls": 6,
+      "failed": 0,
+      "missed": 0,
+      "dropped": 0,
+      "reason": ""
+     },
+     {
+      "at": "2026-01-15T11:38:00Z",
+      "covered": 60,
+      "polls": 6,
+      "failed": 0,
+      "missed": 0,
+      "dropped": 0,
+      "reason": ""
+     },
+     {
+      "at": "2026-01-15T11:39:00Z",
+      "covered": 60,
+      "polls": 6,
+      "failed": 0,
+      "missed": 0,
+      "dropped": 0,
+      "reason": ""
+     },
+     {
+      "at": "2026-01-15T11:40:00Z",
+      "covered": 60,
+      "polls": 6,
+      "failed": 0,
+      "missed": 0,
+      "dropped": 0,
+      "reason": ""
+     },
+     {
+      "at": "2026-01-15T11:41:00Z",
+      "covered": 60,
+      "polls": 6,
+      "failed": 0,
+      "missed": 0,
+      "dropped": 0,
+      "reason": ""
+     },
+     {
+      "at": "2026-01-15T11:42:00Z",
+      "covered": 60,
+      "polls": 6,
+      "failed": 0,
+      "missed": 0,
+      "dropped": 0,
+      "reason": ""
+     },
+     {
+      "at": "2026-01-15T11:43:00Z",
+      "covered": 60,
+      "polls": 6,
+      "failed": 0,
+      "missed": 0,
+      "dropped": 0,
+      "reason": ""
+     },
+     {
+      "at": "2026-01-15T11:44:00Z",
+      "covered": 60,
+      "polls": 6,
+      "failed": 0,
+      "missed": 0,
+      "dropped": 0,
+      "reason": ""
+     },
+     {
+      "at": "2026-01-15T11:45:00Z",
+      "covered": 60,
+      "polls": 6,
+      "failed": 0,
+      "missed": 0,
+      "dropped": 0,
+      "reason": ""
+     },
+     {
+      "at": "2026-01-15T11:46:00Z",
+      "covered": 60,
+      "polls": 6,
+      "failed": 0,
+      "missed": 0,
+      "dropped": 0,
+      "reason": ""
+     },
+     {
+      "at": "2026-01-15T11:47:00Z",
+      "covered": 60,
+      "polls": 6,
+      "failed": 0,
+      "missed": 0,
+      "dropped": 0,
+      "reason": ""
+     },
+     {
+      "at": "2026-01-15T11:48:00Z",
+      "covered": 60,
+      "polls": 6,
+      "failed": 0,
+      "missed": 0,
+      "dropped": 0,
+      "reason": ""
+     },
+     {
+      "at": "2026-01-15T11:49:00Z",
+      "covered": 60,
+      "polls": 6,
+      "failed": 0,
+      "missed": 0,
+      "dropped": 0,
+      "reason": ""
+     },
+     {
+      "at": "2026-01-15T11:50:00Z",
+      "covered": 60,
+      "polls": 6,
+      "failed": 0,
+      "missed": 0,
+      "dropped": 0,
+      "reason": ""
+     },
+     {
+      "at": "2026-01-15T11:51:00Z",
+      "covered": 60,
+      "polls": 6,
+      "failed": 0,
+      "missed": 0,
+      "dropped": 0,
+      "reason": ""
+     },
+     {
+      "at": "2026-01-15T11:52:00Z",
+      "covered": 60,
+      "polls": 6,
+      "failed": 0,
+      "missed": 0,
+      "dropped": 0,
+      "reason": ""
+     },
+     {
+      "at": "2026-01-15T11:53:00Z",
+      "covered": 60,
+      "polls": 6,
+      "failed": 0,
+      "missed": 0,
+      "dropped": 0,
+      "reason": ""
+     },
+     {
+      "at": "2026-01-15T11:54:00Z",
+      "covered": 60,
+      "polls": 6,
+      "failed": 0,
+      "missed": 0,
+      "dropped": 0,
+      "reason": ""
+     },
+     {
+      "at": "2026-01-15T11:55:00Z",
+      "covered": 60,
+      "polls": 6,
+      "failed": 0,
+      "missed": 0,
+      "dropped": 0,
+      "reason": ""
+     },
+     {
+      "at": "2026-01-15T11:56:00Z",
+      "covered": 60,
+      "polls": 6,
+      "failed": 0,
+      "missed": 0,
+      "dropped": 0,
+      "reason": ""
+     },
+     {
+      "at": "2026-01-15T11:57:00Z",
+      "covered": 60,
+      "polls": 6,
+      "failed": 0,
+      "missed": 0,
+      "dropped": 0,
+      "reason": ""
+     },
+     {
+      "at": "2026-01-15T11:58:00Z",
+      "covered": 60,
+      "polls": 6,
+      "failed": 0,
+      "missed": 0,
+      "dropped": 0,
+      "reason": ""
+     },
+     {
+      "at": "2026-01-15T11:59:00Z",
+      "covered": 60,
+      "polls": 6,
+      "failed": 0,
+      "missed": 0,
+      "dropped": 0,
+      "reason": ""
+     }
+    ]
+   },
+   "load": {
+    "rows": [
+     {
+      "step": 30,
+      "wait_class": "IO",
+      "wait_event": "",
+      "query_id": "",
+      "seconds": 100
+     },
+     {
+      "step": 30,
+      "wait_class": "none",
+      "wait_event": "",
+      "query_id": "",
+      "seconds": 20
+     },
+     {
+      "step": 31,
+      "wait_class": "IO",
+      "wait_event": "",
+      "query_id": "",
+      "seconds": 100
+     },
+     {
+      "step": 31,
+      "wait_class": "none",
+      "wait_event": "",
+      "query_id": "",
+      "seconds": 20
+     },
+     {
+      "step": 32,
+      "wait_class": "IO",
+      "wait_event": "",
+      "query_id": "",
+      "seconds": 100
+     },
+     {
+      "step": 32,
+      "wait_class": "none",
+      "wait_event": "",
+      "query_id": "",
+      "seconds": 20
+     },
+     {
+      "step": 33,
+      "wait_class": "IO",
+      "wait_event": "",
+      "query_id": "",
+      "seconds": 100
+     },
+     {
+      "step": 33,
+      "wait_class": "none",
+      "wait_event": "",
+      "query_id": "",
+      "seconds": 20
+     },
+     {
+      "step": 34,
+      "wait_class": "IO",
+      "wait_event": "",
+      "query_id": "",
+      "seconds": 100
+     },
+     {
+      "step": 34,
+      "wait_class": "none",
+      "wait_event": "",
+      "query_id": "",
+      "seconds": 20
+     },
+     {
+      "step": 35,
+      "wait_class": "IO",
+      "wait_event": "",
+      "query_id": "",
+      "seconds": 100
+     },
+     {
+      "step": 35,
+      "wait_class": "none",
+      "wait_event": "",
+      "query_id": "",
+      "seconds": 20
+     },
+     {
+      "step": 36,
+      "wait_class": "IO",
+      "wait_event": "",
+      "query_id": "",
+      "seconds": 100
+     },
+     {
+      "step": 36,
+      "wait_class": "none",
+      "wait_event": "",
+      "query_id": "",
+      "seconds": 20
+     },
+     {
+      "step": 37,
+      "wait_class": "IO",
+      "wait_event": "",
+      "query_id": "",
+      "seconds": 100
+     },
+     {
+      "step": 37,
+      "wait_class": "none",
+      "wait_event": "",
+      "query_id": "",
+      "seconds": 20
+     },
+     {
+      "step": 38,
+      "wait_class": "IO",
+      "wait_event": "",
+      "query_id": "",
+      "seconds": 100
+     },
+     {
+      "step": 38,
+      "wait_class": "none",
+      "wait_event": "",
+      "query_id": "",
+      "seconds": 20
+     },
+     {
+      "step": 39,
+      "wait_class": "IO",
+      "wait_event": "",
+      "query_id": "",
+      "seconds": 100
+     },
+     {
+      "step": 39,
+      "wait_class": "none",
+      "wait_event": "",
+      "query_id": "",
+      "seconds": 20
+     },
+     {
+      "step": 40,
+      "wait_class": "IO",
+      "wait_event": "",
+      "query_id": "",
+      "seconds": 100
+     },
+     {
+      "step": 40,
+      "wait_class": "none",
+      "wait_event": "",
+      "query_id": "",
+      "seconds": 20
+     },
+     {
+      "step": 41,
+      "wait_class": "IO",
+      "wait_event": "",
+      "query_id": "",
+      "seconds": 100
+     },
+     {
+      "step": 41,
+      "wait_class": "none",
+      "wait_event": "",
+      "query_id": "",
+      "seconds": 20
+     },
+     {
+      "step": 42,
+      "wait_class": "IO",
+      "wait_event": "",
+      "query_id": "",
+      "seconds": 100
+     },
+     {
+      "step": 42,
+      "wait_class": "none",
+      "wait_event": "",
+      "query_id": "",
+      "seconds": 20
+     },
+     {
+      "step": 43,
+      "wait_class": "IO",
+      "wait_event": "",
+      "query_id": "",
+      "seconds": 100
+     },
+     {
+      "step": 43,
+      "wait_class": "none",
+      "wait_event": "",
+      "query_id": "",
+      "seconds": 20
+     },
+     {
+      "step": 44,
+      "wait_class": "IO",
+      "wait_event": "",
+      "query_id": "",
+      "seconds": 100
+     },
+     {
+      "step": 44,
+      "wait_class": "none",
+      "wait_event": "",
+      "query_id": "",
+      "seconds": 20
+     },
+     {
+      "step": 45,
+      "wait_class": "IO",
+      "wait_event": "",
+      "query_id": "",
+      "seconds": 100
+     },
+     {
+      "step": 45,
+      "wait_class": "none",
+      "wait_event": "",
+      "query_id": "",
+      "seconds": 20
+     },
+     {
+      "step": 46,
+      "wait_class": "IO",
+      "wait_event": "",
+      "query_id": "",
+      "seconds": 100
+     },
+     {
+      "step": 46,
+      "wait_class": "none",
+      "wait_event": "",
+      "query_id": "",
+      "seconds": 20
+     },
+     {
+      "step": 47,
+      "wait_class": "IO",
+      "wait_event": "",
+      "query_id": "",
+      "seconds": 100
+     },
+     {
+      "step": 47,
+      "wait_class": "none",
+      "wait_event": "",
+      "query_id": "",
+      "seconds": 20
+     },
+     {
+      "step": 48,
+      "wait_class": "IO",
+      "wait_event": "",
+      "query_id": "",
+      "seconds": 100
+     },
+     {
+      "step": 48,
+      "wait_class": "none",
+      "wait_event": "",
+      "query_id": "",
+      "seconds": 20
+     },
+     {
+      "step": 49,
+      "wait_class": "IO",
+      "wait_event": "",
+      "query_id": "",
+      "seconds": 100
+     },
+     {
+      "step": 49,
+      "wait_class": "none",
+      "wait_event": "",
+      "query_id": "",
+      "seconds": 20
+     },
+     {
+      "step": 50,
+      "wait_class": "IO",
+      "wait_event": "",
+      "query_id": "",
+      "seconds": 100
+     },
+     {
+      "step": 50,
+      "wait_class": "none",
+      "wait_event": "",
+      "query_id": "",
+      "seconds": 20
+     },
+     {
+      "step": 51,
+      "wait_class": "IO",
+      "wait_event": "",
+      "query_id": "",
+      "seconds": 100
+     },
+     {
+      "step": 51,
+      "wait_class": "none",
+      "wait_event": "",
+      "query_id": "",
+      "seconds": 20
+     },
+     {
+      "step": 52,
+      "wait_class": "IO",
+      "wait_event": "",
+      "query_id": "",
+      "seconds": 100
+     },
+     {
+      "step": 52,
+      "wait_class": "none",
+      "wait_event": "",
+      "query_id": "",
+      "seconds": 20
+     },
+     {
+      "step": 53,
+      "wait_class": "IO",
+      "wait_event": "",
+      "query_id": "",
+      "seconds": 100
+     },
+     {
+      "step": 53,
+      "wait_class": "none",
+      "wait_event": "",
+      "query_id": "",
+      "seconds": 20
+     },
+     {
+      "step": 54,
+      "wait_class": "IO",
+      "wait_event": "",
+      "query_id": "",
+      "seconds": 100
+     },
+     {
+      "step": 54,
+      "wait_class": "none",
+      "wait_event": "",
+      "query_id": "",
+      "seconds": 20
+     },
+     {
+      "step": 55,
+      "wait_class": "IO",
+      "wait_event": "",
+      "query_id": "",
+      "seconds": 100
+     },
+     {
+      "step": 55,
+      "wait_class": "none",
+      "wait_event": "",
+      "query_id": "",
+      "seconds": 20
+     },
+     {
+      "step": 56,
+      "wait_class": "IO",
+      "wait_event": "",
+      "query_id": "",
+      "seconds": 100
+     },
+     {
+      "step": 56,
+      "wait_class": "none",
+      "wait_event": "",
+      "query_id": "",
+      "seconds": 20
+     },
+     {
+      "step": 57,
+      "wait_class": "IO",
+      "wait_event": "",
+      "query_id": "",
+      "seconds": 100
+     },
+     {
+      "step": 57,
+      "wait_class": "none",
+      "wait_event": "",
+      "query_id": "",
+      "seconds": 20
+     },
+     {
+      "step": 58,
+      "wait_class": "IO",
+      "wait_event": "",
+      "query_id": "",
+      "seconds": 100
+     },
+     {
+      "step": 58,
+      "wait_class": "none",
+      "wait_event": "",
+      "query_id": "",
+      "seconds": 20
+     },
+     {
+      "step": 59,
+      "wait_class": "IO",
+      "wait_event": "",
+      "query_id": "",
+      "seconds": 100
+     },
+     {
+      "step": 59,
+      "wait_class": "none",
+      "wait_event": "",
+      "query_id": "",
+      "seconds": 20
+     }
+    ]
+   },
+   "queries": {
+    "load": [
+     {
+      "step": 0,
+      "wait_class": "IO",
+      "wait_event": "IO:DataFileRead",
+      "query_id": "1001",
+      "seconds": 3000
+     },
+     {
+      "step": 0,
+      "wait_class": "none",
+      "wait_event": "",
+      "query_id": "",
+      "seconds": 600
+     }
+    ],
+    "counters": [
+     {
+      "step": 0,
+      "query_id": "1001",
+      "top_level": true,
+      "calls": 25000,
+      "total_ms": 3000000,
+      "rows": 25000,
+      "shared_blks_hit": 200000,
+      "shared_blks_read": 0,
+      "temp_blks": 0,
+      "wal_bytes": 0,
+      "partial": false
+     },
+     {
+      "step": 0,
+      "query_id": "1002",
+      "top_level": true,
+      "calls": 50000,
+      "total_ms": 500,
+      "rows": 0,
+      "shared_blks_hit": 0,
+      "shared_blks_read": 0,
+      "temp_blks": 0,
+      "wal_bytes": 0,
+      "partial": false
+     }
+    ],
+    "texts": {
+     "1001": "SELECT * FROM orders WHERE id = $1",
+     "1002": "COMMIT"
+    }
+   },
+   "metrics": [
+    {
+     "name": "pg_commits",
+     "value": 36000,
+     "seconds": 1800
+    }
+   ]
+  }
+ },
+ "result": {
+  "period": {
+   "requested": {
+    "from": "2026-01-15T11:00:00Z",
+    "to": "2026-01-15T12:00:00Z"
+   },
+   "range": {
+    "from": "2026-01-15T11:00:00Z",
+    "to": "2026-01-15T12:00:00Z"
+   },
+   "resolution_seconds": 60,
+   "step_seconds": 60,
+   "points": 60,
+   "observed_to": "2026-01-15T12:00:00Z",
+   "coverage": {
+    "wall_seconds": 3600,
+    "covered_seconds": 1800,
+    "ratio": 0.5,
+    "polls": 180
+   },
+   "gaps": [
+    {
+     "from": "2026-01-15T11:00:00Z",
+     "to": "2026-01-15T11:30:00Z",
+     "code": "not_started",
+     "reason": "collection had not started"
+    }
+   ],
+   "previous": {
+    "from": "2026-01-15T10:00:00Z",
+    "to": "2026-01-15T11:00:00Z",
+    "available": false,
+    "code": "not_started",
+    "reason": "collection had not started for all of the previous period"
+   }
+  },
+  "load": {
+   "database_seconds": 3600,
+   "average_active_sessions": 2,
+   "classes": [
+    {
+     "wait_class": "IO",
+     "seconds": 3000,
+     "share": 0.8333333333333334,
+     "average_active_sessions": 1.6666666666666667
+    },
+    {
+     "wait_class": "none",
+     "seconds": 600,
+     "share": 0.16666666666666666,
+     "average_active_sessions": 0.3333333333333333
+    }
+   ],
+   "buckets": [
+    {
+     "start": "2026-01-15T11:00:00Z",
+     "covered_seconds": 0,
+     "average_active_sessions": null,
+     "seconds_by_class": {}
+    },
+    {
+     "start": "2026-01-15T11:01:00Z",
+     "covered_seconds": 0,
+     "average_active_sessions": null,
+     "seconds_by_class": {}
+    },
+    {
+     "start": "2026-01-15T11:02:00Z",
+     "covered_seconds": 0,
+     "average_active_sessions": null,
+     "seconds_by_class": {}
+    },
+    {
+     "start": "2026-01-15T11:03:00Z",
+     "covered_seconds": 0,
+     "average_active_sessions": null,
+     "seconds_by_class": {}
+    },
+    {
+     "start": "2026-01-15T11:04:00Z",
+     "covered_seconds": 0,
+     "average_active_sessions": null,
+     "seconds_by_class": {}
+    },
+    {
+     "start": "2026-01-15T11:05:00Z",
+     "covered_seconds": 0,
+     "average_active_sessions": null,
+     "seconds_by_class": {}
+    },
+    {
+     "start": "2026-01-15T11:06:00Z",
+     "covered_seconds": 0,
+     "average_active_sessions": null,
+     "seconds_by_class": {}
+    },
+    {
+     "start": "2026-01-15T11:07:00Z",
+     "covered_seconds": 0,
+     "average_active_sessions": null,
+     "seconds_by_class": {}
+    },
+    {
+     "start": "2026-01-15T11:08:00Z",
+     "covered_seconds": 0,
+     "average_active_sessions": null,
+     "seconds_by_class": {}
+    },
+    {
+     "start": "2026-01-15T11:09:00Z",
+     "covered_seconds": 0,
+     "average_active_sessions": null,
+     "seconds_by_class": {}
+    },
+    {
+     "start": "2026-01-15T11:10:00Z",
+     "covered_seconds": 0,
+     "average_active_sessions": null,
+     "seconds_by_class": {}
+    },
+    {
+     "start": "2026-01-15T11:11:00Z",
+     "covered_seconds": 0,
+     "average_active_sessions": null,
+     "seconds_by_class": {}
+    },
+    {
+     "start": "2026-01-15T11:12:00Z",
+     "covered_seconds": 0,
+     "average_active_sessions": null,
+     "seconds_by_class": {}
+    },
+    {
+     "start": "2026-01-15T11:13:00Z",
+     "covered_seconds": 0,
+     "average_active_sessions": null,
+     "seconds_by_class": {}
+    },
+    {
+     "start": "2026-01-15T11:14:00Z",
+     "covered_seconds": 0,
+     "average_active_sessions": null,
+     "seconds_by_class": {}
+    },
+    {
+     "start": "2026-01-15T11:15:00Z",
+     "covered_seconds": 0,
+     "average_active_sessions": null,
+     "seconds_by_class": {}
+    },
+    {
+     "start": "2026-01-15T11:16:00Z",
+     "covered_seconds": 0,
+     "average_active_sessions": null,
+     "seconds_by_class": {}
+    },
+    {
+     "start": "2026-01-15T11:17:00Z",
+     "covered_seconds": 0,
+     "average_active_sessions": null,
+     "seconds_by_class": {}
+    },
+    {
+     "start": "2026-01-15T11:18:00Z",
+     "covered_seconds": 0,
+     "average_active_sessions": null,
+     "seconds_by_class": {}
+    },
+    {
+     "start": "2026-01-15T11:19:00Z",
+     "covered_seconds": 0,
+     "average_active_sessions": null,
+     "seconds_by_class": {}
+    },
+    {
+     "start": "2026-01-15T11:20:00Z",
+     "covered_seconds": 0,
+     "average_active_sessions": null,
+     "seconds_by_class": {}
+    },
+    {
+     "start": "2026-01-15T11:21:00Z",
+     "covered_seconds": 0,
+     "average_active_sessions": null,
+     "seconds_by_class": {}
+    },
+    {
+     "start": "2026-01-15T11:22:00Z",
+     "covered_seconds": 0,
+     "average_active_sessions": null,
+     "seconds_by_class": {}
+    },
+    {
+     "start": "2026-01-15T11:23:00Z",
+     "covered_seconds": 0,
+     "average_active_sessions": null,
+     "seconds_by_class": {}
+    },
+    {
+     "start": "2026-01-15T11:24:00Z",
+     "covered_seconds": 0,
+     "average_active_sessions": null,
+     "seconds_by_class": {}
+    },
+    {
+     "start": "2026-01-15T11:25:00Z",
+     "covered_seconds": 0,
+     "average_active_sessions": null,
+     "seconds_by_class": {}
+    },
+    {
+     "start": "2026-01-15T11:26:00Z",
+     "covered_seconds": 0,
+     "average_active_sessions": null,
+     "seconds_by_class": {}
+    },
+    {
+     "start": "2026-01-15T11:27:00Z",
+     "covered_seconds": 0,
+     "average_active_sessions": null,
+     "seconds_by_class": {}
+    },
+    {
+     "start": "2026-01-15T11:28:00Z",
+     "covered_seconds": 0,
+     "average_active_sessions": null,
+     "seconds_by_class": {}
+    },
+    {
+     "start": "2026-01-15T11:29:00Z",
+     "covered_seconds": 0,
+     "average_active_sessions": null,
+     "seconds_by_class": {}
+    },
+    {
+     "start": "2026-01-15T11:30:00Z",
+     "covered_seconds": 60,
+     "average_active_sessions": 2,
+     "seconds_by_class": {
+      "IO": 100,
+      "none": 20
+     }
+    },
+    {
+     "start": "2026-01-15T11:31:00Z",
+     "covered_seconds": 60,
+     "average_active_sessions": 2,
+     "seconds_by_class": {
+      "IO": 100,
+      "none": 20
+     }
+    },
+    {
+     "start": "2026-01-15T11:32:00Z",
+     "covered_seconds": 60,
+     "average_active_sessions": 2,
+     "seconds_by_class": {
+      "IO": 100,
+      "none": 20
+     }
+    },
+    {
+     "start": "2026-01-15T11:33:00Z",
+     "covered_seconds": 60,
+     "average_active_sessions": 2,
+     "seconds_by_class": {
+      "IO": 100,
+      "none": 20
+     }
+    },
+    {
+     "start": "2026-01-15T11:34:00Z",
+     "covered_seconds": 60,
+     "average_active_sessions": 2,
+     "seconds_by_class": {
+      "IO": 100,
+      "none": 20
+     }
+    },
+    {
+     "start": "2026-01-15T11:35:00Z",
+     "covered_seconds": 60,
+     "average_active_sessions": 2,
+     "seconds_by_class": {
+      "IO": 100,
+      "none": 20
+     }
+    },
+    {
+     "start": "2026-01-15T11:36:00Z",
+     "covered_seconds": 60,
+     "average_active_sessions": 2,
+     "seconds_by_class": {
+      "IO": 100,
+      "none": 20
+     }
+    },
+    {
+     "start": "2026-01-15T11:37:00Z",
+     "covered_seconds": 60,
+     "average_active_sessions": 2,
+     "seconds_by_class": {
+      "IO": 100,
+      "none": 20
+     }
+    },
+    {
+     "start": "2026-01-15T11:38:00Z",
+     "covered_seconds": 60,
+     "average_active_sessions": 2,
+     "seconds_by_class": {
+      "IO": 100,
+      "none": 20
+     }
+    },
+    {
+     "start": "2026-01-15T11:39:00Z",
+     "covered_seconds": 60,
+     "average_active_sessions": 2,
+     "seconds_by_class": {
+      "IO": 100,
+      "none": 20
+     }
+    },
+    {
+     "start": "2026-01-15T11:40:00Z",
+     "covered_seconds": 60,
+     "average_active_sessions": 2,
+     "seconds_by_class": {
+      "IO": 100,
+      "none": 20
+     }
+    },
+    {
+     "start": "2026-01-15T11:41:00Z",
+     "covered_seconds": 60,
+     "average_active_sessions": 2,
+     "seconds_by_class": {
+      "IO": 100,
+      "none": 20
+     }
+    },
+    {
+     "start": "2026-01-15T11:42:00Z",
+     "covered_seconds": 60,
+     "average_active_sessions": 2,
+     "seconds_by_class": {
+      "IO": 100,
+      "none": 20
+     }
+    },
+    {
+     "start": "2026-01-15T11:43:00Z",
+     "covered_seconds": 60,
+     "average_active_sessions": 2,
+     "seconds_by_class": {
+      "IO": 100,
+      "none": 20
+     }
+    },
+    {
+     "start": "2026-01-15T11:44:00Z",
+     "covered_seconds": 60,
+     "average_active_sessions": 2,
+     "seconds_by_class": {
+      "IO": 100,
+      "none": 20
+     }
+    },
+    {
+     "start": "2026-01-15T11:45:00Z",
+     "covered_seconds": 60,
+     "average_active_sessions": 2,
+     "seconds_by_class": {
+      "IO": 100,
+      "none": 20
+     }
+    },
+    {
+     "start": "2026-01-15T11:46:00Z",
+     "covered_seconds": 60,
+     "average_active_sessions": 2,
+     "seconds_by_class": {
+      "IO": 100,
+      "none": 20
+     }
+    },
+    {
+     "start": "2026-01-15T11:47:00Z",
+     "covered_seconds": 60,
+     "average_active_sessions": 2,
+     "seconds_by_class": {
+      "IO": 100,
+      "none": 20
+     }
+    },
+    {
+     "start": "2026-01-15T11:48:00Z",
+     "covered_seconds": 60,
+     "average_active_sessions": 2,
+     "seconds_by_class": {
+      "IO": 100,
+      "none": 20
+     }
+    },
+    {
+     "start": "2026-01-15T11:49:00Z",
+     "covered_seconds": 60,
+     "average_active_sessions": 2,
+     "seconds_by_class": {
+      "IO": 100,
+      "none": 20
+     }
+    },
+    {
+     "start": "2026-01-15T11:50:00Z",
+     "covered_seconds": 60,
+     "average_active_sessions": 2,
+     "seconds_by_class": {
+      "IO": 100,
+      "none": 20
+     }
+    },
+    {
+     "start": "2026-01-15T11:51:00Z",
+     "covered_seconds": 60,
+     "average_active_sessions": 2,
+     "seconds_by_class": {
+      "IO": 100,
+      "none": 20
+     }
+    },
+    {
+     "start": "2026-01-15T11:52:00Z",
+     "covered_seconds": 60,
+     "average_active_sessions": 2,
+     "seconds_by_class": {
+      "IO": 100,
+      "none": 20
+     }
+    },
+    {
+     "start": "2026-01-15T11:53:00Z",
+     "covered_seconds": 60,
+     "average_active_sessions": 2,
+     "seconds_by_class": {
+      "IO": 100,
+      "none": 20
+     }
+    },
+    {
+     "start": "2026-01-15T11:54:00Z",
+     "covered_seconds": 60,
+     "average_active_sessions": 2,
+     "seconds_by_class": {
+      "IO": 100,
+      "none": 20
+     }
+    },
+    {
+     "start": "2026-01-15T11:55:00Z",
+     "covered_seconds": 60,
+     "average_active_sessions": 2,
+     "seconds_by_class": {
+      "IO": 100,
+      "none": 20
+     }
+    },
+    {
+     "start": "2026-01-15T11:56:00Z",
+     "covered_seconds": 60,
+     "average_active_sessions": 2,
+     "seconds_by_class": {
+      "IO": 100,
+      "none": 20
+     }
+    },
+    {
+     "start": "2026-01-15T11:57:00Z",
+     "covered_seconds": 60,
+     "average_active_sessions": 2,
+     "seconds_by_class": {
+      "IO": 100,
+      "none": 20
+     }
+    },
+    {
+     "start": "2026-01-15T11:58:00Z",
+     "covered_seconds": 60,
+     "average_active_sessions": 2,
+     "seconds_by_class": {
+      "IO": 100,
+      "none": 20
+     }
+    },
+    {
+     "start": "2026-01-15T11:59:00Z",
+     "covered_seconds": 60,
+     "average_active_sessions": 2,
+     "seconds_by_class": {
+      "IO": 100,
+      "none": 20
+     }
+    }
+   ]
+  },
+  "queries": {
+   "statements_available": true,
+   "load_seconds": 3600,
+   "total_ms": 3000500,
+   "top": [
+    {
+     "query_id": "1001",
+     "top_level": true,
+     "text": "SELECT * FROM orders WHERE id = $1",
+     "load_seconds": 3000,
+     "load_share": 0.8333333333333334,
+     "top_wait": "IO:DataFileRead",
+     "calls": 25000,
+     "total_ms": 3000000,
+     "mean_ms": 120,
+     "rows": 25000,
+     "shared_blks_hit": 200000,
+     "shared_blks_read": 0,
+     "temp_blks": 0,
+     "wal_bytes": 0
+    }
+   ],
+   "unattributed_load_seconds": 600,
+   "remainder_load_seconds": 0,
+   "remainder_ms": 500,
+   "hidden_housekeeping": 1
+  },
+  "metrics": [
+   {
+    "name": "pg_commits",
+    "unit": "transactions",
+    "kind": "delta",
+    "average": 20,
+    "total": 36000,
+    "points": [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    "per_second": true
+   }
+  ]
+ }
+}

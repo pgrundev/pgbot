@@ -69,6 +69,10 @@ type Context struct {
 	Events                []Event      `json:"events,omitempty"`       // what changed since the last run (T7)
 	WaitProfile           *WaitProfile `json:"wait_profile,omitempty"` // where time went, from ASH sampling (T8)
 	Findings              []Finding    `json:"findings"`
+	// HealthScore grades this inspection by its findings and by what it could see.
+	HealthScore *HealthScore `json:"health_score,omitempty"`
+	// Outlook is where measured trends lead: sequences, size, connections.
+	Outlook *Outlook `json:"outlook,omitempty"`
 	// Advice are the few strongest recommendations not already told by a finding;
 	// `pgbot advise --kind all` has every one in full.
 	Advice []AdviceRef `json:"advice,omitempty"`
@@ -89,6 +93,8 @@ type Context struct {
 	Schema *SchemaFingerprint `json:"-"`
 	// Baseline is the earlier run this one was compared with; never serialized.
 	Baseline *Context `json:"-"`
+	// Past is what earlier runs measured, for the Outlook; never serialized.
+	Past *Past `json:"-"`
 	// Dismissed are the advice IDs somebody set aside, from the local store.
 	Dismissed map[string]bool `json:"-"`
 }
@@ -821,7 +827,10 @@ type Finding struct {
 	// "sub:<name>", "setting:<name>", "db:<name>", or "" for cluster-scoped.
 	// NEVER an ephemeral id (pid, LSN, lock address) — that would silence a
 	// different session tomorrow, so PID-scoped findings are cluster-scoped.
-	Object   string   `json:"object,omitempty"`
+	Object string `json:"object,omitempty"`
+	// Category is the part of the health score this finding belongs to; absent for
+	// one that belongs to none (server configuration, auditing). Since 1.8.0.
+	Category string   `json:"category,omitempty"`
 	Severity string   `json:"severity"`
 	Title    string   `json:"title"`
 	Detail   string   `json:"detail"`

@@ -203,11 +203,29 @@ func TestGaugeStrip_notMeasurableRowsAreDim(t *testing.T) {
 	}
 }
 
+// Refused is not clean, and neither is a deadlock from before the sample.
+func TestChecked_claimsOnlyWhatWasSeen(t *testing.T) {
+	c := gaugeContext()
+	no := model.Section{Exactness: model.ExactnessUnavailable, Reason: "permission denied"}
+	c.Queries, c.Replication, c.WAL, c.Settings = &model.Queries{Enabled: true, Section: no}, &model.Replication{Unavailable: []string{"slots"}}, &model.WAL{Section: no}, &model.Settings{Section: no}
+	total := int64(3)
+	c.Health.DeadlocksPerMin, c.Health.DeadlocksTotal = f64(0), &total
+	for _, s := range buildChecked(c) {
+		if s != "vacuum" {
+			t.Errorf("%q is called clean", s)
+		}
+	}
+	c.Baseline = &model.Context{}
+	if got := buildChecked(c); len(got) != 2 || got[1] != "deadlocks" {
+		t.Errorf("no deadlock since the earlier run: %v", got)
+	}
+}
+
 func TestChecked_orderExclusionAndWrap(t *testing.T) {
 	c := gaugeContext()
 	c.Queries = &model.Queries{Enabled: true}
 	c.Replication = &model.Replication{}
-	c.WAL = &model.WAL{}
+	c.WAL, c.IO = &model.WAL{}, &model.IO{}
 	c.Limits = &model.Limits{ConnectionsMax: 100, ConnectionsUsed: 10, MaxXIDAge: 1000}
 	c.Settings = &model.Settings{}
 	c.Health.DeadlocksPerMin = f64(0)

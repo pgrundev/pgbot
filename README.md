@@ -32,7 +32,7 @@
   <a href="docs/providers.md">Provider notes</a>
 </p>
 
-> **Status: beta.** The `--json` contract is versioned (currently `1.7.0`, JSON
+> **Status: beta.** The `--json` contract is versioned (currently `1.8.0`, JSON
 > Schema published in [`schema/`](schema/)) and breaking changes to it are
 > treated as breaking changes to the tool. The human-readable report is **not**
 > a stable interface — parse `--json`, not the terminal output.
@@ -103,6 +103,7 @@ pgbot inspect "postgres://pgbot_ro@host:5432/db"
 
 → [All install options](#install): Go, Docker, AUR, pnpm, Yarn, bun, Windows
 → [Quickstart on a sample database](docs/quickstart.md): from the first report to a reviewed change, in ten minutes
+→ [What pgbot answers on its own](docs/on-its-own.md): every diagnosis, with no account, AI key or other service
 
 <sub>Click any section below to expand it.</sub>
 
@@ -1471,19 +1472,37 @@ including the per-finding object-identity table — in
 <details>
 <summary><b>The <code>--json</code> contract</b> — versioned, PII-free, JSON Schema in <code>schema/</code></summary>
 
-> **Status: beta.** The `--json` contract is versioned (currently `1.7.0`, JSON
+> **Status: beta.** The `--json` contract is versioned (currently `1.8.0`, JSON
 > Schema published in [`schema/`](schema/)) and breaking changes to it are
 > treated as breaking changes to the tool. The human-readable report is **not**
 > a stable interface — parse `--json`, not the terminal output.
 
 `--json` (and `--format=json`) is the interface to build on — a versioned,
-PII-free document (`schema_version`, currently `1.7.0`) whose machine-checkable
+PII-free document (`schema_version`, currently `1.8.0`) whose machine-checkable
 JSON Schema is published in [`schema/`](schema/). Every section carries an
 `exactness` label — `sampled`, `cumulative`, `scraped`, or `unavailable` — so a
 consumer never mistakes a cumulative total for a live rate.
 
+`health_score` is the grade every surface shows. `score` is 100 minus 10 for each open
+critical finding, 3 for a warning and 1 for a note, never below 0. A warning with a
+confidence under 0.5 ("possible") costs 1, and suppressed findings cost nothing. The
+points are the same in `categories` (queries, connections, locks, tables, indexes,
+replication), each with the ids of the findings that cost them; findings about the
+server's configuration are in `other_findings`.
+
+`state` is `healthy` from 90, `good` from 75, `needs_attention` from 50, else `critical`.
+An open critical finding makes it `critical` whatever the number is. What was not visible
+is in `gaps`, and its category has `score: null`: that is not healthy, it is not known.
+With gaps the state is at most `good`; with less than 60% of `coverage` it is `unknown`
+unless there is a problem; and when neither the counters nor the sessions could be read
+there is no score. The same evidence always gives the same score.
+
+`outlook` says where the trends of earlier runs lead: the days until a sequence runs out,
+the database size in 30 and 90 days, connections that only rise, and the used share of
+the transaction-id limits. A part without enough history is absent.
+
 Versioning policy: additive fields bump the minor version and are not breaking —
-a `1.6.0` consumer parses `1.7.0` output unchanged; breaking changes to the
+a `1.7.0` consumer parses `1.8.0` output unchanged; breaking changes to the
 contract are treated as breaking changes to the tool. Ignore fields you do not know:
 each schema file describes exactly its own version, so a strict validator needs the
 one named in the document. `pgbot advise --json` has
@@ -1495,8 +1514,8 @@ major version is refused.
 
 | Document | Schema |
 |---|---|
-| standard input of `analyze --stdin` | [`pgbot-analyze-input-1.0.0.json`](schema/pgbot-analyze-input-1.0.0.json) |
-| output of `analyze` and `advise --kind … --json` | [`pgbot-analysis-1.0.0.json`](schema/pgbot-analysis-1.0.0.json) |
+| standard input of `analyze --stdin` | [`pgbot-analyze-input-1.1.0.json`](schema/pgbot-analyze-input-1.1.0.json) |
+| output of `analyze` and `advise --kind … --json` | [`pgbot-analysis-1.1.0.json`](schema/pgbot-analysis-1.1.0.json) |
 | sanitized plan | [`pgbot-plan-1.0.0.json`](schema/pgbot-plan-1.0.0.json) |
 | workbook | [`pgbot-workbook-1.0.0.json`](schema/pgbot-workbook-1.0.0.json) |
 | verify request and result | [`request`](schema/pgbot-verify-request-1.0.0.json) · [`result`](schema/pgbot-verify-result-1.0.0.json) |
@@ -1509,8 +1528,9 @@ pgbot inspect --json --no-store "$DATABASE_URL" |
   jq '{analyze_schema_version: "1.0.0", snapshot: .}' | pgbot analyze --stdin
 ```
 
-It cannot ask the planner, and it reads no `.pgbot.toml`, so suppressions do not apply
-there. A document it cannot read ends with exit code 64.
+It cannot ask the planner, and it reads no `.pgbot.toml`: a finding that is
+suppressed as a whole in the snapshot stays suppressed, thresholds and rules for single
+objects do not apply. `history` in the input holds earlier measurements for the outlook. A document it cannot read ends with exit code 64.
 
 </details>
 

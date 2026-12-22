@@ -32,7 +32,7 @@ func TestRenderFindingsOrdersEverySeverityAcrossInputPermutations(t *testing.T) 
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			out := Render(&model.Context{Findings: tt.findings}, 0, "test")
+			out := Render(&model.Context{Findings: tt.findings}, "test")
 			assertFindingGroupBefore(t, out, critical, warn)
 			assertFindingGroupBefore(t, out, warn, info)
 		})

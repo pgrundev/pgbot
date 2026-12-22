@@ -35,12 +35,13 @@ request got a result.
 
 | Kind | Answers |
 |---|---|
-| `analysis` | findings, advice and what could not be checked, from an inspection; the same document as `pgbot analyze --stdin` |
+| `analysis` | findings, the health score, advice and what could not be checked, from an inspection; the same document as `pgbot analyze --stdin` |
 | `incidents` | what opened, got worse or ended, from one telemetry batch and the state of the step before |
 | `incident_rules` | the incident rules in effect after overrides, and the overrides that cannot be used |
 | `verify` | verdict and performance outcome of a tested change, from the timings and checks a runner recorded |
 | `verify_plan` | the policy and sample sizes for such a test, to be fixed before measuring |
 | `verify_request` | the request document that asks a runner to test a recommendation |
+| `history` | a past period from the rows a store kept: coverage, gaps, load, waits, statements, blocking, plans, metric series |
 
 `pgbot evaluate --describe` is the complete list for the version you have.
 
@@ -65,6 +66,35 @@ the last answer. The answer lists `transitions` (`opened`, `recurred`, `escalate
 `verify` says whether a change is correct and how its speed changed, under criteria the
 requester set beforehand. Whether a failed verdict blocks a pull request, and who hears about
 it, is up to the caller.
+
+## History from another store
+
+A program that keeps the batches of `--push` or `--ndjson` somewhere else gets the
+report of `pgbot history` from the kind `history`. It asks twice:
+
+1. With `now`, `requested` (`from`, `to`) and `kept`: what the store has (`started_at`,
+   `last_end`, optionally `from` with `clip`, `minutes_from`, `max_minute_seconds`). The
+   answer's `period` names the range, `resolution_seconds`, `step_seconds` and `points`,
+   and the previous period. If `previous` has no `code`, its rows are wanted.
+2. The same again with `observed` (coverage per bucket, and its sum over the previous
+   period) and the input of each section it wants:
+
+| Section | Rows |
+|---|---|
+| `load` | seconds by step and wait class; previous: by class |
+| `waits` | seconds by class and event, of both periods |
+| `queries` | load by statement, class and event; counters by statement and level, of both periods; texts |
+| `statement` | one statement's load and counters by step |
+| `blocking` | blocking edges and samples of their sessions |
+| `plans` | the plans to list, and the last earlier one of each statement |
+| `logs` | counts by scope, category and severity |
+| `metrics` | per series: value, maximum, measured seconds, points; previous value |
+| `host` | the sources of the host numbers |
+
+A step counts from the start of the range. Rows are sums, at most 20,000 per list. A store
+with more statements adds the small ones up under the id `other`: they count in the
+totals and are not listed. `pgbot evaluate --describe` shows the limits, the step table,
+the housekeeping share and the gap reasons.
 
 ## Shared examples
 

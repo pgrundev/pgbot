@@ -14,7 +14,6 @@ import (
 // InspectResult is what one run of pgbot's own inspection pipeline yields.
 type InspectResult struct {
 	Context      *model.Context
-	Score        int  // render.HealthScore — the same number `pgbot inspect` prints
 	HasPgMonitor bool // from the connection's capability probe
 }
 
@@ -83,7 +82,7 @@ func (r Runner) Check(ctx context.Context, manual bool) (*Report, error) {
 	if err != nil {
 		out.Err = errors.New(Redact(err.Error()))
 	} else {
-		run := Snapshot(res.Context, res.Score, Incomplete(res.Context, res.HasPgMonitor))
+		run := Snapshot(res.Context, Incomplete(res.Context, res.HasPgMonitor))
 		run.At = out.At
 		out.Run = run
 	}

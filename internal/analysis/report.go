@@ -16,12 +16,16 @@ import (
 	"github.com/pgrundev/pgbot/internal/findings"
 	"github.com/pgrundev/pgbot/internal/mask"
 	"github.com/pgrundev/pgbot/internal/model"
+	"github.com/pgrundev/pgbot/internal/outlook"
 	"github.com/pgrundev/pgbot/internal/plan"
 	"github.com/pgrundev/pgbot/internal/telemetry"
 )
 
 // SchemaVersion versions both the Input and the Report document.
-const SchemaVersion = "1.0.0"
+//
+// 1.1.0: additive only — history in the Input; health_score and outlook in the
+// Report.
+const SchemaVersion = "1.1.0"
 
 // MaxInputBytes bounds one analyze request.
 const MaxInputBytes = 32 << 20
@@ -37,19 +41,25 @@ type Input struct {
 	PreviousSnapshot *model.Context         `json:"previous_snapshot,omitempty"`
 	QueryWindows     *WindowPair            `json:"query_windows,omitempty"`
 	Plans            []telemetry.PlanRecord `json:"plans,omitempty"`
+	// History is what the caller measured earlier, for the outlook and the findings
+	// that rest on it.
+	History *model.Past `json:"history,omitempty"`
 }
 
 // Report is the answer of `advise --kind ...` and `analyze`.
 type Report struct {
-	SchemaVersion string            `json:"analysis_schema_version"`
-	Kind          string            `json:"kind"`
-	CollectedAt   time.Time         `json:"collected_at"`
-	Target        Target            `json:"target"`
-	Findings      []model.Finding   `json:"findings"`
-	Advice        []advice.Advice   `json:"advice"`
-	Comparison    *QueryComparison  `json:"query_comparison,omitempty"`
-	NotChecked    []model.Unchecked `json:"not_checked,omitempty"`
-	Notes         []string          `json:"notes,omitempty"` // why an advisor stayed quiet or was limited
+	SchemaVersion string          `json:"analysis_schema_version"`
+	Kind          string          `json:"kind"`
+	CollectedAt   time.Time       `json:"collected_at"`
+	Target        Target          `json:"target"`
+	Findings      []model.Finding `json:"findings"`
+	// HealthScore grades the findings, without those the snapshot has as suppressed.
+	HealthScore *model.HealthScore `json:"health_score,omitempty"`
+	Outlook     *model.Outlook     `json:"outlook,omitempty"`
+	Advice      []advice.Advice    `json:"advice"`
+	Comparison  *QueryComparison   `json:"query_comparison,omitempty"`
+	NotChecked  []model.Unchecked  `json:"not_checked,omitempty"`
+	Notes       []string           `json:"notes,omitempty"` // why an advisor stayed quiet or was limited
 	// States gives the lifecycle state per advice id when history is kept.
 	States map[string]string `json:"states,omitempty"`
 }
@@ -217,12 +227,24 @@ func AnalyzeInput(in *Input, ev Evidence) *Report {
 	if c.DeltaSuppressedReason == "" {
 		c.Baseline = in.PreviousSnapshot
 	}
+	c.Past = in.History
+	c.Outlook = outlook.Compute(&c)
+	c.HealthScore = nil // of the snapshot's own findings
 	c.Findings = findings.Compute(&c)
 	// index_invalid is judged from catalogue state that never leaves the
 	// collecting process, so the collector's own finding is kept.
 	for _, f := range in.Snapshot.Findings {
 		if f.ID == "index_invalid" {
+			f.Category = findings.Category(f.ID)
 			c.Findings = append(c.Findings, f)
+		}
+	}
+	// So is what its owner's configuration set aside: only the collector reads it.
+	for _, was := range in.Snapshot.Findings {
+		for i := range c.Findings {
+			if f := &c.Findings[i]; was.Suppressed && f.ID == was.ID && f.Object == was.Object {
+				f.Suppressed, f.SuppressionReason, f.SuppressionRule = true, was.SuppressionReason, was.SuppressionRule
+			}
 		}
 	}
 	if c.Findings == nil {

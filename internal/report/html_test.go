@@ -42,7 +42,7 @@ func fixtureContext() *model.Context {
 // holds: findings with severity and caveats, queries, tables, indexes,
 // settings — plus the health score and DB header.
 func TestRenderReport(t *testing.T) {
-	out := Render(fixtureContext(), 82, "0.7.1")
+	out := Render(fixtureContext(), "0.7.1")
 
 	for _, want := range []string{
 		"</html>", "shop", "PostgreSQL 17.4", "82",
@@ -64,13 +64,13 @@ func TestRenderReport(t *testing.T) {
 			t.Errorf("report must be self-contained, found %q", banned)
 		}
 	}
-	if out != Render(fixtureContext(), 82, "0.7.1") {
+	if out != Render(fixtureContext(), "0.7.1") {
 		t.Error("report must be deterministic")
 	}
 	// Escaping: query text with markup-hostile characters must not break out.
 	c := fixtureContext()
 	c.Queries.Top[0].Query = `SELECT '<script>' FROM t WHERE a < 2`
-	if s := Render(c, 82, "x"); strings.Contains(s, "<script>' FROM") {
+	if s := Render(c, "x"); strings.Contains(s, "<script>' FROM") {
 		t.Error("query text must be escaped")
 	}
 }
@@ -78,7 +78,7 @@ func TestRenderReport(t *testing.T) {
 // Sections the Context doesn't carry are skipped without a trace of "nil".
 func TestRenderReportSparse(t *testing.T) {
 	c := &model.Context{Server: model.ServerInfo{Database: "empty", VersionNum: 160000}}
-	out := Render(c, 100, "x")
+	out := Render(c, "x")
 	if strings.Contains(out, "nil") || strings.Contains(out, "%!") {
 		t.Errorf("sparse context must render clean: %s", out)
 	}
@@ -106,7 +106,7 @@ func TestRenderReportCarriesDestructiveSafetyGuards(t *testing.T) {
 		}},
 	}
 
-	out := Render(c, 80, "test")
+	out := Render(c, "test")
 	for _, want := range []string{
 		model.ActionDropIndex,
 		"zero scans on this node do not prove cluster-wide disuse",

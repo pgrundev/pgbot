@@ -15,6 +15,7 @@ import (
 type Meta struct {
 	Severity     string   // base severity: critical | warn | info
 	CriticalWhen string   // when the severity escalates to critical ("" if fixed)
+	Category     string   // part of the health score (model.Category*), or NoCategory
 	Dimension    string   // Impact.Dimension: risk | storage | latency | throughput
 	ObjectClass  string   // suppression object class: cluster|relation|index|query|slot|sub|setting|db
 	Scope        string   // what the finding depends on: schema|workload|history|infra (D3-0)
@@ -66,6 +67,29 @@ func Scope(id string) string {
 	return metaScope[id]
 }
 
+// NoCategory marks a finding that belongs to no part of the health score: it is
+// about the server's configuration, its auditing or PGBot's own rules. It costs
+// points in the total like any other.
+const NoCategory = "none"
+
+// metaCategory covers the config-hygiene findings, as metaScope does.
+var metaCategory = map[string]string{
+	"suppression_expired": NoCategory,
+	"suppression_unused":  NoCategory,
+}
+
+// Category returns the part of the health score a finding belongs to, "" for none.
+func Category(id string) string {
+	cat := metaCategory[id]
+	if m, ok := catalog[id]; ok {
+		cat = m.Category
+	}
+	if cat == NoCategory {
+		return ""
+	}
+	return cat
+}
+
 // IsSchemaScoped reports whether a finding is derivable from the catalog alone
 // (the membership --profile=schema keeps). This is a filter over the catalog, not
 // a hardcoded list, so it can't drift as findings are added.
@@ -77,18 +101,21 @@ func IsSchemaScoped(id string) bool { return Scope(id) == ScopeSchema }
 // the backstop.
 var catalog = map[string]Meta{
 	"blocking_chains": {
+		Category: model.CategoryLocks,
 		Severity: "warn", CriticalWhen: "the longest wait reaches 5 minutes",
 		Dimension: "risk", ObjectClass: "cluster",
 		Scope:   "workload",
 		Related: []string{"long_running_transaction", "idle_in_transaction"},
 	},
 	"index_invalid": {
+		Category: model.CategoryIndexes,
 		Severity: "critical", CriticalWhen: "an invalid index is still indisready (maintained on every write); failed-build debris (indisready = false, typically 0 bytes) is warn, and any state is warn while a CREATE INDEX CONCURRENTLY is still building",
 		Dimension: "risk", ObjectClass: "relation",
 		Scope:   "schema",
 		Related: []string{"unused_indexes"},
 	},
 	"unused_indexes": {
+		Category: model.CategoryIndexes,
 		Severity: "warn", CriticalWhen: "",
 		Dimension: "storage", ObjectClass: "relation",
 		Scope:      "workload",
@@ -96,6 +123,7 @@ var catalog = map[string]Meta{
 		Related:    []string{"redundant_indexes", "low_hot_update_ratio"},
 	},
 	"table_bloat": {
+		Category: model.CategoryTables,
 		Severity: "warn", CriticalWhen: "",
 		Dimension: "storage", ObjectClass: "relation",
 		Scope:      "workload",
@@ -103,72 +131,84 @@ var catalog = map[string]Meta{
 		Related:    []string{"low_hot_update_ratio", "vacuum_horizon_blocked", "autovacuum_starved"},
 	},
 	"redundant_indexes": {
+		Category: model.CategoryIndexes,
 		Severity: "info", CriticalWhen: "",
 		Dimension: "storage", ObjectClass: "relation",
 		Scope:   "schema",
 		Related: []string{"unused_indexes", "low_hot_update_ratio"},
 	},
 	"fk_unindexed": {
+		Category: model.CategoryIndexes,
 		Severity: "warn", CriticalWhen: "",
 		Dimension: "latency", ObjectClass: "relation",
 		Scope:   "schema",
 		Related: []string{"seq_scan_heavy"},
 	},
 	"partition_seq_scan_heavy": {
+		Category: model.CategoryQueries,
 		Severity: "warn", CriticalWhen: "",
 		Dimension: "latency", ObjectClass: "relation",
 		Scope:   "workload",
 		Related: []string{"seq_scan_heavy"},
 	},
 	"seq_scan_heavy": {
+		Category: model.CategoryQueries,
 		Severity: "warn", CriticalWhen: "",
 		Dimension: "throughput", ObjectClass: "relation",
 		Scope:   "workload",
 		Related: []string{"fk_unindexed", "stale_statistics"},
 	},
 	"autovacuum_disabled_on_table": {
+		Category: model.CategoryTables,
 		Severity: "critical", CriticalWhen: "",
 		Dimension: "risk", ObjectClass: "relation",
 		Scope:   "schema",
 		Related: []string{"table_never_vacuumed", "autovacuum_starved", "txid_wraparound"},
 	},
 	"table_never_vacuumed": {
+		Category: model.CategoryTables,
 		Severity: "warn", CriticalWhen: "",
 		Dimension: "risk", ObjectClass: "relation",
 		Scope:   "workload",
 		Related: []string{"autovacuum_disabled_on_table", "never_analyzed"},
 	},
 	"autovacuum_starved": {
+		Category: model.CategoryTables,
 		Severity: "warn", CriticalWhen: "",
 		Dimension: "storage", ObjectClass: "relation",
 		Scope:   "workload",
 		Related: []string{"table_bloat", "autovacuum_saturated"},
 	},
 	"autovacuum_saturated": {
+		Category: model.CategoryTables,
 		Severity: "warn", CriticalWhen: "point-in-time; confirm it holds across runs",
 		Dimension: "throughput", ObjectClass: "cluster",
 		Scope:   "workload",
 		Related: []string{"autovacuum_starved", "autovacuum_long_running"},
 	},
 	"autovacuum_long_running": {
+		Category: model.CategoryTables,
 		Severity: "info", CriticalWhen: "",
 		Dimension: "throughput", ObjectClass: "cluster",
 		Scope:   "workload",
 		Related: []string{"autovacuum_saturated"},
 	},
 	"stale_statistics": {
+		Category: model.CategoryTables,
 		Severity: "warn", CriticalWhen: "",
 		Dimension: "latency", ObjectClass: "relation",
 		Scope:   "workload",
 		Related: []string{"query_slowdown", "never_analyzed"},
 	},
 	"never_analyzed": {
+		Category: model.CategoryTables,
 		Severity: "warn", CriticalWhen: "",
 		Dimension: "latency", ObjectClass: "relation",
 		Scope:   "workload",
 		Related: []string{"stale_statistics", "table_never_vacuumed"},
 	},
 	"low_hot_update_ratio": {
+		Category: model.CategoryTables,
 		Severity: "warn", CriticalWhen: "",
 		Dimension: "throughput", ObjectClass: "relation",
 		Scope:    "workload",
@@ -176,24 +216,28 @@ var catalog = map[string]Meta{
 		Related:  []string{"table_bloat", "unused_indexes"},
 	},
 	"low_cache_hit": {
+		Category: model.CategoryQueries,
 		Severity: "warn", CriticalWhen: "",
 		Dimension: "throughput", ObjectClass: "cluster",
 		Scope:   "workload",
 		Related: []string{"seq_scan_heavy", "wait_io_bound"},
 	},
 	"idle_in_transaction": {
+		Category: model.CategoryLocks,
 		Severity: "warn", CriticalWhen: "escalates with the number and age of idle-in-transaction sessions",
 		Dimension: "risk", ObjectClass: "cluster",
 		Scope:   "workload",
 		Related: []string{"long_running_transaction", "vacuum_horizon_blocked"},
 	},
 	"long_running_transaction": {
+		Category: model.CategoryLocks,
 		Severity: "warn", CriticalWhen: "",
 		Dimension: "risk", ObjectClass: "cluster",
 		Scope:   "workload",
 		Related: []string{"idle_in_transaction", "vacuum_horizon_blocked"},
 	},
 	"wait_lock_contention": {
+		Category: model.CategoryLocks,
 		Severity: "warn", CriticalWhen: "",
 		Dimension: "latency", ObjectClass: "cluster",
 		Scope:    "workload",
@@ -201,6 +245,7 @@ var catalog = map[string]Meta{
 		Related:  []string{"blocking_chains"},
 	},
 	"wait_io_bound": {
+		Category: model.CategoryQueries,
 		Severity: "warn", CriticalWhen: "",
 		Dimension: "throughput", ObjectClass: "cluster",
 		Scope:    "workload",
@@ -208,6 +253,7 @@ var catalog = map[string]Meta{
 		Related:  []string{"low_cache_hit", "seq_scan_heavy"},
 	},
 	"wait_lwlock_pressure": {
+		Category: model.CategoryLocks,
 		Severity: "warn", CriticalWhen: "",
 		Dimension: "throughput", ObjectClass: "cluster",
 		Scope:    "workload",
@@ -215,48 +261,56 @@ var catalog = map[string]Meta{
 		Related:  []string{"checkpoints_forced"},
 	},
 	"connection_saturation": {
+		Category: model.CategoryConnections,
 		Severity: "warn", CriticalWhen: "at/near max_connections",
 		Dimension: "risk", ObjectClass: "cluster",
 		Scope:   "workload",
 		Related: []string{"connections_overprovisioned", "idle_in_transaction"},
 	},
 	"txid_wraparound": {
+		Category: model.CategoryTables,
 		Severity: "warn", CriticalWhen: "XID age past the critical threshold (approaching the 2.1B wall)",
 		Dimension: "risk", ObjectClass: "cluster",
 		Scope:   "infra",
 		Related: []string{"autovacuum_off", "vacuum_horizon_blocked", "mxid_wraparound"},
 	},
 	"sequence_exhaustion": {
-		Severity: "warn", CriticalWhen: "recorded position is ≥90% toward the effective terminal bound",
+		Category: model.CategoryTables,
+		Severity: "warn", CriticalWhen: "recorded position is ≥90% toward the effective terminal bound, or it is past half and the bound is less than 30 days away",
 		Dimension: "risk", ObjectClass: "relation",
 		Scope:   "workload",
 		Related: []string{"txid_wraparound", "int4_identity_column"},
 	},
 	"int4_identity_column": {
+		Category: model.CategoryTables,
 		Severity: "warn", CriticalWhen: "the column is int2 (wraps at 32767)",
 		Dimension: "risk", ObjectClass: "relation",
 		Scope:   "schema",
 		Related: []string{"sequence_exhaustion"},
 	},
 	"mxid_wraparound": {
+		Category: model.CategoryTables,
 		Severity: "warn", CriticalWhen: "multixact age past the critical threshold",
 		Dimension: "risk", ObjectClass: "cluster",
 		Scope:   "infra",
 		Related: []string{"txid_wraparound"},
 	},
 	"vacuum_horizon_blocked": {
+		Category: model.CategoryLocks,
 		Severity: "warn", CriticalWhen: "the pinned XID age grows large (dimension escalates from storage to risk)",
 		Dimension: "storage", ObjectClass: "cluster",
 		Scope:   "infra",
 		Related: []string{"idle_in_transaction", "long_running_transaction", "prepared_xact_abandoned", "replication_slot_inactive"},
 	},
 	"prepared_xact_abandoned": {
+		Category: model.CategoryLocks,
 		Severity: "warn", CriticalWhen: "a prepared (2PC) transaction open over an hour",
 		Dimension: "risk", ObjectClass: "cluster",
 		Scope:   "infra",
 		Related: []string{"vacuum_horizon_blocked"},
 	},
 	"sync_rep_degraded": {
+		Category: model.CategoryReplication,
 		Severity: "critical", CriticalWhen: "",
 		Dimension: "risk", ObjectClass: "cluster",
 		Scope:    "infra",
@@ -264,6 +318,7 @@ var catalog = map[string]Meta{
 		Related:  []string{"replica_lag_time", "replica_disconnected"},
 	},
 	"replica_lag_time": {
+		Category: model.CategoryReplication,
 		Severity: "warn", CriticalWhen: "replay lag past the critical threshold",
 		Dimension: "risk", ObjectClass: "cluster",
 		Scope:      "infra",
@@ -272,6 +327,7 @@ var catalog = map[string]Meta{
 		Related:    []string{"sync_rep_degraded", "recovery_conflicts"},
 	},
 	"recovery_conflicts": {
+		Category: model.CategoryReplication,
 		Severity: "warn", CriticalWhen: "",
 		Dimension: "risk", ObjectClass: "cluster",
 		Scope:    "infra",
@@ -279,6 +335,7 @@ var catalog = map[string]Meta{
 		Related:  []string{"replica_lag_time"},
 	},
 	"replica_disconnected": {
+		Category: model.CategoryReplication,
 		Severity: "warn", CriticalWhen: "",
 		Dimension: "risk", ObjectClass: "cluster",
 		Scope:    "history",
@@ -286,6 +343,7 @@ var catalog = map[string]Meta{
 		Related:  []string{"sync_rep_degraded", "replication_slot_inactive"},
 	},
 	"checksum_failures": {
+		Category: NoCategory,
 		Severity: "critical", CriticalWhen: "",
 		Dimension: "risk", ObjectClass: "db",
 		Scope:    "infra",
@@ -293,12 +351,14 @@ var catalog = map[string]Meta{
 		Related:  []string{"ignore_checksum_failure_on", "checksums_disabled"},
 	},
 	"ignore_checksum_failure_on": {
+		Category: NoCategory,
 		Severity: "critical", CriticalWhen: "",
 		Dimension: "risk", ObjectClass: "setting",
 		Scope:   "infra",
 		Related: []string{"checksum_failures", "checksums_disabled"},
 	},
 	"checksums_disabled": {
+		Category: NoCategory,
 		Severity: "info", CriticalWhen: "",
 		Dimension: "risk", ObjectClass: "setting",
 		Scope:    "infra",
@@ -306,12 +366,14 @@ var catalog = map[string]Meta{
 		Related:  []string{"checksum_failures"},
 	},
 	"collation_version_mismatch": {
+		Category: model.CategoryIndexes,
 		Severity: "warn", CriticalWhen: "the database's default collation is the one that changed",
 		Dimension: "risk", ObjectClass: "db",
 		Scope:    "infra",
 		Requires: []string{"PG15+"},
 	},
 	"replica_identity_missing": {
+		Category: model.CategoryReplication,
 		Severity: "critical", CriticalWhen: "",
 		Dimension: "risk", ObjectClass: "relation",
 		Scope:    "schema",
@@ -319,6 +381,7 @@ var catalog = map[string]Meta{
 		Related:  []string{"subscription_worker_down", "replication_slot_inactive"},
 	},
 	"pgaudit_silent": {
+		Category: NoCategory,
 		Severity: "warn", CriticalWhen: "",
 		Dimension: "risk", ObjectClass: "setting",
 		Scope:    "infra",
@@ -326,6 +389,7 @@ var catalog = map[string]Meta{
 		Related:  []string{"pgaudit_logs_parameters", "pgaudit_double_logging"},
 	},
 	"pgaudit_logs_parameters": {
+		Category: NoCategory,
 		Severity: "warn", CriticalWhen: "",
 		Dimension: "risk", ObjectClass: "setting",
 		Scope:    "infra",
@@ -333,6 +397,7 @@ var catalog = map[string]Meta{
 		Related:  []string{"pgaudit_silent"},
 	},
 	"pgaudit_double_logging": {
+		Category: NoCategory,
 		Severity: "info", CriticalWhen: "",
 		Dimension: "throughput", ObjectClass: "setting",
 		Scope:    "infra",
@@ -340,6 +405,7 @@ var catalog = map[string]Meta{
 		Related:  []string{"pgaudit_silent"},
 	},
 	"archiving_failing": {
+		Category: model.CategoryReplication,
 		Severity: "critical", CriticalWhen: "downgraded to info on a managed provider",
 		Dimension: "risk", ObjectClass: "cluster",
 		Scope:    "infra",
@@ -347,6 +413,7 @@ var catalog = map[string]Meta{
 		Related:  []string{"archiving_stalled", "replication_slot_inactive"},
 	},
 	"archiving_stalled": {
+		Category: model.CategoryReplication,
 		Severity: "critical", CriticalWhen: "downgraded to info on a managed provider",
 		Dimension: "risk", ObjectClass: "cluster",
 		Scope:    "infra",
@@ -354,6 +421,7 @@ var catalog = map[string]Meta{
 		Related:  []string{"archiving_failing"},
 	},
 	"archiving_disabled": {
+		Category: model.CategoryReplication,
 		Severity: "warn", CriticalWhen: "downgraded to info on a managed provider",
 		Dimension: "risk", ObjectClass: "cluster",
 		Scope:    "infra",
@@ -361,12 +429,14 @@ var catalog = map[string]Meta{
 		Related:  []string{"archiving_failing"},
 	},
 	"replication_slot_inactive": {
-		Severity: "warn", CriticalWhen: "retained WAL past the critical size",
+		Category: model.CategoryReplication,
+		Severity: "warn", CriticalWhen: "retained WAL past the critical size, or WAL the slot needs is gone or about to go",
 		Dimension: "risk", ObjectClass: "slot",
 		Scope:   "infra",
 		Related: []string{"vacuum_horizon_blocked", "replica_disconnected"},
 	},
 	"subscription_worker_down": {
+		Category: model.CategoryReplication,
 		Severity: "warn", CriticalWhen: "",
 		Dimension: "risk", ObjectClass: "sub",
 		Scope:    "infra",
@@ -374,6 +444,7 @@ var catalog = map[string]Meta{
 		Related:  []string{"replica_disconnected"},
 	},
 	"subscription_errors": {
+		Category: model.CategoryReplication,
 		Severity: "warn", CriticalWhen: "",
 		Dimension: "risk", ObjectClass: "sub",
 		Scope:    "history",
@@ -381,6 +452,7 @@ var catalog = map[string]Meta{
 		Related:  []string{"subscription_worker_down", "replica_identity_missing"},
 	},
 	"replica_behind": {
+		Category: model.CategoryReplication,
 		Severity: "warn", CriticalWhen: "",
 		Dimension: "risk", ObjectClass: "cluster",
 		Scope:    "infra",
@@ -388,6 +460,7 @@ var catalog = map[string]Meta{
 		Related:  []string{"replica_lag_time", "replica_disconnected"},
 	},
 	"deadlocks": {
+		Category: model.CategoryLocks,
 		Severity: "info", CriticalWhen: "",
 		Dimension: "risk", ObjectClass: "db",
 		Scope:    "history",
@@ -395,6 +468,7 @@ var catalog = map[string]Meta{
 		Related:  []string{"blocking_chains", "wait_lock_contention", "high_rollback_ratio"},
 	},
 	"query_slowdown": {
+		Category: model.CategoryQueries,
 		Severity: "warn", CriticalWhen: "",
 		Dimension: "latency", ObjectClass: "cluster",
 		Scope:    "history",
@@ -402,6 +476,7 @@ var catalog = map[string]Meta{
 		Related:  []string{"stale_statistics"},
 	},
 	"pgss_entries_evicted": {
+		Category: model.CategoryQueries,
 		Severity: "warn", CriticalWhen: "",
 		Dimension: "throughput", ObjectClass: "cluster",
 		Scope:    "history",
@@ -409,42 +484,63 @@ var catalog = map[string]Meta{
 		Related:  []string{"pg_stat_statements_missing"},
 	},
 	"work_mem_low": {
+		Category: model.CategoryQueries,
 		Severity: "warn", CriticalWhen: "",
 		Dimension: "throughput", ObjectClass: "setting",
 		Scope:   "workload",
 		Related: []string{"work_mem_overcommit", "wait_io_bound"},
 	},
 	"checkpoints_forced": {
+		Category: model.CategoryReplication,
 		Severity: "warn", CriticalWhen: "",
 		Dimension: "throughput", ObjectClass: "setting",
 		Scope:   "workload",
 		Related: []string{"wait_lwlock_pressure"},
 	},
+	"connections_growing": {
+		Category: model.CategoryConnections,
+		Severity: "info", CriticalWhen: "",
+		Dimension: "risk", ObjectClass: "cluster",
+		Scope:   "history",
+		Related: []string{"connection_saturation", "idle_connections_high"},
+	},
+	"idle_connections_high": {
+		Category: model.CategoryConnections,
+		Severity: "info", CriticalWhen: "",
+		Dimension: "cost", ObjectClass: "cluster",
+		Scope:   "workload",
+		Related: []string{"connection_saturation", "connections_overprovisioned", "connections_growing"},
+	},
 	"connections_overprovisioned": {
+		Category: model.CategoryConnections,
 		Severity: "info", CriticalWhen: "",
 		Dimension: "cost", ObjectClass: "cluster",
 		Scope:   "workload",
 		Related: []string{"connection_saturation", "work_mem_overcommit"},
 	},
 	"fsync_off": {
+		Category: NoCategory,
 		Severity: "critical", CriticalWhen: "",
 		Dimension: "risk", ObjectClass: "setting",
 		Scope:   "infra",
 		Related: []string{"full_page_writes_off"},
 	},
 	"full_page_writes_off": {
+		Category: NoCategory,
 		Severity: "critical", CriticalWhen: "",
 		Dimension: "risk", ObjectClass: "setting",
 		Scope:   "infra",
 		Related: []string{"fsync_off"},
 	},
 	"autovacuum_off": {
+		Category: model.CategoryTables,
 		Severity: "critical", CriticalWhen: "",
 		Dimension: "risk", ObjectClass: "setting",
 		Scope:   "infra",
 		Related: []string{"txid_wraparound", "autovacuum_disabled_on_table"},
 	},
 	"random_page_cost_high": {
+		Category: model.CategoryQueries,
 		Severity: "warn", CriticalWhen: "",
 		Dimension: "latency", ObjectClass: "setting",
 		Scope:    "infra",
@@ -452,35 +548,41 @@ var catalog = map[string]Meta{
 		Related:  []string{"seq_scan_heavy"},
 	},
 	"work_mem_overcommit": {
+		Category: model.CategoryQueries,
 		Severity: "warn", CriticalWhen: "",
 		Dimension: "risk", ObjectClass: "setting",
 		Scope:   "infra",
 		Related: []string{"work_mem_low", "connections_overprovisioned"},
 	},
 	"statement_timeout_unset": {
+		Category: model.CategoryConnections,
 		Severity: "info", CriticalWhen: "",
 		Dimension: "risk", ObjectClass: "setting",
 		Scope:   "infra",
 		Related: []string{"long_running_transaction", "idle_in_transaction"},
 	},
 	"io_timing_off": {
+		Category: NoCategory,
 		Severity: "info", CriticalWhen: "",
 		Dimension: "throughput", ObjectClass: "setting",
 		Scope:   "infra",
 		Related: []string{"wait_io_bound"},
 	},
 	"high_rollback_ratio": {
+		Category: model.CategoryConnections,
 		Severity: "warn", CriticalWhen: "",
 		Dimension: "throughput", ObjectClass: "cluster",
 		Scope: "workload",
 	},
 	"pg_stat_statements_missing": {
+		Category: model.CategoryQueries,
 		Severity: "info", CriticalWhen: "",
 		Dimension: "cost", ObjectClass: "cluster",
 		Scope:   "infra",
 		Related: []string{"pgss_entries_evicted"},
 	},
 	"stale_stats_window": {
+		Category: NoCategory,
 		Severity: "info", CriticalWhen: "",
 		Dimension: "cost", ObjectClass: "cluster",
 		Scope:   "workload",
@@ -603,6 +705,8 @@ var summaries = map[string]string{
 	"pgss_entries_evicted":         "pg_stat_statements is evicting entries, biasing the top list",
 	"work_mem_low":                 "queries spill sorts/hashes to temp files — work_mem too small",
 	"checkpoints_forced":           "too many checkpoints forced by WAL volume — raise max_wal_size",
+	"connections_growing":          "connections rose through a day and a night without falling back",
+	"idle_connections_high":        "one application's idle sessions hold a large share of the connection slots",
 	"connections_overprovisioned":  "max_connections far above what's used — wasted memory reservation",
 	"fsync_off":                    "fsync is off — a crash can irrecoverably corrupt the database",
 	"full_page_writes_off":         "full_page_writes off — a crash can leave torn pages",

@@ -220,8 +220,8 @@ func TestIntegration_collectsOneDatabasePrivately(t *testing.T) {
 	}
 	begins := int64(0)
 	for _, q := range all.Queries.Top {
-		if strings.EqualFold(q.Text, "BEGIN") {
-			begins += q.Calls
+		if strings.EqualFold(q.Text, "BEGIN") && q.Calls != nil {
+			begins += *q.Calls
 		}
 	}
 	// 22 were issued. Before PostgreSQL 17 the two seen first only set the base.
@@ -230,7 +230,7 @@ func TestIntegration_collectsOneDatabasePrivately(t *testing.T) {
 	}
 	found := false
 	for _, q := range r.Queries.Top {
-		found = found || strings.HasPrefix(q.Text, "SELECT count(*)") && q.Calls > 100
+		found = found || strings.HasPrefix(q.Text, "SELECT count(*)") && q.Calls != nil && *q.Calls > 100
 	}
 	if !found {
 		t.Errorf("the application's own statement is missing: %+v", r.Queries.Top)

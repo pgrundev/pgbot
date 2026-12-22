@@ -45,6 +45,7 @@ Lost durability, corruption, wraparound, replication — things that end in an o
 - **[txid_wraparound](txid_wraparound.md)** · Warn — transaction-id age climbing toward the 2.1-billion read-only wall
 - **[work_mem_overcommit](work_mem_overcommit.md)** · Warn — work_mem × max_connections exceeds effective_cache_size — OOM risk
 - **[checksums_disabled](checksums_disabled.md)** · Info — data checksums are off, so this class of corruption is silent
+- **[connections_growing](connections_growing.md)** · Info — connections rose through a day and a night without falling back
 - **[deadlocks](deadlocks.md)** · Info — PostgreSQL cancelled transactions to break deadlocks since the previous run
 - **[statement_timeout_unset](statement_timeout_unset.md)** · Info — no cluster-wide statement_timeout — a runaway query can run forever
 
@@ -93,5 +94,6 @@ Whole-database capacity lost to waits, cache misses, and write amplification.
 Over-provisioning and missing instrumentation.
 
 - **[connections_overprovisioned](connections_overprovisioned.md)** · Info — max_connections far above what's used — wasted memory reservation
+- **[idle_connections_high](idle_connections_high.md)** · Info — one application's idle sessions hold a large share of the connection slots
 - **[pg_stat_statements_missing](pg_stat_statements_missing.md)** · Info — pg_stat_statements isn't enabled — no query-level visibility
 - **[stale_stats_window](stale_stats_window.md)** · Info — the cumulative statistics window is very old — rates are near-meaningless

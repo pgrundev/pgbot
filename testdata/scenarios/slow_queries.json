@@ -61,7 +61,7 @@
     "source": "monitor_history"
    },
    "snapshot": {
-    "schema_version": "1.7.0",
+    "schema_version": "1.8.0",
     "collected_at": "2026-01-15T12:00:00Z",
     "fingerprint": "scenario00000001",
     "server": {
@@ -323,7 +323,7 @@
   }
  },
  "result": {
-  "analysis_schema_version": "1.0.0",
+  "analysis_schema_version": "1.1.0",
   "kind": "all",
   "collected_at": "2026-01-15T12:00:00Z",
   "target": {
@@ -332,6 +332,54 @@
    "version_num": 170002
   },
   "findings": [],
+  "health_score": {
+   "score": 100,
+   "state": "healthy",
+   "completeness": "complete",
+   "coverage": 1,
+   "categories": [
+    {
+     "category": "queries",
+     "score": 100,
+     "state": "healthy",
+     "weight": 0.3
+    },
+    {
+     "category": "connections",
+     "score": 100,
+     "state": "healthy",
+     "weight": 0.2
+    },
+    {
+     "category": "locks",
+     "score": 100,
+     "state": "healthy",
+     "weight": 0.15
+    },
+    {
+     "category": "tables",
+     "score": 100,
+     "state": "healthy",
+     "weight": 0.15
+    },
+    {
+     "category": "indexes",
+     "score": 100,
+     "state": "healthy",
+     "weight": 0.1
+    },
+    {
+     "category": "replication",
+     "score": 100,
+     "state": "healthy",
+     "weight": 0.1
+    }
+   ]
+  },
+  "outlook": {
+   "xid_share": 0.0279,
+   "mxid_share": 0.0005
+  },
   "advice": [
    {
     "id": "adv_86dee83adf98eaea",

@@ -112,7 +112,7 @@ func TestStatePersistence(t *testing.T) {
 		t.Fatal(err)
 	}
 	back, err := LoadState(p)
-	if err != nil || back.LastSuccess.Score != 90 || back.Failure.Count != 2 || back.LastSuccess.Findings[0].Key() != slow.Key() {
+	if err != nil || *back.LastSuccess.Score != 90 || back.Failure.Count != 2 || back.LastSuccess.Findings[0].Key() != slow.Key() {
 		t.Fatalf("round trip: %+v %v", back, err)
 	}
 	os.WriteFile(p, []byte("garbage"), 0o600)
@@ -355,7 +355,7 @@ func TestRunnerEndToEnd(t *testing.T) {
 		if failWith != nil {
 			return nil, failWith
 		}
-		return &InspectResult{Context: current, Score: 100 - 3*len(current.Findings), HasPgMonitor: true}, nil
+		return &InspectResult{Context: current, HasPgMonitor: true}, nil
 	})
 
 	current = ctxWith()
@@ -413,7 +413,7 @@ func TestRunnerMissingSecretIsAFailedCheck(t *testing.T) {
 
 func TestRunnerBusy(t *testing.T) {
 	r, _, _ := testRunner(t, func(context.Context, string) (*InspectResult, error) {
-		return &InspectResult{Context: ctxWith(), Score: 100, HasPgMonitor: true}, nil
+		return &InspectResult{Context: ctxWith(), HasPgMonitor: true}, nil
 	})
 	unlock, err := Lock(r.Paths.Lock)
 	if err != nil {

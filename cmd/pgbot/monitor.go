@@ -658,7 +658,7 @@ func monitorInspector(pgbotConfig string) monitor.Inspector {
 		if err != nil {
 			return nil, err
 		}
-		return &monitor.InspectResult{Context: c, Score: render.HealthScore(c), HasPgMonitor: target.Caps.HasPgMonitor}, nil
+		return &monitor.InspectResult{Context: c, HasPgMonitor: target.Caps.HasPgMonitor}, nil
 	}
 }
 
@@ -762,7 +762,7 @@ func (e *monitorEnv) status() error {
 
 func healthWord(u *ui, r *monitor.RunRecord) string {
 	crit, warn := r.Counts()
-	score := fmt.Sprintf("%d/100", r.Score)
+	score := r.ScoreText()
 	switch {
 	case crit > 0:
 		return u.st.Crit(score + " · " + countOf(crit, "critical issue", "critical issues"))
@@ -911,7 +911,7 @@ func (e *monitorEnv) printHealthLines(r *monitor.RunRecord) {
 	case warn > 0:
 		paint = u.st.Warn
 	}
-	u.println("Health score: " + paint(fmt.Sprintf("%d/100", r.Score)))
+	u.println("Health score: " + paint(r.ScoreText()))
 	switch {
 	case crit > 0:
 		u.println(u.st.Crit(countOf(crit, "critical issue", "critical issues")) + " needs attention.")
