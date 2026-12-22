@@ -143,6 +143,8 @@ func (d *Document) Observations() (out []Finding) {
 	}
 	var visit func(n *DocNode, limited bool) (missBelow bool)
 	visit = func(n *DocNode, limited bool) bool {
+		// EXISTS stops its subplan at the first row.
+		limited = limited || n.Parent == "SubPlan" || n.Parent == "InitPlan"
 		below := limited || n.Type == "Limit" || strings.Contains(n.JoinType, "Semi") || strings.Contains(n.JoinType, "Anti") || n.Type == "Merge Join"
 		miss := false
 		for _, c := range n.Children {
@@ -172,7 +174,8 @@ func (d *Document) Observations() (out []Finding) {
 			add("spill", n.Label()+" did not fit in work_mem and used temporary files",
 				"Check whether the row count is right first. An index can replace a sort; otherwise raise work_mem for this query only.", vals...)
 		}
-		if removed := val(n.RowsRemovedFilter) * n.Loops(); removed >= discardRows && removed >= discardFactor*math.Max(1, val(n.ActualRows)*n.Loops()) {
+		// Only a table's own filter: HAVING and the like discard rows that had to be made.
+		if removed := val(n.RowsRemovedFilter) * n.Loops(); n.Relation != "" && removed >= discardRows && removed >= discardFactor*math.Max(1, val(n.ActualRows)*n.Loops()) {
 			add("filter_discard", fmt.Sprintf("%s reads %s rows only to discard them", n.Label(), HumanRows(removed)),
 				"If the filter is selective in general, an index on its columns would avoid reading those rows. Run pgbot advise to have the planner check one.",
 				Value{"rows discarded", "rows", removed}, Value{"rows kept", "rows", val(n.ActualRows) * n.Loops()})

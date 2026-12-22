@@ -193,25 +193,47 @@ func (n *DocNode) clean(depth int, count *int) error {
 }
 
 var (
-	// Numbers ScrubQueryText leaves alone because no word boundary ends them:
-	// 1e5, 0x1f, 1_000.
-	reOddNumber = regexp.MustCompile(`(^|[^\pL\pN_$])\d[0-9A-Za-z_.]*`)
-	reQueryID   = regexp.MustCompile(`^-?\d{1,20}$`)
-	reSetting   = regexp.MustCompile(`^[A-Za-z0-9_.+-]{1,32}$`)
+	reQueryID = regexp.MustCompile(`^-?\d{1,20}$`)
+	reSetting = regexp.MustCompile(`^[A-Za-z0-9_.+-]{1,32}$`)
 )
+
+// The marks ScrubQueryText leaves. On one line `-- ?` would comment out what
+// follows, and two $REDACTED$ would read as one quoted region.
+var plainMarks = strings.NewReplacer("-- ?", " ", "/* ? */", " ", "$REDACTED$", "'?'")
 
 // CleanExpr removes every constant and comment from a SQL expression or
 // statement and bounds its length. Column names, operators and $N placeholders
-// stay.
+// stay. Cleaning the result again changes nothing: a stored document is cleaned
+// on every read, and its id covers this text.
 func CleanExpr(s string) string {
+	for range 8 { // SQL is stable after one round; malformed text may need more
+		next := cleanOnce(s)
+		if next == s {
+			return s
+		}
+		s = next
+	}
+	return "?"
+}
+
+func cleanOnce(s string) string {
 	if s == "" {
 		return ""
 	}
 	parts := strings.Split(conn.ScrubQueryText(s), `"`)
 	for i := 0; i < len(parts); i += 2 { // odd parts are quoted identifiers
-		parts[i] = reOddNumber.ReplaceAllString(parts[i], "${1}?")
+		parts[i] = plainMarks.Replace(parts[i])
 	}
-	return clip(printable(strings.Join(parts, `"`)), maxExprBytes)
+	s = strings.TrimSpace(printable(strings.Join(parts, `"`)))
+	if len(s) <= maxExprBytes {
+		return s
+	}
+	// Cut between words, so half a marker is never left behind.
+	s = s[:maxExprBytes-len("…")]
+	if i := strings.LastIndexByte(s, ' '); i > 0 {
+		s = s[:i]
+	}
+	return strings.ToValidUTF8(s, "") + "…"
 }
 
 // cleanName bounds an identifier and drops control characters, so an object

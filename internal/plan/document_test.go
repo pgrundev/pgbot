@@ -198,12 +198,12 @@ func TestCleanExpr(t *testing.T) {
 	for in, want := range map[string]string{
 		`((orders.customer_id = 42) AND ((status)::text = 'paid'::text))`: `((orders.customer_id = ?) AND ((status)::text = '?'::text))`,
 		`(x > 1e5) OR (y = 0x1F) OR (z < 1_000)`:                          `(x > ?) OR (y = ?) OR (z < ?)`,
-		`(x = -1.5e+10)`:                                                  `(x = -?.?+?)`,
+		`(x = -1.5e+10)`:                                                  `(x = -?)`,
 		`(col_2 = $1)`:                                                    `(col_2 = $1)`,
 		`("2fa code" = 7)`:                                                `("2fa code" = ?)`,
 		`(é1 = $2)`:                                                       `(é? = $2)`, // ASCII word boundaries: over-redacts, never under
-		`SELECT $q$secret$q$`:                                             `SELECT $REDACTED$`,
-		`a -- secret`:                                                     `a -- ?`,
+		`SELECT $q$secret$q$`:                                             `SELECT '?'`,
+		`a -- secret`:                                                     `a`,
 	} {
 		if got := CleanExpr(in); got != want {
 			t.Errorf("%s: got %s, want %s", in, got, want)
