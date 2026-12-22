@@ -32,7 +32,7 @@
   <a href="docs/providers.md">Provider notes</a>
 </p>
 
-> **Status: beta.** The `--json` contract is versioned (currently `1.6.0`, JSON
+> **Status: beta.** The `--json` contract is versioned (currently `1.7.0`, JSON
 > Schema published in [`schema/`](schema/)) and breaking changes to it are
 > treated as breaking changes to the tool. The human-readable report is **not**
 > a stable interface — parse `--json`, not the terminal output.
@@ -563,6 +563,12 @@ Every command takes the connection the same way — an argument, `$DATABASE_URL`
 | `activity` | live sessions right now — PIDs, ages, waits, and what each is running |
 | `report` | the full inspection as one self-contained HTML page (`pgbot report > report.html`) |
 | `advise` | planner-validated missing-index suggestions (needs hypopg) |
+| `advise --kind index\|query\|vacuum\|plan\|all` | the wider advisors, with evidence, risk, SQL and rollback; `advise list` · `show` · `dismiss` · `reopen` keep track |
+| `analyze --stdin` | the same analyzers on an evidence document: no database, no local store |
+| `plan import` · `list` · `show` · `diff` | keep and compare captured query plans, constants removed (offline) |
+| `workbook` | one query's optimization in one file: baseline, variants, plans, evidence (offline) |
+| `verify request` · `verify result` | exchange files with an external runner that tests a change on copies (offline) |
+| `prompt <advice-id\|finding-id>` | a review brief in Markdown, written without AI |
 | `sql explain "<SELECT …>"` | one query's plan, read in plain English — plan-only EXPLAIN, never executed (`--ai` for a prose reading) |
 | `ask "…"` · `explain` | a plain-language AI reading of the same deterministic findings |
 | `explain-finding <id>` | the catalogue page for a finding, offline |
@@ -797,6 +803,70 @@ tested on a separate copy before you build it.
 The baseline store lives at `$XDG_STATE_HOME/pgbot/baselines.db` (7 days at full
 resolution, hourly rollups to 90 days, 100 MB cap). It's yours — inspect and
 delete it with `pgbot baselines`.
+
+</details>
+
+<a name="advise-kind"></a>
+<details>
+<summary><b><code>advise --kind</code></b> — index, query, vacuum and plan advice, with the evidence</summary>
+
+```
+$ pgbot advise --kind all "$DATABASE_URL"
+● Index on public.orders (customer_id, created_at DESC): the planner would use it, estimated cost
+  100% lower
+  adv_8e965ae7d12cf4ce · index.missing · checked by the planner, not measured · confidence 60% · new
+    planner cost: 2662.33 cost units → 12.5 cost units (estimate)
+    index size: 23.2 MiB (estimate)
+  sql       CREATE INDEX CONCURRENTLY orders_customer_id_created_at_idx ON public.orders (customer_id, created_at DESC);
+  risk      every insert and every non-HOT update must also maintain it, beside the 3 index(es) …
+  undo      DROP INDEX CONCURRENTLY IF EXISTS public.orders_customer_id_created_at_idx;
+```
+
+- **index**: missing, duplicate, overlapping, invalid and little-used indexes, and
+  foreign keys without one. With hypopg the planner checks a proposal
+  (`planner_validated`). Without it the proposal rests on statistics
+  (`workload_evidence`) and says so. An index behind a constraint is never proposed
+  for removal, and none is called unused before 7 days of counters.
+- **query**: compares the time since an earlier run (`--since`, 15 minutes by
+  default) with the period before it, and separates slower calls from more calls,
+  rows, I/O, spills and lock waits. It names the reason when a comparison is weak.
+- **vacuum**: applies PostgreSQL's own trigger rules, with per-table settings and
+  the PostgreSQL 18 cap, and names what holds cleanup back. Dead rows are an
+  estimate, not a measure of bloat.
+- **plan**: reads the plans you imported with `pgbot plan import`.
+
+Everything that could not be checked is listed with the missing privilege or
+extension. Recommendations keep one id across runs: `pgbot advise list`,
+`show <id>`, `dismiss <id> --reason "…"`, `reopen <id>`. `--no-store` runs without
+any history. pgbot never runs the SQL it prints.
+
+</details>
+
+<a name="plans-and-workbooks"></a>
+<details>
+<summary><b><code>plan</code>, <code>workbook</code>, <code>verify</code>, <code>prompt</code></b> — from a slow query to a reviewed change</summary>
+
+```sh
+pgbot plan import before.json --query-id 4711   # EXPLAIN (FORMAT JSON) output or an auto_explain record
+pgbot plan diff plan_e2ea… plan_b98d…            # structure changed, only the time changed, or not enough evidence
+
+pgbot workbook create orders.json --title "Order lookup" --query-id 4711
+pgbot workbook add-variant orders.json baseline --median-ms 34 --runs 20
+pgbot workbook add-variant orders.json index --median-ms 3 --runs 20 \
+  --correctness equivalent --correctness-basis "same rows on 1000 samples"
+pgbot workbook compare orders.json
+
+pgbot prompt adv_8e96…                           # evidence, gaps, acceptance tests, rollback; no AI involved
+pgbot verify request adv_8e96… --target-alias shop --reviewed-by dana --out request.json
+pgbot verify result result.json --request request.json
+```
+
+Constants, parameter values and comments are removed from a plan before it is
+stored. A workbook variant that returns other rows never wins, however fast, and one
+nobody checked is not a winner. `verify` moves files only: a separate runner tests the
+change on copies, and pgbot refuses a result that was edited, is incomplete or
+answers another request. Its exit code is 0 for pass, 2 for fail, 1 for anything
+undecided and 3 for a refused file. None of these commands connects to a database.
 
 </details>
 
@@ -1044,6 +1114,10 @@ on stdio, so an AI agent can call pgbot as a read-only tool. It exposes
 - `inspect` — full findings as JSON
 - `unused_indexes`, `top_queries`, `vacuum_health` — the CLI's focused views
 - `suggest_indexes` — planner-validated index recommendations (hypopg)
+- `advise` — the index, query, vacuum and plan advisors, and what they could not check
+- `list_advice`, `review_brief` — stored recommendations with their state, and a brief for one
+- `list_plans`, `show_plan`, `diff_plans`, `workbook` — plans and optimization evidence
+  from the local store. They take ids only, never a file path
 - `index_code_correlation` — grades each unused/redundant/invalid index
   (`catalog_proven` / `needs_code_check` / `inconclusive`) and, for the actionable
   ones, the exact identifiers to grep (all case conventions) with the instruction
@@ -1380,22 +1454,44 @@ including the per-finding object-identity table — in
 <details>
 <summary><b>The <code>--json</code> contract</b> — versioned, PII-free, JSON Schema in <code>schema/</code></summary>
 
-> **Status: beta.** The `--json` contract is versioned (currently `1.6.0`, JSON
+> **Status: beta.** The `--json` contract is versioned (currently `1.7.0`, JSON
 > Schema published in [`schema/`](schema/)) and breaking changes to it are
 > treated as breaking changes to the tool. The human-readable report is **not**
 > a stable interface — parse `--json`, not the terminal output.
 
 `--json` (and `--format=json`) is the interface to build on — a versioned,
-PII-free document (`schema_version`, currently `1.6.0`) whose machine-checkable
+PII-free document (`schema_version`, currently `1.7.0`) whose machine-checkable
 JSON Schema is published in [`schema/`](schema/). Every section carries an
 `exactness` label — `sampled`, `cumulative`, `scraped`, or `unavailable` — so a
 consumer never mistakes a cumulative total for a live rate.
 
 Versioning policy: additive fields bump the minor version and are not breaking —
-a `1.5.0` consumer parses `1.6.0` output unchanged; breaking changes to the
+a `1.6.0` consumer parses `1.7.0` output unchanged; breaking changes to the
 contract are treated as breaking changes to the tool. `pgbot advise --json` has
 its own schema
 ([`schema/pgbot-advise-1.1.0.json`](schema/pgbot-advise-1.1.0.json)).
+
+The other documents have their own versions. A newer minor version is read; another
+major version is refused.
+
+| Document | Schema |
+|---|---|
+| standard input of `analyze --stdin` | [`pgbot-analyze-input-1.0.0.json`](schema/pgbot-analyze-input-1.0.0.json) |
+| output of `analyze` and `advise --kind … --json` | [`pgbot-analysis-1.0.0.json`](schema/pgbot-analysis-1.0.0.json) |
+| sanitized plan | [`pgbot-plan-1.0.0.json`](schema/pgbot-plan-1.0.0.json) |
+| workbook | [`pgbot-workbook-1.0.0.json`](schema/pgbot-workbook-1.0.0.json) |
+| verify request and result | [`request`](schema/pgbot-verify-request-1.0.0.json) · [`result`](schema/pgbot-verify-result-1.0.0.json) |
+
+`analyze` runs the code behind `inspect`, `advise --kind` and MCP, so a program that
+already holds a snapshot gets the same answer without a connection:
+
+```sh
+pgbot inspect --json --no-store "$DATABASE_URL" |
+  jq '{analyze_schema_version: "1.0.0", snapshot: .}' | pgbot analyze --stdin
+```
+
+It cannot ask the planner, and it reads no `.pgbot.toml`, so suppressions do not apply
+there. A document it cannot read ends with exit code 64.
 
 </details>
 

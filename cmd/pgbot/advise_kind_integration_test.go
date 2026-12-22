@@ -106,6 +106,13 @@ func TestIntegration_indexAdvisorOnRealWorkload(t *testing.T) {
 		}
 	}
 
+	if risks := strings.Join(ptrAdvice(r, "index.missing", "public.orders").Risks, "\n"); !strings.Contains(risks, "every insert") {
+		t.Errorf("a write-heavy table needs its upkeep cost stated: %s", risks)
+	}
+	if !strings.Contains(strings.Join(r.Notes, "\n"), "since the last statistics reset") {
+		t.Errorf("a fresh counter must not be read as an unused index, and the report must say so: %v", r.Notes)
+	}
+
 	// The same workload with HypoPG: the planner answers instead of a guess.
 	if _, err := db.Exec(context.Background(), `CREATE EXTENSION hypopg`); err != nil {
 		t.Logf("no hypopg here; the planner-validated half is covered on another server")
