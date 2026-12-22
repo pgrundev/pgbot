@@ -45,19 +45,19 @@ func Indexes(ev Evidence) (out []advice.Advice, notes []string) {
 	}
 	covered := map[string]bool{} // object of a planner-validated proposal
 	for _, a := range ev.Validated {
-		covered[a.Object] = true
+		covered[sameIndex(a.Object)] = true
 		add(a)
 	}
 	missing, skipped := missingIndexes(ev)
 	for _, a := range missing {
-		if !covered[a.Object] {
-			covered[a.Object] = true
+		if !covered[sameIndex(a.Object)] {
+			covered[sameIndex(a.Object)] = true
 			add(a)
 		}
 	}
 	notes = append(notes, skipped...)
 	for _, a := range foreignKeys(c) {
-		if !servesForeignKey(out, a, ev.Dismissed) && !covered[a.Object] {
+		if !servesForeignKey(out, a, ev.Dismissed) && !covered[sameIndex(a.Object)] {
 			add(a)
 		}
 	}
@@ -453,6 +453,17 @@ func servesForeignKey(proposed []advice.Advice, fk advice.Advice, dismissed map[
 		}
 	}
 	return false
+}
+
+// sameIndex is an index object without sort directions. The planner path writes
+// "created_at DESC" where the statistics path writes "created_at"; both mean one
+// recommendation, with one ID and one dismissal.
+func sameIndex(object string) string {
+	table, keys, ok := splitObject(object)
+	if !ok {
+		return object
+	}
+	return table + "(" + strings.Join(keys, ",") + ")"
 }
 
 // splitObject undoes indexObject; sort directions are dropped.

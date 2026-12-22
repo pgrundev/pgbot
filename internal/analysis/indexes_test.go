@@ -219,3 +219,17 @@ func TestForeignKey_servedByWiderProposal(t *testing.T) {
 		t.Errorf("an index that does not lead with the constraint's column does not serve it: %v", fk)
 	}
 }
+
+// The planner and the statistics path describe one index differently. It must be
+// one recommendation, or a dismissal would not hold.
+func TestIndexIdentity_ignoresDirection(t *testing.T) {
+	id := func(object string) string {
+		return finish(advice.Advice{Advisor: advice.AdvisorIndex, Rule: "index.missing", Object: object}).ID
+	}
+	if id("public.orders(customer_id,created_at DESC)") != id("public.orders(customer_id,created_at)") {
+		t.Error("two ids for one index")
+	}
+	if id("public.orders(customer_id)") == id("public.orders(created_at)") {
+		t.Error("one id for two indexes")
+	}
+}
