@@ -3,6 +3,7 @@ package pglog
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"regexp"
 	"strconv"
@@ -58,8 +59,10 @@ type Ingest struct {
 
 	Left LeftOut
 
-	last    time.Time      // for ordinals: identical records at one instant
-	ordinal map[string]int // that have no session or line number
+	// Identical records at one instant that have no session or line number are
+	// numbered. newest is the latest instant, in milliseconds.
+	ordinal map[string]ordinal
+	newest  int64
 }
 
 // LeftOut counts the well-formed records that were not kept, and why.
@@ -418,14 +421,77 @@ func (g *Ingest) id(r Record, ev telemetry.LogEvent) string {
 	key := fmt.Sprintf("%d|%s|%d", r.Time.UnixMilli(), r.Session, r.Line)
 	if r.Session == "" || r.Line == 0 {
 		key = fmt.Sprintf("%d|%d|%s|%s|%s", r.Time.UnixMilli(), r.PID, ev.Severity, ev.Category, ev.Summary)
-		if !r.Time.Equal(g.last) || g.ordinal == nil {
-			g.last, g.ordinal = r.Time, map[string]int{}
-		}
-		g.ordinal[key]++
-		key += "|" + strconv.Itoa(g.ordinal[key])
+		key += "|" + strconv.Itoa(g.number(key, r.Time.UnixMilli()))
 	}
 	h := sha256.Sum256([]byte("pgbot-log-event-v1|" + key))
 	return hex.EncodeToString(h[:12])
+}
+
+type ordinal struct {
+	At int64 `json:"at"`
+	N  int   `json:"n"`
+}
+
+// Processes write their records in a slightly different order than they stamp
+// them, so an instant is not over with the first later record.
+const (
+	ordinalKeepMS = 5000
+	ordinalSaveMS = 200  // what a restart can fall into
+	ordinalSaved  = 1000 // at most
+)
+
+func (g *Ingest) number(key string, at int64) int {
+	h := sha256.Sum256([]byte(key))
+	k := hex.EncodeToString(h[:8])
+	if g.ordinal == nil {
+		g.ordinal = map[string]ordinal{}
+	}
+	if at/ordinalKeepMS > g.newest/ordinalKeepMS {
+		for k, o := range g.ordinal {
+			if o.At < at-ordinalKeepMS {
+				delete(g.ordinal, k)
+			}
+		}
+	}
+	g.newest = max(g.newest, at)
+	o := ordinal{at, g.ordinal[k].N + 1}
+	g.ordinal[k] = o
+	return o.N
+}
+
+// Save adds the numbers of the last instants to a cursor from Tail.Cursor, for
+// Resume. Tail itself ignores them.
+func (g *Ingest) Save(cursor string) string {
+	var c map[string]json.RawMessage
+	if json.Unmarshal([]byte(cursor), &c) != nil || c == nil {
+		return cursor
+	}
+	last := map[string]ordinal{}
+	for k, o := range g.ordinal {
+		if o.At >= g.newest-ordinalSaveMS && len(last) < ordinalSaved {
+			last[k] = o
+		}
+	}
+	if len(last) == 0 {
+		return cursor
+	}
+	c["ordinals"], _ = json.Marshal(last)
+	b, _ := json.Marshal(c)
+	return string(b)
+}
+
+// Resume takes the numbers back from a cursor.
+func (g *Ingest) Resume(cursor string) {
+	var c struct {
+		Ordinals map[string]ordinal `json:"ordinals"`
+	}
+	if json.Unmarshal([]byte(cursor), &c) != nil {
+		return
+	}
+	g.ordinal = c.Ordinals
+	for _, o := range c.Ordinals {
+		g.newest = max(g.newest, o.At)
+	}
 }
 
 func hasAnyPrefix(s string, ps []string) bool {

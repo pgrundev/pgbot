@@ -67,11 +67,23 @@ or the base report. The new failures are real.
   every record in them was of unknown kind and no plan was captured.
 - A new baseline store is created readable by its owner only, as the history file was already.
   An existing file keeps its mode.
+- `monitor run` on a server with more than 20,000 distinct statements could count PGBot's own
+  statements as the application's.
+- Plain text logs without a session id: equal records of one process in the same millisecond
+  could be stored as one, after a restart or with another process's record in between.
+- After the database server's clock was set back, history could claim full coverage although
+  minutes were missing.
+- The history's `-wal` file shrinks back to 8 MB after a large write.
 - Text, SARIF and JUnit name the objects of a finding, up to ten. With
   `--fail-on-new` they name and count only the new ones: "1 new foreign key(s)
   without a supporting index, new: public.refunds" instead of "2 foreign key(s)"
   at "cluster". JSON keeps every field and adds `new_objects`. Space to reclaim is
   added up for the new indexes only.
+- SARIF results point to a file (`physicalLocation`), which GitHub documents as required
+  and earlier versions left out: `.pgbot.toml`, or the file given with `--sarif-file`
+  (action input `sarif-file`). The object names stay in `logicalLocations`. This follows
+  GitHub's documentation; an upload to GitHub was not tried.
+- SARIF of a suppressed finding contained `null` members, which SARIF 2.1.0 does not allow.
 - SARIF results carry `partialFingerprints.primaryLocationLineHash`, made of the
   finding and its single object. GitHub documents that it recognizes an alert by this
   value and the rule id, so an alert now stays the same when a finding gains an object.

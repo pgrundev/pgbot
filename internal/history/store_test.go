@@ -2,8 +2,10 @@ package history
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"math"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -226,5 +228,52 @@ func TestPruneSurvivesAClockJump(t *testing.T) {
 	}
 	if r.Coverage.CoveredSeconds != 120 || r.ResolutionSeconds != 60 {
 		t.Errorf("%v seconds left at resolution %d", r.Coverage.CoveredSeconds, r.ResolutionSeconds)
+	}
+}
+
+// After the source clock was set back, the same minutes are observed again. They
+// must not make up for minutes nobody watched.
+func TestTimeSeenTwiceIsNotMoreCoverage(t *testing.T) {
+	at := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
+	s := open(t, filepath.Join(t.TempDir(), "h.db"), at.Add(2*time.Hour), Limits{})
+	for pass := range 2 {
+		for i := range 30 {
+			b := minute(at.Add(time.Duration(i)*time.Minute), 1, 60)
+			b.BatchID = fmt.Sprintf("p%d-%d", pass, i)
+			write(t, s, b)
+		}
+	}
+	write(t, s, minute(at.Add(59*time.Minute), 1, 60))
+	r, err := s.Report(Options{From: at, To: at.Add(time.Hour)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := r.Coverage; math.Abs(got.Ratio-31.0/60) > 0.01 || got.CoveredSeconds != 31*60 {
+		t.Errorf("31 of 60 minutes were observed: %+v", got)
+	}
+	if r.Load.AAS == nil || math.Abs(*r.Load.AAS-1) > 0.01 {
+		t.Errorf("load %+v", r.Load)
+	}
+}
+
+// One large transaction must not leave a large -wal file behind for ever.
+func TestWALFileIsBounded(t *testing.T) {
+	at := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
+	path := filepath.Join(t.TempDir(), "h.db")
+	s := open(t, path, at, Limits{})
+	big := minute(at, 1, 60)
+	for i := range 40 {
+		big.Plans = append(big.Plans, telemetry.PlanRecord{PlanID: fmt.Sprint(i), ObservedAt: at, Plan: json.RawMessage(`"` + strings.Repeat("x", 1<<20) + `"`)})
+	}
+	write(t, s, big)
+	for i := 1; i < 4; i++ {
+		write(t, s, minute(at.Add(time.Duration(i)*time.Minute), 1, 60))
+	}
+	st, err := os.Stat(path + "-wal")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if st.Size() > 9<<20 {
+		t.Errorf("the -wal file keeps %d MB", st.Size()>>20)
 	}
 }

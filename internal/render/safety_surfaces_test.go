@@ -42,7 +42,7 @@ func TestSafety_everySurfaceCarriesGuards(t *testing.T) {
 	}{
 		{"JSON", render(func(b *bytes.Buffer) error { return JSON(b, guardedContext()) }),
 			[]string{"blocking_caveats", "unused_index.per_node", "DROP INDEX"}},
-		{"SARIF", render(func(b *bytes.Buffer) error { return SARIF(b, guardedContext()) }),
+		{"SARIF", render(func(b *bytes.Buffer) error { return SARIF(b, guardedContext(), "") }),
 			[]string{"DROP INDEX", "the index is unused on every replica"}},
 		{"JUnit", render(func(b *bytes.Buffer) error { return JUnit(b, guardedContext(), "warn") }),
 			[]string{"DROP INDEX", "the index is unused on every replica", "VACUUM FULL"}},

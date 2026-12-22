@@ -1325,7 +1325,9 @@ pgbot inspect "$DATABASE_URL" --fail-on=critical --format=sarif > pgbot.sarif
 `--format=sarif` produces [SARIF 2.1.0](https://sarifweb.azurewebsites.net/);
 upload it with `github/codeql-action/upload-sarif` and every finding lands in your
 repo's **Security** tab, linked to its catalogue page. `--format=junit` feeds
-Jenkins/GitLab test panes. Suppressed findings stay visible (a SARIF suppression /
+Jenkins/GitLab test panes. GitHub wants every alert to point to a file: that is
+`.pgbot.toml` at the root of the repository, or the one you name with
+`--sarif-file db/schema.sql`. Keep it the same, since another file makes another alert. Suppressed findings stay visible (a SARIF suppression /
 a JUnit `skipped`) and never affect the exit code.
 
 </details>

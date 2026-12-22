@@ -468,14 +468,7 @@ func (s *Sampler) pollStatements(ctx context.Context, every time.Duration) error
 		s.newEpoch(snap.At)
 	}
 	deltas, interval, ok := s.stmts.Advance(snap, every*5/2)
-	var unknown []int64
-	seen := map[int64]bool{}
-	for _, d := range deltas {
-		if t := s.texts[strconv.FormatInt(d.Key.QueryID, 10)]; (t == nil || !t.final) && !seen[d.Key.QueryID] {
-			seen[d.Key.QueryID] = true
-			unknown = append(unknown, d.Key.QueryID)
-		}
-	}
+	unknown := s.unknownStatements(deltas)
 	s.setStatus("statements", telemetry.StatusOK, "")
 	s.mu.Unlock()
 	if !ok {
@@ -490,16 +483,45 @@ func (s *Sampler) pollStatements(ctx context.Context, every time.Duration) error
 
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.addStatements(snap.At, interval, deltas, texts)
+	return nil
+}
+
+// unknownStatements lists the statements whose text was not fetched yet, and
+// remembers for addStatements which of the others not to count: the text map can
+// be emptied in between.
+func (s *Sampler) unknownStatements(deltas []StmtDelta) (unknown []int64) {
+	seen := map[int64]bool{}
+	s.flagged = map[string]stmtText{}
+	for _, d := range deltas {
+		id := strconv.FormatInt(d.Key.QueryID, 10)
+		if t := s.texts[id]; t != nil && t.final {
+			if t.own || t.control {
+				s.flagged[id] = *t
+			}
+		} else if !seen[d.Key.QueryID] {
+			seen[d.Key.QueryID] = true
+			unknown = append(unknown, d.Key.QueryID)
+		}
+	}
+	return unknown
+}
+
+// addStatements counts what other sessions ran.
+func (s *Sampler) addStatements(at time.Time, interval time.Duration, deltas []StmtDelta, texts []statementText) {
 	for _, x := range texts {
 		text := clip(strings.TrimSpace(conn.ScrubQueryText(x.Query)), telemetry.MaxTextBytes)
-		s.remember(strconv.FormatInt(x.QueryID, 10), stmtText{text: text, own: x.Own, control: x.Control, final: true})
+		id, st := strconv.FormatInt(x.QueryID, 10), stmtText{text: text, own: x.Own, control: x.Control, final: true}
+		if s.remember(id, st); st.own || st.control {
+			s.flagged[id] = st
+		}
 		s.role = x.Role
 	}
 	iv := interval.Seconds()
 	var calls, ms float64
 	for _, d := range deltas {
 		id := strconv.FormatInt(d.Key.QueryID, 10)
-		if t := s.texts[id]; t != nil && (t.own || t.control && d.Key.UserID == s.role) {
+		if t := s.flagged[id]; t.own || t.control && d.Key.UserID == s.role {
 			continue
 		}
 		calls, ms = calls+float64(d.Calls), ms+d.TotalMS
@@ -513,9 +535,8 @@ func (s *Sampler) pollStatements(ctx context.Context, every time.Duration) error
 		}
 		s.queries[k] = &q
 	}
-	s.delta("pg_statement_calls", "", snap.At, iv, calls)
-	s.delta("pg_statement_time", "", snap.At, iv, ms)
-	return nil
+	s.delta("pg_statement_calls", "", at, iv, calls)
+	s.delta("pg_statement_time", "", at, iv, ms)
 }
 
 // userScope tells roles apart without naming them.
