@@ -157,14 +157,20 @@ func TestIntegration_queryRegressions(t *testing.T) {
 		repeat(t, db, nb, `SELECT max(pad) FROM b WHERE k = $1`, k)
 		repeat(t, db, 200, `SELECT count(*) FROM generate_series(1,20000) WHERE $1::int IS NOT NULL`, k)
 		for i := range 25 {
+			released := make(chan error, 1)
 			if locked {
 				if _, err := holder.Exec(ctx, `BEGIN`); err != nil {
 					t.Fatal(err)
 				}
 				repeat(t, holder, 1, `UPDATE l SET v = v + 0 WHERE id = 1`, nil)
-				go func() { time.Sleep(20 * time.Millisecond); _, _ = holder.Exec(ctx, `COMMIT`) }()
+				go func() { time.Sleep(20 * time.Millisecond); _, err := holder.Exec(ctx, `COMMIT`); released <- err }()
+			} else {
+				released <- nil
 			}
 			repeat(t, db, 1, `UPDATE l SET v = $1 WHERE id = 1`, func(int) any { return i })
+			if err := <-released; err != nil {
+				t.Fatal(err)
+			}
 			time.Sleep(5 * time.Millisecond)
 		}
 	}

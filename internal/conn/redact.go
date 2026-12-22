@@ -179,6 +179,9 @@ func isIdentChar(c byte) bool {
 	return c == '_' || c == '$' || c >= '0' && c <= '9' || c >= 'A' && c <= 'Z' || c >= 'a' && c <= 'z' || c >= 0x80
 }
 
+// Greedy up to the last "@" before a space: a password may hold an unescaped one.
+var reEmbeddedURLPassword = regexp.MustCompile(`(?i)(postgres(?:ql)?://[^\s:/@]*:)\S*@`)
+
 // RedactConnString returns a connection string safe to print in logs, errors,
 // and JSON: the password is replaced with "REDACTED". Accepts URL form
 // (postgres://user:pass@host/db, or ?password=… in the query) and best-effort
@@ -194,6 +197,8 @@ func RedactConnString(cs string) string {
 		u.RawQuery = reURLQueryPassword.ReplaceAllString(u.RawQuery, "${1}password=REDACTED")
 		return u.String()
 	}
+	// A URL inside other text, such as an error message or an object name.
+	cs = reEmbeddedURLPassword.ReplaceAllString(cs, "${1}REDACTED@")
 	// keyword/DSN form: password=secret or password='secret'
 	return reKeywordPassword.ReplaceAllString(cs, `${1}REDACTED`)
 }

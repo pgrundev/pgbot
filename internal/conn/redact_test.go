@@ -230,3 +230,10 @@ func TestScrubQueryText_EStringEscapes(t *testing.T) {
 		}
 	}
 }
+
+func TestRedactConnString_insideText(t *testing.T) {
+	got := RedactConnString("cannot reach postgres://u:s3c@ret@db:5432/app?x=1 (timeout)")
+	if want := "cannot reach postgres://u:REDACTED@db:5432/app?x=1 (timeout)"; got != want {
+		t.Errorf("got %q", got)
+	}
+}
