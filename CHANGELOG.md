@@ -36,11 +36,6 @@ or the base report. The new failures are real.
   for dead rows in user tables. It names the holder that does block them; if there is
   none, it is an `info` about the system catalogs. Near the wraparound limit it stays
   `critical`. `table_bloat` points to it only when user tables are held back.
-- `pgbot advise`, `pgbot sql explain` and the MCP tools `suggest_indexes` and `explain_plan`
-  refuse a query when planning alone would run one of the application's functions:
-  PostgreSQL evaluates `IMMUTABLE` and `STABLE` functions with constant arguments during
-  planning, as pgbot's role. The refusal names the function. What this cannot see is
-  written down in `SECURITY.md`.
 - `pgbot workbook compare` takes the spread of the runs into account. A variant wins, or
   is called slower, only when the difference is larger than its 95% margin. With no
   `--stddev-ms` on one side, or fewer than 5 runs, the answer is "not decided" with the
@@ -58,10 +53,6 @@ or the base report. The new failures are real.
 - `pgbot advise --json` holds `database` and `available`, as its schema always said,
   and prints a document with the reason when the advisor cannot run. It used to
   print nothing.
-- Query text: a quote inside a quoted identifier or a string (`"it's"`, `'$$'`) could
-  leave a later literal readable in reports, history and sent batches. Literals are now
-  found the way the server reads them. Numbers such as `1e10`, `1_000_000` and `0xFF`
-  are masked too. Text stored by an earlier version is not rewritten.
 - Vacuum advice and `vacuum_horizon_blocked` no longer blame sessions of other
   databases, running vacuums, or (advice only) a logical slot that holds back system
   catalogs alone: none of them keeps dead rows of your tables.
@@ -176,6 +167,26 @@ or the base report. The new failures are real.
 - `connection_saturation` counts against the slots an ordinary role can use.
 - `pgbot vacuum` and MCP `vacuum_health` apply PostgreSQL's own rule: planner row
   counts, insert-triggered vacuums and the PostgreSQL 18 cap.
+
+## [0.11.2] - UNRELEASED
+
+Security release. Update if you use `pgbot sql explain`, `pgbot advise` or the MCP
+server, or if you share, store or send pgbot's output.
+
+### Security
+- `pgbot sql explain`, `pgbot advise` and the MCP tools `explain_plan` and
+  `suggest_indexes` could run functions of the inspected database. PostgreSQL evaluates
+  `IMMUTABLE` and `STABLE` functions with constant arguments while it plans a query, so
+  the plan-only `EXPLAIN` ran them with the rights of pgbot's role. Such a query is now
+  refused and the function is named. `advise` says which queries it left out for this
+  reason. `SECURITY.md` lists what the check cannot see. Connect with a `pg_monitor`
+  role, not as a superuser.
+- Query text could keep a literal value readable in reports, `--json`, the baseline
+  store and text sent to an AI provider: after a quote inside a quoted identifier
+  (`"it's"`) or inside another kind of quote, and when PostgreSQL had cut the statement
+  short inside a literal. pgbot now reads quotes the way the server does and masks a cut
+  literal to its end. Numbers such as `1e10`, `1_000_000` and `0xFF` are masked too.
+  Baselines stored by an earlier version are not rewritten.
 
 ## [0.11.1] - 2026-11-24
 
@@ -1035,6 +1046,7 @@ or the base report. The new failures are real.
   1.25.13, and golang.org/x/text to v0.39.0; `govulncheck` now runs in CI and
   reports no vulnerabilities.
 
+[0.11.2]: https://github.com/pgrundev/pgbot/releases/tag/v0.11.2
 [0.11.1]: https://github.com/pgrundev/pgbot/releases/tag/v0.11.1
 [0.11.0]: https://github.com/pgrundev/pgbot/releases/tag/v0.11.0
 [0.10.0]: https://github.com/pgrundev/pgbot/releases/tag/v0.10.0
