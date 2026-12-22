@@ -8,12 +8,15 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"sync/atomic"
 	"time"
 
 	"github.com/pgrundev/pgbot/internal/conn"
 	"github.com/pgrundev/pgbot/internal/history"
+	"github.com/pgrundev/pgbot/internal/pglog"
 	"github.com/pgrundev/pgbot/internal/render"
 	"github.com/pgrundev/pgbot/internal/sampler"
+	"github.com/pgrundev/pgbot/internal/telemetry"
 	"github.com/spf13/cobra"
 )
 
@@ -183,6 +186,34 @@ func checkCollector(ctx context.Context, w io.Writer, connString string, f colle
 			line(true, "statements", "pg_stat_statements")
 		} else {
 			warn("statements", "pg_stat_statements is not installed: calls and execution times are unavailable, load is still sampled")
+		}
+	}
+	if (f.logs.file != "" || f.logs.server) && err == nil {
+		lp := logPoller{f: f.logs}
+		r, err := lp.poll(ctx, t)
+		switch {
+		case err != nil:
+			line(false, "logs", conn.RedactConnString(err.Error()))
+		case r.Status != telemetry.StatusOK:
+			line(false, "logs", r.Reason)
+			if f.logs.server && r.Status == telemetry.StatusDenied {
+				fmt.Fprintf(w, "      As an admin, in database %q: %s\n", t.Caps.Database, pglog.ReadGrantSQL(t.Pool.Config().User))
+			}
+		default:
+			line(true, "logs", "readable; new records are followed from now on")
+		}
+	}
+	var identified atomic.Pointer[telemetry.Target]
+	if t != nil {
+		identified.Store(&telemetry.Target{Fingerprint: targetFingerprint(t)})
+	}
+	if read, err := f.hostSource(&identified); err != nil {
+		line(false, "host", err.Error())
+	} else if read != nil && t != nil {
+		if _, err := read(ctx); err != nil {
+			line(false, "host", err.Error())
+		} else {
+			line(true, "host", f.host+" for target "+f.hostTarget)
 		}
 	}
 	if failed > 0 {

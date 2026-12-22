@@ -11,11 +11,13 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/BurntSushi/toml"
 	"github.com/pgrundev/pgbot/internal/conn"
 	"github.com/pgrundev/pgbot/internal/history"
+	"github.com/pgrundev/pgbot/internal/host"
 	"github.com/pgrundev/pgbot/internal/monitor"
 	"github.com/pgrundev/pgbot/internal/sampler"
 	"github.com/pgrundev/pgbot/internal/store"
@@ -43,6 +45,9 @@ type collectorFlags struct {
 	listen          string
 	quiet           bool
 	logs            logSourceFlags
+	host            string
+	hostTarget      string
+	hostPaths       host.Paths
 }
 
 func (f *collectorFlags) register(fl *pflag.FlagSet) {
@@ -62,6 +67,10 @@ func (f *collectorFlags) register(fl *pflag.FlagSet) {
 	f.logs.register(fl)
 	fl.StringVar(&f.logs.file, "log-file", "", "also read this server log: a file (with its rotated copies), directory or glob on this machine")
 	fl.BoolVar(&f.logs.server, "server-log", false, "also read the server log through the connection (needs EXECUTE on pg_read_binary_file)")
+	fl.StringVar(&f.host, "host", "", "also measure the database's machine: linux (this machine), cgroup=PATH or node-exporter=URL or file")
+	fl.StringVar(&f.hostTarget, "host-target", "", "the target that runs on that machine (fingerprint shown by check-config); required with --host")
+	fl.StringVar(&f.hostPaths.Data, "host-data-dir", "", "data directory on that machine, to watch its free space")
+	fl.StringVar(&f.hostPaths.WAL, "host-wal-dir", "", "WAL directory on that machine, when it is a separate filesystem")
 	fl.BoolVar(&f.quiet, "quiet", false, "log only problems to stderr")
 }
 
@@ -252,6 +261,11 @@ func runCollector(ctx context.Context, connString string, f collectorFlags) erro
 		cfg.Logs = (&logPoller{f: f.logs, cursor: saved}).poll
 	}
 
+	var identified atomic.Pointer[telemetry.Target]
+	if cfg.Host, err = f.hostSource(&identified); err != nil {
+		return err
+	}
+
 	stateDir, err := collectorStateDir()
 	if err != nil {
 		return err
@@ -292,6 +306,7 @@ func runCollector(ctx context.Context, connString string, f collectorFlags) erro
 		if err := claim(t); err != nil {
 			return err
 		}
+		identified.Store(&t)
 		if hist != nil {
 			if err := hist.RememberConnection(key, t.Fingerprint); err != nil {
 				return fmt.Errorf("history: %w", err)
@@ -324,6 +339,34 @@ func runCollector(ctx context.Context, connString string, f collectorFlags) erro
 	}
 	info("stopped; the last samples are saved")
 	return nil
+}
+
+// hostSource opens --host. The operator names the target the machine belongs to;
+// for any other target the measurements are withheld.
+func (f *collectorFlags) hostSource(identified *atomic.Pointer[telemetry.Target]) (func(context.Context) (*telemetry.HostSample, error), error) {
+	if f.host == "" {
+		if f.hostTarget != "" || f.hostPaths != (host.Paths{}) {
+			return nil, usageErrf("--host-target and --host-*-dir need --host")
+		}
+		return nil, nil
+	}
+	if f.hostTarget == "" {
+		return nil, usageErrf("--host needs --host-target: PGBot does not guess which machine a database runs on.\nRun `pgbot monitor check-config` for the target's fingerprint")
+	}
+	src, err := host.Open(f.host, f.hostPaths)
+	if err != nil {
+		return nil, usageErrf("--host: %v", err)
+	}
+	return func(ctx context.Context) (*telemetry.HostSample, error) {
+		t := identified.Load()
+		if t == nil {
+			return nil, nil
+		}
+		if t.Fingerprint != f.hostTarget {
+			return nil, &sampler.StatusError{Status: telemetry.StatusUnsupported, Reason: "--host-target names another database"}
+		}
+		return src.Sample(ctx)
+	}, nil
 }
 
 func collectorStateDir() (string, error) {
