@@ -66,6 +66,7 @@ func TestEveryStringOfABatchIsAccountedFor(t *testing.T) {
 		LoadSample: WaitClass WaitEvent QueryID | PostgreSQL's words
 		SessionSample: State WaitClass WaitEvent QueryID | PostgreSQL's words
 		SessionSample: QueryText | conn.ScrubStatement
+		SessionSample: BackendType | sampler.workerKind: PostgreSQL's words
 		BlockEdge: LockType | PostgreSQL's words
 		QueryDelta: QueryID UserScope | numbers and an opaque scope
 		QueryDelta: Text | conn.ScrubStatement

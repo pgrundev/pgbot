@@ -226,7 +226,7 @@ func (s *Sampler) activity(ctx context.Context, every time.Duration) error {
 		}
 		kind := ""
 		if r.BackendType != "client backend" {
-			kind = r.BackendType
+			kind = workerKind(r.BackendType)
 		} else { // a long vacuum is no forgotten transaction
 			longest = max(longest, r.XactS)
 		}
@@ -630,4 +630,14 @@ func (s *Sampler) pollHost(ctx context.Context, _ time.Duration) error {
 		s.points = append(s.points, metric("host_fs_total", f.Name, at, f.TotalBytes), metric("host_fs_available", f.Name, at, f.AvailBytes))
 	}
 	return nil
+}
+
+// workerKind names a process that is no client. An extension can give its worker
+// any text as a type, so only PostgreSQL's own words are repeated.
+func workerKind(t string) string {
+	switch t {
+	case "", "autovacuum worker", "parallel worker", "logical replication worker", "logical replication apply worker":
+		return t
+	}
+	return "background worker"
 }

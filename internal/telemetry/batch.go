@@ -152,7 +152,8 @@ type SessionSample struct {
 	QuerySeconds float64   `json:"query_seconds"`
 	QueryID      string    `json:"query_id,omitempty"`
 	QueryText    string    `json:"query_text,omitempty"` // scrubbed; the LAST statement seen, not proof it took the lock
-	// BackendType is set when this is not a client, e.g. "autovacuum worker".
+	// BackendType is set when this is not a client: a word of PostgreSQL such as
+	// "autovacuum worker", or "background worker".
 	BackendType string `json:"backend_type,omitempty"`
 }
 
