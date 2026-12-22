@@ -2,8 +2,10 @@ package history
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"math"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -251,5 +253,27 @@ func TestTimeSeenTwiceIsNotMoreCoverage(t *testing.T) {
 	}
 	if r.Load.AAS == nil || math.Abs(*r.Load.AAS-1) > 0.01 {
 		t.Errorf("load %+v", r.Load)
+	}
+}
+
+// One large transaction must not leave a large -wal file behind for ever.
+func TestWALFileIsBounded(t *testing.T) {
+	at := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
+	path := filepath.Join(t.TempDir(), "h.db")
+	s := open(t, path, at, Limits{})
+	big := minute(at, 1, 60)
+	for i := range 40 {
+		big.Plans = append(big.Plans, telemetry.PlanRecord{PlanID: fmt.Sprint(i), ObservedAt: at, Plan: json.RawMessage(`"` + strings.Repeat("x", 1<<20) + `"`)})
+	}
+	write(t, s, big)
+	for i := 1; i < 4; i++ {
+		write(t, s, minute(at.Add(time.Duration(i)*time.Minute), 1, 60))
+	}
+	st, err := os.Stat(path + "-wal")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if st.Size() > 9<<20 {
+		t.Errorf("the -wal file keeps %d MB", st.Size()>>20)
 	}
 }

@@ -82,7 +82,7 @@ func Open(path string, l Limits) (*Store, error) {
 	}
 	// auto_vacuum must be set before the first table exists; it lets pruning
 	// give space back without rewriting the file.
-	db, err := sql.Open("sqlite", path+"?_pragma=busy_timeout(10000)&_pragma=auto_vacuum(2)&_pragma=journal_mode(WAL)&_pragma=synchronous(NORMAL)&_pragma=foreign_keys(1)")
+	db, err := sql.Open("sqlite", path+"?_pragma=busy_timeout(10000)&_pragma=auto_vacuum(2)&_pragma=journal_mode(WAL)&_pragma=journal_size_limit(8388608)&_pragma=synchronous(NORMAL)&_pragma=foreign_keys(1)")
 	if err != nil {
 		return nil, err
 	}
