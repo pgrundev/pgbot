@@ -20,7 +20,7 @@ type PlanRef struct {
 // One side can be missing; Summary then says so.
 type PlanEvidence struct {
 	Before *PlanRef `json:"before,omitempty"` // the last one before the current window
-	After  *PlanRef `json:"after,omitempty"`  // the first one in it that differs from Before, else the first
+	After  *PlanRef `json:"after,omitempty"`  // the first one since that differs from Before, else the first
 	// StructureChanged is unknown (absent) with one side missing.
 	StructureChanged *bool  `json:"structure_changed,omitempty"`
 	Summary          string `json:"summary"`
@@ -28,13 +28,14 @@ type PlanEvidence struct {
 }
 
 // plansAround picks the plans on both sides of c's start, nil when none was
-// captured for this query.
+// captured for this query. A plan taken after the window ended is still "after":
+// the history runs a minute or two behind, and a plan is often imported just now.
 func plansAround(plans []*plan.Document, id string, b, c *QueryWindow) *PlanEvidence {
 	var before *plan.Document
 	var after []*plan.Document
 	for _, p := range plans {
 		switch {
-		case p.QueryID != id || p.Linkage != plan.LinkQueryID || !p.ObservedAt.Before(c.To):
+		case p.QueryID != id || p.Linkage != plan.LinkQueryID:
 		case !p.ObservedAt.Before(c.From):
 			after = append(after, p)
 		case before == nil || p.ObservedAt.After(before.ObservedAt):

@@ -29,10 +29,11 @@ func TestCompareQueries_linksPlansAroundTheChange(t *testing.T) {
 			"p2", "p3", "yes", "structure changed"},
 		"changed later in the window": {[]*plan.Document{captured("p2", "7", "a", 50), captured("p3", "7", "a", 61), captured("p4", "7", "b", 80)},
 			"p2", "p4", "yes", "structure changed"},
-		"same":        {[]*plan.Document{captured("p1", "7", "a", 50), captured("p2", "7", "a", 70)}, "p1", "p2", "no", "the structure is the same"},
-		"only before": {[]*plan.Document{captured("p1", "7", "a", 50), captured("x", "8", "b", 70)}, "p1", "", "unknown", "none since"},
-		"only after":  {[]*plan.Document{captured("p1", "7", "a", 70)}, "", "p1", "unknown", "none before"},
-		"older":       {[]*plan.Document{captured("p1", "7", "a", -500), captured("p2", "7", "b", 70)}, "p1", "p2", "yes", "older than the baseline period"},
+		"imported just now": {[]*plan.Document{captured("p1", "7", "a", 50), captured("p2", "7", "b", 121)}, "p1", "p2", "yes", "structure changed"},
+		"same":              {[]*plan.Document{captured("p1", "7", "a", 50), captured("p2", "7", "a", 70)}, "p1", "p2", "no", "the structure is the same"},
+		"only before":       {[]*plan.Document{captured("p1", "7", "a", 50), captured("x", "8", "b", 70)}, "p1", "", "unknown", "none since"},
+		"only after":        {[]*plan.Document{captured("p1", "7", "a", 70)}, "", "p1", "unknown", "none before"},
+		"older":             {[]*plan.Document{captured("p1", "7", "a", -500), captured("p2", "7", "b", 70)}, "p1", "p2", "yes", "older than the baseline period"},
 	} {
 		r := Analyze(Evidence{Snapshot: &model.Context{}, Windows: windows(), Plans: c.plans, PlanFlags: " --store s.db"}, "query")
 		e := change(t, r.Comparison, "7").Plans
