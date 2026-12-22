@@ -251,6 +251,7 @@ func (s *Store) Write(_ context.Context, e sampler.Envelope) error {
 	if e.LogCursor != "" {
 		w.exec(`INSERT INTO log_cursors VALUES (?, ?) ON CONFLICT(target) DO UPDATE SET cursor = excluded.cursor`, target, e.LogCursor)
 	}
+	w.onceOnly(target, ts)
 	if w.err != nil {
 		return w.err
 	}
@@ -312,6 +313,23 @@ func (w *writer) exec(q string, args ...any) (changed int64) {
 		changed, w.err = r.RowsAffected()
 	}
 	return changed
+}
+
+// onceOnly keeps a minute at 60 seconds. It can have been observed twice, when the
+// source clock was set back; load and coverage then become the average of both, or
+// the surplus would hide minutes that nobody watched.
+func (w *writer) onceOnly(target string, ts int64) {
+	if w.err != nil {
+		return
+	}
+	var covered float64
+	if w.err = w.tx.QueryRow(`SELECT covered FROM coverage WHERE target = ? AND res = ? AND ts = ?`, target, minuteRes, ts).Scan(&covered); w.err != nil || covered <= minuteRes+0.5 {
+		return
+	}
+	f := minuteRes / covered
+	w.exec(`UPDATE coverage SET covered = ?4, wall = min(wall, ?4) WHERE target = ?1 AND res = ?2 AND ts = ?3`, target, minuteRes, ts, float64(minuteRes))
+	w.exec(`UPDATE load SET seconds = seconds * ?4 WHERE target = ?1 AND res = ?2 AND ts = ?3`, target, minuteRes, ts, f)
+	w.exec(`UPDATE metrics SET sum = sum * ?4 WHERE target = ?1 AND res = ?2 AND ts = ?3 AND name IN ('pg_load', 'pg_covered')`, target, minuteRes, ts, f)
 }
 
 // json appends v, encoded, as the last argument.

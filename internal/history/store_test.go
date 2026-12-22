@@ -228,3 +228,28 @@ func TestPruneSurvivesAClockJump(t *testing.T) {
 		t.Errorf("%v seconds left at resolution %d", r.Coverage.CoveredSeconds, r.ResolutionSeconds)
 	}
 }
+
+// After the source clock was set back, the same minutes are observed again. They
+// must not make up for minutes nobody watched.
+func TestTimeSeenTwiceIsNotMoreCoverage(t *testing.T) {
+	at := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
+	s := open(t, filepath.Join(t.TempDir(), "h.db"), at.Add(2*time.Hour), Limits{})
+	for pass := range 2 {
+		for i := range 30 {
+			b := minute(at.Add(time.Duration(i)*time.Minute), 1, 60)
+			b.BatchID = fmt.Sprintf("p%d-%d", pass, i)
+			write(t, s, b)
+		}
+	}
+	write(t, s, minute(at.Add(59*time.Minute), 1, 60))
+	r, err := s.Report(Options{From: at, To: at.Add(time.Hour)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := r.Coverage; math.Abs(got.Ratio-31.0/60) > 0.01 || got.CoveredSeconds != 31*60 {
+		t.Errorf("31 of 60 minutes were observed: %+v", got)
+	}
+	if r.Load.AAS == nil || math.Abs(*r.Load.AAS-1) > 0.01 {
+		t.Errorf("load %+v", r.Load)
+	}
+}

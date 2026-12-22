@@ -58,6 +58,8 @@ or the base report. The new failures are real.
   statements as the application's.
 - Plain text logs without a session id: equal records of one process in the same millisecond
   could be stored as one, after a restart or with another process's record in between.
+- After the database server's clock was set back, history could claim full coverage although
+  minutes were missing.
 - Text, SARIF and JUnit name the objects of a finding, up to ten. With
   `--fail-on-new` they name and count only the new ones: "1 new foreign key(s)
   without a supporting index, new: public.refunds" instead of "2 foreign key(s)"
