@@ -171,3 +171,18 @@ func TestDiskLimitDropsOldestFirst(t *testing.T) {
 		t.Errorf("the newest data went too: %+v %v", r.Coverage, err)
 	}
 }
+
+func TestBusyCommitIsListed(t *testing.T) {
+	s := open(t, filepath.Join(t.TempDir(), "h.db"), t0.Add(time.Hour), Limits{})
+	b := minute(t0, 1, 60)
+	b.Load = append(b.Load, telemetry.LoadSample{WaitClass: "WAL", WaitEvent: "IO:WALSync", QueryID: "8", Seconds: 30})
+	b.Queries = append(b.Queries, telemetry.QueryDelta{QueryID: "8", Text: "COMMIT", Calls: 5}, telemetry.QueryDelta{QueryID: "9", Text: "BEGIN", Calls: 5})
+	write(t, s, b)
+	r, err := s.Report(Options{From: t0, To: t0.Add(time.Minute), Section: "queries"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(r.Queries.Top) != 2 || r.Queries.Top[1].Text != "COMMIT" || r.Queries.HiddenHousekeeping != 1 {
+		t.Errorf("%+v", r.Queries)
+	}
+}

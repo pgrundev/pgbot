@@ -695,7 +695,8 @@ func (s *Store) queries(o Options, r *Report) error {
 	for id, q := range stats {
 		out.TotalMS += q.TotalMS
 		q.Text = texts[id]
-		if !o.All && o.QueryID == "" && reHousekeeping.MatchString(q.Text) {
+		// COMMIT is noise until it is where the time goes, waiting for the WAL.
+		if !o.All && o.QueryID == "" && reHousekeeping.MatchString(q.Text) && q.LoadSeconds <= 0.01*out.LoadSeconds {
 			out.HiddenHousekeeping++
 			continue
 		}
