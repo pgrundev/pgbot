@@ -31,6 +31,10 @@ const (
 // MinP95Calls is the fewest timed calls a 95th percentile may rest on.
 const MinP95Calls = 100
 
+// MinEffect is the smallest relative change in speed worth calling one, unless
+// the requester says otherwise.
+const MinEffect = 0.10
+
 // Result is what a runner reports after testing one change on two matched copies:
 // the untouched control and the candidate that received the change.
 type Result struct {

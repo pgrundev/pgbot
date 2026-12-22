@@ -137,6 +137,12 @@ or the base report. The new failures are real.
   answered.
 
 ### Added
+- `pgbot evaluate` and the MCP tool `evaluate`: one versioned interface to PGBot's
+  judgement for other programs. Evidence goes in as JSON, findings, advice and verdicts come
+  out, with no connection, configuration or state. `--describe` lists the kinds and their
+  default thresholds. See `docs/evaluate.md`; `testdata/scenarios` holds shared examples.
+- The verdict on a tested change (kind `verify`) is now decided here, from the timings and
+  checks a runner recorded, so any runner reaches the same one.
 - `pgbot monitor run --connect-socket PATH` connects through a local forwarder
   while TLS keeps checking the real host; `--status-file PATH` reports the
   collector's state from the start, also when the database was never reached;

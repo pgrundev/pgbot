@@ -1,0 +1,64 @@
+{
+ "name": "change_wrong_rows",
+ "summary": "A rewrite returns other rows: it fails, however fast it is.",
+ "request": {
+  "evaluate_schema_version": "1.0.0",
+  "id": "change_wrong_rows",
+  "kind": "verify",
+  "input": {
+   "checks": [
+    {
+     "name": "change_applies",
+     "status": "pass"
+    },
+    {
+     "name": "identical_results",
+     "status": "fail"
+    }
+   ],
+   "policy": {
+    "min_effect": 0.1,
+    "min_absolute_ms": 0.05,
+    "min_rounds": 5,
+    "min_calls": 100,
+    "require_improvement": true,
+    "allow_regression": false
+   },
+   "queries": [
+    {
+     "correctness": "different",
+     "id": "orders_by_customer",
+     "kind": "read",
+     "role": "target",
+     "rounds": null
+    }
+   ],
+   "seed": 1
+  }
+ },
+ "result": {
+  "verdict": "fail",
+  "performance": "inconclusive",
+  "reasons": [
+   "results differ from the control: a faster wrong answer is a failure"
+  ],
+  "queries": [
+   {
+    "id": "orders_by_customer",
+    "role": "target",
+    "kind": "read",
+    "outcome": "inconclusive",
+    "control": {
+     "calls": 0,
+     "errors": 0
+    },
+    "candidate": {
+     "calls": 0,
+     "errors": 0
+    },
+    "rounds": 0,
+    "correctness": "different"
+   }
+  ]
+ }
+}

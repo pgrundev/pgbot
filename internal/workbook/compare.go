@@ -4,12 +4,14 @@ import (
 	"fmt"
 	"math"
 	"strings"
+
+	"github.com/pgrundev/pgbot/internal/verifydoc"
 )
 
 // Rules for calling a winner.
 const (
-	minRuns   = 5    // fewer timed runs are an anecdote
-	minEffect = 0.10 // below this the difference is not worth calling
+	minRuns   = 5 // fewer timed runs are an anecdote
+	minEffect = verifydoc.MinEffect
 )
 
 // Standing of a variant against the baseline.

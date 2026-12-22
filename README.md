@@ -566,6 +566,7 @@ Every command takes the connection the same way — an argument, `$DATABASE_URL`
 | `advise` | planner-validated missing-index suggestions (needs hypopg) |
 | `advise --kind index\|query\|vacuum\|plan\|all` | the wider advisors, with evidence, risk, SQL and rollback; `advise list` · `show` · `dismiss` · `reopen` keep track |
 | `analyze --stdin` | the same analyzers on an evidence document: no database, no local store |
+| `evaluate` | the judgement behind every command, for programs: evidence in, findings and verdicts out — see [docs/evaluate.md](docs/evaluate.md) |
 | `plan import` · `list` · `show` · `diff` | keep and compare captured query plans, constants removed (offline) |
 | `workbook` | one query's optimization in one file: baseline, variants, plans, evidence (offline) |
 | `verify request` · `verify result` | exchange files with an external runner that tests a change on copies (offline) |
@@ -1130,6 +1131,7 @@ on stdio, so an AI agent can call pgbot as a read-only tool. It exposes
 - `advise` — the index, query, vacuum and plan advisors, and what they could not check
 - `list_advice`, `review_brief` — stored recommendations with their state, and a brief for one
 - `list_plans`, `show_plan`, `diff_plans`, `workbook` — plans and optimization evidence
+- `evaluate` — judge evidence you already have, by the same rules
   from the local store. They take ids only, never a file path
 - `index_code_correlation` — grades each unused/redundant/invalid index
   (`catalog_proven` / `needs_code_check` / `inconclusive`) and, for the actionable
