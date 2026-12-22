@@ -1,6 +1,7 @@
 package main
 
 import (
+	"github.com/pgrundev/pgbot/internal/analysis"
 	"github.com/pgrundev/pgbot/internal/config"
 	"github.com/pgrundev/pgbot/internal/findings"
 	"github.com/pgrundev/pgbot/internal/model"
@@ -52,6 +53,11 @@ func computeFindings(c *model.Context, f inspectFlags) error {
 			}
 		}
 		c.Findings = kept
+	}
+
+	// The strongest advice no finding already tells, and what could not be seen.
+	if !f.schemaProfile() {
+		analysis.Fold(c)
 	}
 
 	// --fail-on-new: mark findings already in the base report as preexisting, so

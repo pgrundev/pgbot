@@ -117,6 +117,7 @@ func renderGrouped(b *strings.Builder, st styler, c *model.Context, width int) {
 	emit("CRITICAL", st.crit, crit)
 	emit("WARNING", st.warn, warn)
 	emit("NOTE", st.info, note)
+	renderAdvice(b, st, c, width)
 
 	if hidden > 0 {
 		fmt.Fprintln(b, st.dim(fmt.Sprintf("%d finding(s) suppressed by config (see --full)", hidden)))
@@ -214,4 +215,37 @@ func pgLower(num int) string {
 		return "postgres"
 	}
 	return fmt.Sprintf("postgres %d.%d", num/10000, num%100)
+}
+
+// renderAdvice prints the recommendations no finding already tells, then the
+// areas this run could not see. Both are absent on a healthy, fully visible
+// database.
+func renderAdvice(b *strings.Builder, st styler, c *model.Context, width int) {
+	if len(c.Advice) > 0 {
+		fmt.Fprintln(b, st.info("ADVICE"))
+		for _, a := range c.Advice {
+			where := a.Object
+			if a.QueryID != "" && a.Advisor == "query" {
+				where = "query " + a.QueryID
+			}
+			title := a.Title
+			if where != "" && !strings.Contains(title, where) && a.Advisor != "index" {
+				title += " (" + where + ")"
+			}
+			for i, l := range wrapText(title, width-4) {
+				fmt.Fprintf(b, "%s %s\n", map[bool]string{true: st.info("●"), false: " "}[i == 0], l)
+			}
+		}
+		fmt.Fprintf(b, "%s\n\n", st.dim("  evidence, risk and SQL: pgbot advise --kind all"))
+	}
+	if len(c.NotChecked) > 0 {
+		fmt.Fprintln(b, st.dim("NOT CHECKED"))
+		for _, u := range c.NotChecked {
+			for i, l := range wrapText(u.Area+": "+u.Missing, width-4) {
+				fmt.Fprintf(b, "%s %s\n", map[bool]string{true: st.dim("○"), false: " "}[i == 0], st.dim(l))
+			}
+			fmt.Fprintf(b, "  %s\n", st.dim("→ "+u.Next))
+		}
+		fmt.Fprintln(b)
+	}
 }
