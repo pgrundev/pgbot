@@ -15,16 +15,9 @@ import (
 // (ScrubQueryText preserves $N placeholders so normalized DML is unharmed.)
 
 var (
-	// '...' string literals (SQL-escaped ''); E'...' also takes backslash escapes.
-	reSingleQuoted = regexp.MustCompile(`\b[Ee]'(?:[^'\\]|\\.|'')*'|'(?:[^']|'')*'`)
-	// Dollar-quoted regions. RE2 has no backreferences, so we match an opening
-	// $tag$ to the NEXT $tag$ non-greedily rather than the same tag — for
-	// well-formed bodies this is exact, and for odd input it over-redacts, which
-	// is the safe direction for a privacy scrubber.
-	reDollarQuoted = regexp.MustCompile(`\$[A-Za-z0-9_]*\$[\s\S]*?\$[A-Za-z0-9_]*\$`)
-	reEmail        = regexp.MustCompile(`[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}`)
-	reUUID         = regexp.MustCompile(`\b[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\b`)
-	reNumber       = regexp.MustCompile(`\b\d+(?:\.\d+)?\b`)
+	reEmail  = regexp.MustCompile(`[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}`)
+	reUUID   = regexp.MustCompile(`\b[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\b`)
+	reNumber = regexp.MustCompile(`\b\d+(?:\.\d+)?\b`)
 	// A $N placeholder (from pg_stat_statements normalization) OR a bare numeric
 	// literal. The alternation matches $N first, so the replace func sees it whole
 	// and preserves it — we scrub bare literals but must keep normalized
@@ -32,6 +25,8 @@ var (
 	// (utility statements like DO blocks are stored VERBATIM by pgss, not
 	// normalized, so they can carry real literals).
 	reNumberOrPlaceholder = regexp.MustCompile(`\$\d+|\b\d+(?:\.\d+)?\b`)
+	// Spellings no word boundary ends: 1e5, 1.5e-3, 0x1f, 1_000.
+	reOddNumber = regexp.MustCompile(`(^|[^\pL\pN_$])(?:\d[\d_]*(?:\.[\d_]*)?[eE][+-]?\d+|\d[0-9A-Za-z_.]*)`)
 
 	// Connection-string passwords: `?password=…` in a URL's query (libpq accepts
 	// it there as well as in the userinfo) and `password=…` in keyword form.
@@ -40,39 +35,36 @@ var (
 )
 
 // ScrubQueryText removes literal values from raw SQL so no customer data can
-// leave the machine via a query string. Order matters: strip comments first
-// (free text no shape regex catches), then quoted regions (they may contain
-// emails/uuids/numbers we'd otherwise leave a trace of), then the remaining bare
+// leave the machine via a query string. Order matters: comments (free text no
+// shape regex catches) and quoted regions first, as they may contain
+// emails/uuids/numbers we'd otherwise leave a trace of, then the remaining bare
 // identifiers-shaped-like-PII, then loose numbers.
 func ScrubQueryText(sql string) string {
 	if sql == "" {
 		return sql
 	}
-	sql = scrubComments(sql)
-	// Literal replacement, NOT ReplaceAllString: the latter applies Expand
-	// semantics, so "$REDACTED$" would be parsed as a reference to a (nonexistent)
-	// capture group named "REDACTED" plus a trailing "$", both expanding to empty
-	// — deleting the marker entirely (over-redacts safely, but a reader sees
-	// "DO ;" with no signal that content was removed). Use literal replacement
-	// everywhere so a "$" in any replacement is never re-interpreted.
-	s := reDollarQuoted.ReplaceAllLiteralString(sql, "$REDACTED$")
-	s = reSingleQuoted.ReplaceAllLiteralString(s, "'?'")
-	s = failClosed(s)
+	s := scrubQuoted(sql)
 	s = reEmail.ReplaceAllLiteralString(s, "?")
 	s = reUUID.ReplaceAllLiteralString(s, "?")
-	s = reNumberOrPlaceholder.ReplaceAllStringFunc(s, func(m string) string {
+	parts := strings.Split(s, `"`)
+	for i := 0; i < len(parts); i += 2 { // odd parts are quoted identifiers
+		parts[i] = reOddNumber.ReplaceAllString(parts[i], "${1}?")
+	}
+	return reNumberOrPlaceholder.ReplaceAllStringFunc(strings.Join(parts, `"`), func(m string) string {
 		if m[0] == '$' { // keep $N pg_stat_statements placeholders
 			return m
 		}
 		return "?"
 	})
-	return s
 }
 
-// scrubComments replaces every comment body with "?" (`-- ?`, `/* ? */`). A lexer,
-// not a regex: `--` inside a string isn't a comment, and `'` inside a comment
-// isn't a string. An unterminated comment runs to the end — over-redacting.
-func scrubComments(s string) string {
+// scrubQuoted replaces every comment body, string and dollar-quoted region with
+// a marker. One lexer, not a regex per kind: `--` inside a string isn't a
+// comment, `'` inside a comment or an identifier isn't a string, and a
+// dollar-quoted body may hold other dollar quotes. Text can be cut short (by
+// track_activity_query_size); what an unclosed opening starts is dropped to the
+// end, so it fails closed.
+func scrubQuoted(s string) string {
 	var b strings.Builder
 	b.Grow(len(s))
 	n := len(s)
@@ -80,84 +72,90 @@ func scrubComments(s string) string {
 		c := s[i]
 		switch {
 		case c == '-' && i+1 < n && s[i+1] == '-':
-			j := i + 2
-			for j < n && s[j] != '\n' && s[j] != '\r' {
-				j++
-			}
 			b.WriteString("-- ?")
-			i = j
+			for i += 2; i < n && s[i] != '\n' && s[i] != '\r'; i++ {
+			}
 		case c == '/' && i+1 < n && s[i+1] == '*':
-			depth, j := 1, i+2
-			for j < n && depth > 0 {
-				switch {
-				case s[j] == '/' && j+1 < n && s[j+1] == '*':
-					depth++
-					j += 2
-				case s[j] == '*' && j+1 < n && s[j+1] == '/':
-					depth--
-					j += 2
-				default:
-					j++
+			depth := 1
+			for i += 2; i < n && depth > 0; i++ {
+				if s[i] == '/' && i+1 < n && s[i+1] == '*' {
+					depth, i = depth+1, i+1
+				} else if s[i] == '*' && i+1 < n && s[i+1] == '/' {
+					depth, i = depth-1, i+1
 				}
 			}
 			b.WriteString("/* ? */")
-			i = j
-		case c == '\'':
-			escapes := i > 0 && (s[i-1] == 'E' || s[i-1] == 'e') && (i < 2 || !isIdentChar(s[i-2]))
-			j := i + 1
-			for j < n {
-				if escapes && s[j] == '\\' {
-					j += 2
-					continue
-				}
-				if s[j] == '\'' {
-					if j+1 < n && s[j+1] == '\'' { // '' escapes a quote
-						j += 2
-						continue
-					}
-					j++
-					break
-				}
-				j++
+		case c == '\'' || (c == 'E' || c == 'e') && i+1 < n && s[i+1] == '\'' && (i == 0 || !isIdentChar(s[i-1])):
+			end := stringEnd(s, i)
+			if end < 0 {
+				b.WriteString("'?…")
+				return b.String()
 			}
-			j = min(j, n)
-			b.WriteString(s[i:j])
-			i = j
+			b.WriteString("'?'")
+			i = end
 		case c == '"':
-			j := i + 1
-			for j < n {
-				if s[j] == '"' {
-					if j+1 < n && s[j+1] == '"' {
-						j += 2
-						continue
-					}
-					j++
-					break
-				}
-				j++
+			end := quoteEnd(s, i, false)
+			if end < 0 { // never closed: not an identifier, so keep reading what follows
+				end = i + 1
 			}
-			j = min(j, n)
-			b.WriteString(s[i:j])
-			i = j
+			b.WriteString(s[i:end])
+			i = end
 		case c == '$' && (i == 0 || !isIdentChar(s[i-1])):
-			if tag, ok := dollarTag(s[i:]); ok {
-				end := strings.Index(s[i+len(tag):], tag)
-				j := n
-				if end >= 0 {
-					j = i + len(tag) + end + len(tag)
-				}
-				b.WriteString(s[i:j])
-				i = j
+			tag, ok := dollarTag(s[i:])
+			if !ok {
+				b.WriteByte(c)
+				i++
 				continue
 			}
-			b.WriteByte(c)
-			i++
+			end := strings.Index(s[i+len(tag):], tag)
+			if end < 0 {
+				b.WriteString("$REDACTED…")
+				return b.String()
+			}
+			b.WriteString("$REDACTED$")
+			i += end + 2*len(tag)
 		default:
 			b.WriteByte(c)
 			i++
 		}
 	}
 	return b.String()
+}
+
+// quoteEnd returns the index after the quote closing the one at s[i], or -1. A
+// doubled quote stays inside, as does a backslash-escaped one when escapes is on.
+func quoteEnd(s string, i int, escapes bool) int {
+	q := s[i]
+	for i++; i < len(s); i++ {
+		switch {
+		case escapes && s[i] == '\\':
+			i++
+		case s[i] == q && i+1 < len(s) && s[i+1] == q:
+			i++
+		case s[i] == q:
+			return i + 1
+		}
+	}
+	return -1
+}
+
+// stringEnd is quoteEnd for a string that may start with E. After white space
+// with a line break another quote continues the same string, escapes included.
+func stringEnd(s string, i int) int {
+	escapes := s[i] != '\''
+	if escapes {
+		i++
+	}
+	end := quoteEnd(s, i, escapes)
+	for escapes && end >= 0 {
+		rest := strings.TrimLeft(s[end:], " \t\r\n\f\v")
+		next := len(s) - len(rest)
+		if !strings.HasPrefix(rest, "'") || !strings.ContainsAny(s[end:next], "\r\n") {
+			break
+		}
+		end = quoteEnd(s, next, true)
+	}
+	return end
 }
 
 // dollarTag returns the $tag$ (or $$) opening s. `$1` is a parameter, not a quote.
@@ -201,47 +199,6 @@ func RedactConnString(cs string) string {
 	cs = reEmbeddedURLPassword.ReplaceAllString(cs, "${1}REDACTED@")
 	// keyword/DSN form: password=secret or password='secret'
 	return reKeywordPassword.ReplaceAllString(cs, `${1}REDACTED`)
-}
-
-// failClosed runs after complete literals are replaced. Text cut short (by
-// track_activity_query_size) can end inside a literal or a dollar-quoted body,
-// which the regexes leave untouched; whatever follows an opening that never
-// closed is masked to the end instead of passing through.
-func failClosed(s string) string {
-	for i := 0; i < len(s); i++ {
-		switch {
-		case s[i] == '"': // quoted identifier: skip it whole
-			j := i + 1
-			for j < len(s) {
-				if s[j] == '"' {
-					if j+1 < len(s) && s[j+1] == '"' {
-						j += 2
-						continue
-					}
-					break
-				}
-				j++
-			}
-			i = j
-		case strings.HasPrefix(s[i:], "'?'"):
-			i += 2
-		case strings.HasPrefix(s[i:], "$REDACTED$"):
-			i += len("$REDACTED$") - 1
-		case s[i] == '\'':
-			return s[:i] + "'?…"
-		case s[i] == '$':
-			if loc := reDollarTag.FindStringIndex(s[i:]); loc != nil && loc[0] == 0 && (i == 0 || !isWordByte(s[i-1])) {
-				return s[:i] + "$REDACTED…"
-			}
-		}
-	}
-	return s
-}
-
-var reDollarTag = regexp.MustCompile(`^\$(?:[A-Za-z_][A-Za-z0-9_]*)?\$`)
-
-func isWordByte(b byte) bool {
-	return b == '_' || (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z') || (b >= '0' && b <= '9')
 }
 
 // Server error text quotes data in its own syntax: DETAIL "Key (cols)=(values)",

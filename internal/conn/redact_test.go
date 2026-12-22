@@ -161,9 +161,9 @@ func TestScrubQueryText_comments(t *testing.T) {
 	}
 }
 
-func TestScrubComments_EStringEscape(t *testing.T) {
+func TestScrubQueryText_commentMarkInEString(t *testing.T) {
 	in := `SELECT E'it\'s -- x', c FROM t`
-	if got := scrubComments(in); got != in {
+	if got := ScrubQueryText(in); got != `SELECT '?', c FROM t` {
 		t.Errorf("`--` inside an E'' string is not a comment: %q -> %q", in, got)
 	}
 }
