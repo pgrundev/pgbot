@@ -14,7 +14,7 @@ func ScrubStatement(sql string) string {
 	if !reUtility.MatchString(s) {
 		return s
 	}
-	parts := splitStatements(s)
+	parts := splitUnquoted(s)
 	for i, p := range parts {
 		parts[i] = cutUtility(p)
 	}
@@ -55,19 +55,4 @@ func cutUtility(s string) string {
 		return reOwner.ReplaceAllString(s, "$1 ?")
 	}
 	return s
-}
-
-// splitStatements cuts scrubbed text at semicolons outside quoted names.
-func splitStatements(s string) (out []string) {
-	start, quoted := 0, false
-	for i := range len(s) {
-		switch {
-		case s[i] == '"':
-			quoted = !quoted
-		case s[i] == ';' && !quoted:
-			out = append(out, s[start:i])
-			start = i + 1
-		}
-	}
-	return append(out, s[start:])
 }

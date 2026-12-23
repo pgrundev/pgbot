@@ -22,6 +22,9 @@ var errorValues = []struct {
 	{regexp.MustCompile(`(?s)((?:invalid input|malformed|out of range)[^"]*: )"(?:.*"|.*)`), `${1}"?"`},
 	{regexp.MustCompile(`(?s)(\b(?:invalid )?value )".*"( (?:is out of range|for ))`), `${1}"?"${2}`},
 	{regexp.MustCompile(`(?s)(\btime zone )".*"( (?:not|is) )`), `${1}"?"${2}`},
+	// invalid value for parameter "TimeZone": "value", parameter "my.token" changed to "value"
+	{regexp.MustCompile(`(?s)(\bvalue for parameter "[^"]*": )".*"`), `${1}"?"`},
+	{regexp.MustCompile(`(\bparameter "[^"]*" (?:cannot be )?changed to )"[^\n]*"`), `${1}"?"`},
 	// DETAIL: Token "value" is invalid. CONTEXT: JSON data, line 1: {"a": value...
 	{regexp.MustCompile(`(?s)(\bToken )".*"( is invalid)`), `${1}"?"${2}`},
 	{regexp.MustCompile(`(\bfound )"[^\n]*"`), `${1}"?"`},

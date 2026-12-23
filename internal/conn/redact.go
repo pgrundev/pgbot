@@ -33,10 +33,10 @@ var (
 
 // ScrubQueryText removes literal values from raw SQL so no customer data can
 // leave the machine via a query string: first comments and quoted texts, read the
-// way the server reads them, then what still looks like an address, an id or a
-// number.
+// way the server reads them, then values of settings (see scrubSetValues), then
+// what still looks like an address, an id or a number.
 func ScrubQueryText(sql string) string {
-	s := scrubQuoted(sql)
+	s := scrubSetValues(scrubQuoted(sql))
 	s = reEmail.ReplaceAllLiteralString(s, "?")
 	s = reUUID.ReplaceAllLiteralString(s, "?")
 	return reNumberOrPlaceholder.ReplaceAllStringFunc(s, func(m string) string {

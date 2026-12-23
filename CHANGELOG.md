@@ -275,6 +275,10 @@ server, or if you share, store or send pgbot's output.
   short inside a literal. pgbot now reads quotes the way the server does and masks a cut
   literal to its end. Numbers such as `1e10`, `1_000_000` and `0xFF` are masked too.
   Baselines stored by an earlier version are not rewritten.
+- Query text could show the value of a setting that was written without quotes or in
+  double quotes: `SET my.token TO "abc"`, `SET my.token = abc`, `ALTER ROLE … SET …`.
+  An application can keep a secret there. pgbot masks what a setting is set to, in the
+  server log's messages too, and keeps its name.
 - `pgbot logs --json`, and the errors of `pgbot sql explain` and of the MCP tools
   `explain_plan` and `schema_of`, could show values that the server quotes in its own
   error text, such as `Key (email)=(...) already exists` or `invalid input syntax for
