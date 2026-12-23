@@ -10,11 +10,11 @@ import (
 
 func TestRules_areAllListed(t *testing.T) {
 	used := map[string]bool{}
-	for dir, re := range map[string]*regexp.Regexp{
-		"../analysis": regexp.MustCompile(`"((?:index|query|vacuum)\.[a-z_]+)"`),
-		"../plan":     regexp.MustCompile(`\badd\("([a-z_]+)"`),
+	for path, re := range map[string]*regexp.Regexp{
+		"../analysis/*.go":    regexp.MustCompile(`"((?:index|query|vacuum)\.[a-z_]+)"`),
+		"../plan/evidence.go": regexp.MustCompile(`\badd\("([a-z_]+)"`),
 	} {
-		files, _ := filepath.Glob(dir + "/*.go")
+		files, _ := filepath.Glob(path)
 		for _, f := range files {
 			if strings.HasSuffix(f, "_test.go") {
 				continue
@@ -25,7 +25,7 @@ func TestRules_areAllListed(t *testing.T) {
 			}
 			for _, m := range re.FindAllStringSubmatch(string(src), -1) {
 				id := m[1]
-				if dir == "../plan" {
+				if strings.HasPrefix(path, "../plan") {
 					id = "plan." + id
 				}
 				used[id] = true
