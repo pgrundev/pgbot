@@ -20,7 +20,8 @@ type PoolerInfo struct {
 	Detected       bool
 	SimpleProtocol bool   // named prepared statements failed (a transaction-pooler signal)
 	Hint           string // provider-specific fix, for the error message
-	// SharedSessions: a pooler refused or dropped a startup parameter, so this
+	// SharedSessions: there is a pooler (it refused or dropped a startup
+	// parameter, or was recognised otherwise), so this
 	// client's server connections are shared with other clients. pgbot then
 	// never changes session state (a session SET would stay on a server
 	// connection the application gets next), and pins its timeouts per

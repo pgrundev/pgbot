@@ -313,7 +313,7 @@ func applySessionSetup(ctx context.Context, c *pggo.Conn, caps Capabilities, pin
 // the system identifier in one round trip (with a best-effort fallback for the
 // identifier, which needs elevated read access on some managed providers).
 func probe(ctx context.Context, cc *pggo.Config) (Capabilities, PoolerInfo, uint32, error) {
-	// PostgreSQL accepts any setting as a startup parameter; only a pooler
+	// PostgreSQL accepts any name with a dot as a startup parameter; only a pooler
 	// refuses one (PgBouncer by default) or drops it (ignore_startup_parameters).
 	// Either way the server connections behind this client are shared, and the
 	// session SETs in applySessionSetup would stay on them for the application
@@ -345,6 +345,8 @@ func probe(ctx context.Context, cc *pggo.Config) (Capabilities, PoolerInfo, uint
 		pooler = PoolerInfo{Detected: true, SharedSessions: true, Hint: poolerHint(cc)}
 	} else {
 		pooler = detectPooler(ctx, c, cc)
+		// PgDog passes the parameter on, and an endpoint can be known by its name.
+		pooler.SharedSessions = pooler.Detected
 	}
 
 	var caps Capabilities
@@ -445,8 +447,10 @@ func (t *Target) ReadOnlyTx(ctx context.Context, fn func(*pggo.Tx) error) error 
 }
 
 // sharedProbeParam is sent as a startup parameter by the probe: PostgreSQL
-// applies it, a pooler refuses or drops it (see probe).
-const sharedProbeParam = "default_transaction_read_only"
+// applies it, a pooler refuses or drops it (see probe). The name is pgbot's own,
+// because PgBouncer forwards settings that PostgreSQL reports, such as
+// default_transaction_read_only from PostgreSQL 14 on, and then looks like a server.
+const sharedProbeParam = "pgbot.direct"
 
 // isRefusedStartupParam: PgBouncer's FATAL for a startup parameter it doesn't
 // forward. PostgreSQL itself never says this.

@@ -275,6 +275,20 @@ jobs:
             | docker exec -i pg pgbench -U postgres -n -c 2 -T 120 -f /dev/stdin postgres >/dev/null &
           go test ./internal/collect/ -run Integration_poolerRatesStayCorrect -v
 
+  topologies:
+    name: standby, poolers, HypoPG (PG${{ matrix.pg }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        pg: [14, 15, 16, 17, 18]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+      - run: scripts/topologies.sh ${{ matrix.pg }}
+
   npm:
     name: npm wrapper (packaging)
     strategy:

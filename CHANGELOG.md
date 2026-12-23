@@ -96,6 +96,10 @@ or the base report. The new failures are real.
 - The collector counts as running for 3 minutes after its last batch, not 2.5.
 
 ### Fixed
+- Behind a transaction pooler (PgBouncer, PgDog, Supabase `:6543`, Neon `-pooler`) pgbot no
+  longer changes the session. Its read-only mode and its 15-second statement timeout stayed
+  on server connections that the application got next, whose writes could then fail. pgbot
+  sets both per transaction now. `scripts/topologies.sh` tests this with real poolers.
 - The "checked" line of `inspect` no longer lists a subsystem the role could not read, or
   deadlocks when the server counted some and no earlier run says when.
 - The periodic inspection inside the batches of `monitor run` (`--push`, `--ndjson`, the
