@@ -1,6 +1,7 @@
 package findings
 
 import (
+	"strings"
 	"testing"
 	"unicode/utf8"
 
@@ -184,6 +185,32 @@ func TestWaitFindings_ioBound(t *testing.T) {
 	)}
 	if has(Compute(c), "wait_io_bound") == nil {
 		t.Error(">50% IO should fire wait_io_bound")
+	}
+}
+
+// 80 DataFileRead, 20 BufFileRead and 100 waits for a block, out of 230: 87% is IO,
+// in a new profile and in one an older pgbot grouped by PostgreSQL's class.
+func TestWaitFindings_waitingForABlockIsIO(t *testing.T) {
+	const n = 230.0
+	ev := func(name string, count int) model.WaitEvent {
+		return model.WaitEvent{Event: name, Count: count, Share: float64(count) / n}
+	}
+	reads := []model.WaitEvent{ev("DataFileRead", 80), ev("BufFileRead", 20)}
+	other := model.WaitBucket{Type: "CPU", Count: 30, Share: 30 / n}
+	for _, name := range [][2]string{{"IPC", "BufferIO"}, {"IPC", "BufferIo"}, {"LWLock", "BufferIO"}, {"LWLock", "buffer_io"}} {
+		older := []model.WaitBucket{{Type: name[0], Count: 100, Share: 100 / n, Events: []model.WaitEvent{ev(name[1], 100)}},
+			{Type: "IO", Count: 100, Share: 100 / n, Events: reads}, other}
+		newer := []model.WaitBucket{{Type: "IO", Count: 200, Share: 200 / n, Events: append([]model.WaitEvent{ev(name[0]+":"+name[1], 100)}, reads...)}, other}
+		for _, buckets := range [][]model.WaitBucket{older, newer} {
+			fs := Compute(&model.Context{WaitProfile: waitProfile(n, buckets, nil)})
+			f := has(fs, "wait_io_bound")
+			if f == nil || !strings.HasPrefix(f.Title, "87%") || !strings.Contains(strings.Join(f.Evidence, "\n"), name[0]+":"+name[1]) {
+				t.Errorf("%s in %+v: %+v", name, buckets, f)
+			}
+			if has(fs, "wait_lwlock_pressure") != nil {
+				t.Errorf("%s was taken for LWLock pressure", name)
+			}
+		}
 	}
 }
 

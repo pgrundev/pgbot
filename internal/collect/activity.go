@@ -21,6 +21,7 @@ type activityCollector struct{}
 type activityRow struct {
 	State         string  `db:"state"`
 	WaitEventType string  `db:"wait_event_type"`
+	WaitEvent     string  `db:"wait_event"`
 	N             int     `db:"n"`
 	MaxXactAgeS   float64 `db:"max_xact_age_s"`
 	MaxActiveAgeS float64 `db:"max_active_age_s"`
@@ -92,7 +93,8 @@ func (activityCollector) Assemble(c *model.Context, _ conn.Capabilities, s sampl
 			}
 		}
 		if r.WaitEventType != "" {
-			act.WaitEvents[r.WaitEventType] += r.N
+			class, _ := model.CountedWait(r.WaitEventType, r.WaitEvent)
+			act.WaitEvents[class] += r.N
 			// "Waiting" means blocked on something inside the server (Lock, IO,
 			// LWLock, …). An idle backend always shows wait_event_type='Client'
 			// (ClientRead: waiting for the app to send the next query) — counting

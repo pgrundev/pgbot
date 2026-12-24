@@ -23,6 +23,9 @@ where `waitLWLockShare = 0.30`: the largest individual `LWLock:<event>` (e.g.
 `BufferMapping`, `WALWrite`, `LockManager`, `WALInsert`) accounted for **more than 30%** of
 all active-session samples.
 
+A wait for a block that another process reads or writes was an `LWLock` (`buffer_io`) up to
+PostgreSQL 13. It is time on storage, so it counts for [wait_io_bound](wait_io_bound.md) and not here.
+
 Gated on `model.WaitMinSamples = 20` like every wait finding: fewer than 20 total samples
 is `Thin()` and nothing fires. The share is a fraction of *sampled moments*, not a measured
 lock-wait time.

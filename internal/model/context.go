@@ -145,14 +145,14 @@ func (w *WaitProfile) Thin() bool { return w != nil && w.Samples < WaitMinSample
 const WaitMinSamples = 20
 
 type WaitBucket struct {
-	Type   string      `json:"type"`  // Lock, LWLock, IO, Client, BufferPin, Timeout, Extension, CPU
+	Type   string      `json:"type"`  // Lock, LWLock, IO, Client, BufferPin, Timeout, Extension, CPU; a wait for a block another process reads or writes is IO
 	Count  int         `json:"count"` // samples in this bucket
 	Share  float64     `json:"share"` // Count / total, 0..1
 	Events []WaitEvent `json:"events,omitempty"`
 }
 
 type WaitEvent struct {
-	Event string  `json:"event"` // specific wait_event, e.g. transactionid, DataFileRead
+	Event string  `json:"event"` // specific wait_event, e.g. transactionid, DataFileRead; with PostgreSQL's class in front where that is another one: IPC:BufferIo
 	Count int     `json:"count"`
 	Share float64 `json:"share"` // Count / total, 0..1
 }
@@ -292,7 +292,7 @@ type Activity struct {
 	IdleInTransaction   int            `json:"idle_in_transaction"`
 	Waiting             int            `json:"waiting"`
 	ByState             map[string]int `json:"by_state"`
-	WaitEvents          map[string]int `json:"wait_events,omitempty"`
+	WaitEvents          map[string]int `json:"wait_events,omitempty"` // by wait class, see CountedWait
 	LongestXactSec      float64        `json:"longest_xact_sec"`
 	LongestIdleXactSec  *float64       `json:"longest_idle_xact_sec,omitempty"`
 	LongestActiveSec    float64        `json:"longest_active_sec"`

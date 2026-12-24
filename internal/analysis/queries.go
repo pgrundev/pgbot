@@ -241,13 +241,14 @@ const noWait = "none"
 
 // waitLabel names a wait as pg_stat_activity does: class:event.
 func waitLabel(l telemetry.LoadSample) string {
-	if l.WaitClass == noWait || l.WaitClass == "" {
+	class, event := model.CountedWait(l.WaitClass, l.WaitEvent)
+	if class == noWait || class == "" {
 		return noWait
 	}
-	if e := strings.TrimPrefix(l.WaitEvent, l.WaitClass+":"); e != "" {
-		return l.WaitClass + ":" + e
+	if e := strings.TrimPrefix(event, class+":"); e != "" {
+		return class + ":" + e
 	}
-	return l.WaitClass
+	return class
 }
 
 func compareOne(id string, b, c *QuerySide, bw *QueryWindow) QueryChange {

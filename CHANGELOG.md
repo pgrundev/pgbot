@@ -7,6 +7,16 @@ separately by `model.SchemaVersion` (currently 1.8.0).
 
 ## [Unreleased]
 
+### Changed: waiting for a block is I/O
+- When several sessions need the same block, one reads it and the others wait. PostgreSQL
+  reports them as `IPC:BufferIO` (`BufferIo` from 17 on), and pgbot counted them as neither
+  I/O nor anything else, so a server that mostly waited for reads got no finding. They are
+  `IO` now in `inspect`, `waits`, `why --duration`, `monitor run` and `wait_io_bound`. The
+  event keeps PostgreSQL's name (`IPC:BufferIo`).
+- History written by older versions is counted the same way when it is read, so the update
+  does not look like a change of the workload. `evaluate` needs `wait_event` in the rows of
+  `load` for that; without it the answer has a `remark`.
+
 ### Added: incidents
 - `pgbot monitor run` follows problems over time and keeps incidents in `history.db`. It
   logs one line when one opens, gets worse or ends, and `pgbot history incidents` lists

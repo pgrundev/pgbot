@@ -405,11 +405,11 @@ func (s *Store) waits(o Options, r *Report) error {
 func (s *Store) load(o Options, r *Report) error {
 	var in timeline.LoadRows
 	var err error
-	if in.Rows, err = s.loadRows(o.Target, r.Range, r.period.Step, "step", "wait_class"); err != nil {
+	if in.Rows, err = s.loadRows(o.Target, r.Range, r.period.Step, "step", "wait_class", "wait_event"); err != nil {
 		return err
 	}
 	if r.Previous.Available {
-		if in.Previous, err = s.loadRows(o.Target, r.Previous.Range, 1, "wait_class"); err != nil {
+		if in.Previous, err = s.loadRows(o.Target, r.Previous.Range, 1, "wait_class", "wait_event"); err != nil {
 			return err
 		}
 	}

@@ -99,9 +99,9 @@ func pruneWaits(tx *sql.Tx, fingerprint string, now time.Time) error {
 // compare by ratio and must never blend them into live percentages.
 func ReadWaitShares(s *Store, fingerprint string, from, to time.Time) (map[string]float64, int, error) {
 	rows, err := s.db.Query(`
-		SELECT wait_type, sum(samples) FROM wait_rollups
+		SELECT wait_type, wait_event, sum(samples) FROM wait_rollups
 		WHERE target_id = ? AND bucket_ts >= ? AND bucket_ts < ?
-		GROUP BY wait_type`, fingerprint, from.UTC().Unix(), to.UTC().Unix())
+		GROUP BY wait_type, wait_event`, fingerprint, from.UTC().Unix(), to.UTC().Unix())
 	if err != nil {
 		return nil, 0, err
 	}
@@ -109,12 +109,13 @@ func ReadWaitShares(s *Store, fingerprint string, from, to time.Time) (map[strin
 	counts := map[string]int64{}
 	var total int64
 	for rows.Next() {
-		var typ string
+		var typ, event string
 		var n int64
-		if err := rows.Scan(&typ, &n); err != nil {
+		if err := rows.Scan(&typ, &event, &n); err != nil {
 			return nil, 0, err
 		}
-		counts[typ] = n
+		class, _ := model.CountedWait(typ, event) // older rows have PostgreSQL's class
+		counts[class] += n
 		total += n
 	}
 	if err := rows.Err(); err != nil {

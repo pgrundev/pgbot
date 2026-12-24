@@ -138,7 +138,8 @@ func (p *Period) Queries(in QueryRows) (*Queries, error) {
 			if waits[q] == nil {
 				waits[q] = map[string]float64{}
 			}
-			waits[q][r.Class+":"+strings.TrimPrefix(r.Event, r.Class+":")] += r.Seconds
+			class, event := r.counted()
+			waits[q][class+":"+strings.TrimPrefix(event, class+":")] += r.Seconds
 		}
 	}
 	_, before := Count(Measured(in.Previous))

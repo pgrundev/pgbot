@@ -20,8 +20,12 @@ Sampling `pg_stat_activity` many times over the collection window (active-sessio
 at `--ash-hz`, default **10 Hz**), pgbot found the whole window dominated by storage waits.
 The literal condition is `share("IO") > waitIOBoundShare` where `waitIOBoundShare = 0.50`:
 **more than 50%** of all active-session samples had `wait_event_type = 'IO'` (e.g.
-`DataFileRead`, `DataFileWrite`, `WALWrite`) — active backends were waiting on the disk,
-not on CPU or on locks.
+`DataFileRead`, `DataFileWrite`, `WALWrite`) or waited for a block that another process
+was reading or writing — active backends were waiting on the disk, not on locks.
+
+PostgreSQL does not put that second kind under `IO`. It reports `IPC:BufferIO` (14 to 16) or
+`IPC:BufferIo` (17 and later). When many sessions need the same block, one of them reads it
+and the others wait there. pgbot counts them as IO and keeps PostgreSQL's name in the event.
 
 As with every wait finding this is gated on `model.WaitMinSamples = 20`: below 20 total
 samples the profile is `Thin()` and nothing fires. The 50% is a share of *sampled
@@ -38,13 +42,15 @@ way, latency rises across the board and gets worse as data grows.
 ## How to verify it yourself
 
 The profile is a *sample*, so reproduce it by polling `pg_stat_activity` repeatedly and
-tallying the `IO` share of active backends:
+tallying the share of active backends waiting on IO:
 
 ```sql
 -- READ-ONLY. Run repeatedly (e.g. \watch 0.1) over a minute and aggregate:
--- the fraction of active samples in wait_event_type='IO' is what pgbot compares
+-- the fraction of active samples with counted_as_io is what pgbot compares
 -- against 50%. One snapshot is not a profile — sample many times.
-SELECT wait_event_type,
+SELECT wait_event_type = 'IO'
+         OR wait_event_type = 'IPC' AND lower(wait_event) = 'bufferio' AS counted_as_io,
+       wait_event_type,
        wait_event,
        count(*) AS sampled
 FROM pg_stat_activity

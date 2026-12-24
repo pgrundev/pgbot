@@ -56,6 +56,7 @@ var scenarioGrades = map[string]string{
 	"slow_queries":          "100 healthy complete", // only advice
 	"query_regressions":     "100 healthy complete", // only advice
 	"missing_indexes":       "94 healthy complete",
+	"waiting_for_blocks":    "97 healthy complete",
 	"high_connection_usage": "90 critical complete",
 	"blocking_chains":       "84 critical complete",
 	"deadlocks":             "97 healthy complete",
@@ -336,6 +337,12 @@ func baseScenarios() []scenario {
 		analysisScenario("missing_indexes", "A large table is read from end to end, over and over, for one column without an index.", []string{"seq_scan_heavy:warn"}, false, func(c *model.Context, _ map[string]any) {
 			c.Tables.Top[0].SeqScans, c.Tables.Top[0].IndexScans = 90_000, 2_000
 			c.Indexes.UnindexedFKs = []model.UnindexedFK{{Schema: "public", Table: "orders", Constraint: "orders_customer_id_fkey", Columns: "customer_id", ColumnNames: []string{"customer_id"}, ChildBytes: 9 << 30}}
+		}),
+		analysisScenario("waiting_for_blocks", "Sessions wait for blocks that others are reading. An older collector counted that under IPC; it is time on storage like the reads themselves: 87% together.", []string{"wait_io_bound:warn"}, true, func(c *model.Context, _ map[string]any) {
+			c.WaitProfile.Samples, c.WaitProfile.Buckets = 230, []model.WaitBucket{
+				{Type: "IO", Count: 100, Share: 100.0 / 230, Events: []model.WaitEvent{{Event: "DataFileRead", Count: 80, Share: 80.0 / 230}, {Event: "BufFileRead", Count: 20, Share: 20.0 / 230}}},
+				{Type: "IPC", Count: 100, Share: 100.0 / 230, Events: []model.WaitEvent{{Event: "BufferIo", Count: 100, Share: 100.0 / 230}}},
+				{Type: "CPU", Count: 30, Share: 30.0 / 230}}
 		}),
 		analysisScenario("high_connection_usage", "190 of 197 usable connections are taken.", []string{"connection_saturation:critical"}, true, func(c *model.Context, _ map[string]any) {
 			c.Limits.ConnectionsUsed, c.Health.Connections, c.Activity.Total, c.Activity.Idle = 190, 190, 190, 186

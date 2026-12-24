@@ -170,6 +170,28 @@ func TestLoadDividesByObservedTime(t *testing.T) {
 	}
 }
 
+// The collector was updated between the two periods: the same waits must not look
+// like a change, and where that cannot be told the answer says so.
+func TestOlderRowsCountWaitsForABlockAsIO(t *testing.T) {
+	p := period(t, 0, -4, 0, nil)
+	p.Observe(Observed{Rows: minutes(-4, 0, 60), Previous: &CoverageRow{Covered: 240}})
+	rows := []LoadRow{{Class: "IO", Event: "DataFileRead", Seconds: 40}, {Class: "IO", Event: "IPC:BufferIo", Seconds: 80}}
+	prev := []LoadRow{{Class: "IO", Event: "DataFileRead", Seconds: 40}, {Class: "IPC", Event: "BufferIo", Seconds: 80}}
+	l := p.Load(LoadRows{rows, prev})
+	if len(l.Classes) != 1 || *l.Classes[0].AAS != 0.5 || *l.Classes[0].PreviousAAS != 0.5 || l.Remark != "" {
+		t.Errorf("%+v", l)
+	}
+	if l := p.Load(LoadRows{prev, rows}); l.Buckets[0].Seconds["IO"] != 120 {
+		t.Errorf("%+v", l.Buckets[0])
+	}
+	if w := p.Waits(WaitRows{Rows: rows, Previous: prev}).Events; len(w) != 2 || w[0].Event != "IPC:BufferIo" || *w[0].AAS != *w[0].PreviousAAS {
+		t.Errorf("%+v", w)
+	}
+	if l := p.Load(LoadRows{rows, []LoadRow{{Class: "IPC", Seconds: 80}}}); l.Remark == "" {
+		t.Error("nobody knows what the IPC row was, and the answer does not say so")
+	}
+}
+
 func queries(t *testing.T, in QueryRows) *Queries {
 	t.Helper()
 	p := period(t, 0, -60, 0, nil)

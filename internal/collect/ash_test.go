@@ -80,6 +80,23 @@ func TestBuildWaitProfile_bucketsAndCPU(t *testing.T) {
 	}
 }
 
+func TestBuildWaitProfile_waitingForABlockIsIO(t *testing.T) {
+	for _, name := range [][2]string{{"IPC", "BufferIO"}, {"IPC", "BufferIo"}, {"LWLock", "BufferIO"}, {"LWLock", "buffer_io"}} {
+		samples := []WaitSample{ws("IO", "DataFileRead", 7), ws(name[0], name[1], 7), ws(name[0], name[1], 7), ws("", "", 7)}
+		wp := buildWaitProfile(samples, time.Second, nil)
+		event := name[0] + ":" + name[1]
+		if b := wp.Buckets[0]; b.Type != "IO" || b.Count != 3 || b.Events[0].Event != event {
+			t.Errorf("%s: %+v", event, wp.Buckets)
+		}
+		if q := wp.ByQuery[0]; q.IOShare != 0.75 || q.TopType != "IO" || q.TopEvent != "IO:"+event {
+			t.Errorf("%s: %+v", event, q)
+		}
+		if s := sessionRollup(samples, func(s string) string { return s }); s[0].TopType != "IO" || s[0].TopEvent != "IO:"+event {
+			t.Errorf("%s: %+v", event, s)
+		}
+	}
+}
+
 func TestBuildWaitProfile_empty(t *testing.T) {
 	wp := buildWaitProfile(nil, 5*time.Second, nil)
 	if !wp.Available || wp.Samples != 0 || len(wp.Buckets) != 0 {

@@ -35,7 +35,7 @@ const (
 	// that the shares are noise and no wait finding fires.
 	waitLockContentionShare = 0.30 // a query with >30% of ITS samples on Lock:*
 	waitLockQueryMinSamples = 5    // ignore a query seen in only a sample or two
-	waitIOBoundShare        = 0.50 // >50% of the whole window on IO:*
+	waitIOBoundShare        = 0.50 // >50% of the whole window on IO, waits for a block included
 	waitLWLockShare         = 0.30 // a single LWLock:* event dominating the window
 
 	// Impact/confidence horizons (T9).
@@ -1122,8 +1122,9 @@ func waitFindings(c *model.Context, add func(model.Finding)) {
 	if w == nil || !w.Available || w.Thin() {
 		return
 	}
+	buckets := w.Counted()
 	share := func(typ string) float64 {
-		for _, b := range w.Buckets {
+		for _, b := range buckets {
 			if b.Type == typ {
 				return b.Share
 			}
@@ -1164,18 +1165,18 @@ func waitFindings(c *model.Context, add func(model.Finding)) {
 			ID: "wait_io_bound", Severity: model.SeverityWarn,
 			Title:       fmt.Sprintf("%.0f%% of active time was spent waiting on IO", io*100),
 			Detail:      "Most active samples were waiting on the storage layer, not on CPU or locks. The working set may not fit in cache, or a few queries are scanning far more than they return.",
-			Evidence:    []string{ioEvidence(w)},
+			Evidence:    ioEvidence(buckets),
 			Remediation: "Add RAM/shared_buffers or better indexes; check for large scans returning few rows.",
 			Impact: impact(model.DimThroughput, math.Min(90, io*100),
 				fmt.Sprintf("%.0f%% of active time on IO", io*100),
-				"ASH: share of samples with wait_event_type = IO"),
+				"ASH: share of samples waiting on IO, or for a block another process reads or writes"),
 			Confidence: conf,
 		})
 	}
 
 	// LWLock pressure: a single lightweight-lock event concentrating the window
 	// (e.g. BufferMapping, WALWrite) — an internal-contention smell.
-	if typ, ev, sh := dominantLWLock(w); sh > waitLWLockShare {
+	if typ, ev, sh := dominantLWLock(buckets); sh > waitLWLockShare {
 		add(model.Finding{
 			ID: "wait_lwlock_pressure", Severity: model.SeverityWarn,
 			Title:       fmt.Sprintf("%.0f%% of active time on a single lightweight lock (%s)", sh*100, ev),
@@ -2620,20 +2621,28 @@ func truncate(s string, n int) string {
 	return string(r[:n-1]) + "…"
 }
 
-// ioEvidence names the top specific IO wait event for the finding's evidence.
-func ioEvidence(w *model.WaitProfile) string {
-	for _, b := range w.Buckets {
-		if b.Type == "IO" && len(b.Events) > 0 {
-			return fmt.Sprintf("top IO wait: %s (%.0f%% of the window)", b.Events[0].Event, b.Events[0].Share*100)
+// ioEvidence names the top specific IO wait event for the finding's evidence, and
+// how much of it was waiting for a block another process had in hand.
+func ioEvidence(buckets []model.WaitBucket) []string {
+	for _, b := range buckets {
+		if b.Type != "IO" || len(b.Events) == 0 {
+			continue
 		}
+		out := []string{fmt.Sprintf("top IO wait: %s (%.0f%% of the window)", b.Events[0].Event, b.Events[0].Share*100)}
+		for _, e := range b.Events {
+			if strings.Contains(e.Event, ":") { // see model.CountedWait
+				out = append(out, fmt.Sprintf("%s: %.0f%% waited for a block that another process was reading or writing", e.Event, e.Share*100))
+			}
+		}
+		return out
 	}
-	return "IO waits dominate the window"
+	return []string{"IO waits dominate the window"}
 }
 
 // dominantLWLock returns the single largest LWLock:event and its share of the
 // whole window, or ("","",0) if there are no LWLock samples.
-func dominantLWLock(w *model.WaitProfile) (typ, event string, share float64) {
-	for _, b := range w.Buckets {
+func dominantLWLock(buckets []model.WaitBucket) (typ, event string, share float64) {
+	for _, b := range buckets {
 		if b.Type != "LWLock" {
 			continue
 		}

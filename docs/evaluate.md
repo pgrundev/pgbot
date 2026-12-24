@@ -82,7 +82,7 @@ report of `pgbot history` from the kind `history`. It asks twice:
 
 | Section | Rows |
 |---|---|
-| `load` | seconds by step and wait class; previous: by class |
+| `load` | seconds by step, wait class and event; previous: by class and event |
 | `waits` | seconds by class and event, of both periods |
 | `queries` | load by statement, class and event; counters by statement and level, of both periods; texts |
 | `statement` | one statement's load and counters by step |
@@ -91,6 +91,11 @@ report of `pgbot history` from the kind `history`. It asks twice:
 | `logs` | counts by scope, category and severity |
 | `metrics` | per series: value, maximum, measured seconds, points; previous value |
 | `host` | the sources of the host numbers |
+
+A wait for a block that another process reads or writes counts as `IO`; its event keeps
+PostgreSQL's name (`IPC:BufferIo`). Older collectors sent it under `IPC` or `LWLock`. The
+engine moves such rows, for which it needs the event. Without it, `load` carries a `remark`:
+a move between these classes may be the collector's update and not the workload.
 
 A step counts from the start of the range. Rows are sums, at most 20,000 per list. A store
 with more statements adds the small ones up under the id `other`: they count in the

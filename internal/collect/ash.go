@@ -32,6 +32,18 @@ type WaitSample struct {
 	QueryText string  `db:"query_text"`
 }
 
+// wait returns the class the sample counts in and its event: "CPU" and no event
+// without a reported wait.
+func (s WaitSample) wait() (class, event string) {
+	if s.WaitEvent != nil {
+		event = *s.WaitEvent
+	}
+	if s.WaitEventType == nil || *s.WaitEventType == "" {
+		return "CPU", event
+	}
+	return model.CountedWait(*s.WaitEventType, event)
+}
+
 // ashSQL selects the currently-active non-self backends. query_id is PG14+; on
 // older servers we select a NULL literal so the column reference never errors.
 // extended adds identity, ages, and query text — the waits study's columns;
@@ -165,14 +177,7 @@ func buildWaitProfile(samples []WaitSample, window time.Duration, texts map[int6
 	byQuery := map[int64]*queryAgg{}
 
 	for _, s := range samples {
-		typ := "CPU"
-		if s.WaitEventType != nil && *s.WaitEventType != "" {
-			typ = *s.WaitEventType
-		}
-		ev := ""
-		if s.WaitEvent != nil {
-			ev = *s.WaitEvent
-		}
+		typ, ev := s.wait()
 		byType[typ]++
 		if typ != "CPU" && ev != "" {
 			if byTypeEvent[typ] == nil {

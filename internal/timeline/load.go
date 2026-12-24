@@ -4,6 +4,8 @@ import (
 	"cmp"
 	"slices"
 	"time"
+
+	"github.com/pgrundev/pgbot/internal/model"
 )
 
 // LoadRow is sampled database time of one group. A section says which of the
@@ -17,8 +19,13 @@ type LoadRow struct {
 	Samples int     `json:"samples,omitempty"` // how many polls saw it; only for query windows
 }
 
-// LoadRows is a load section's input: rows by step and class, and those of the
-// previous period by class.
+// counted returns the class and event the row counts in. Rows of an older collector
+// have waits for a block under IPC or LWLock.
+func (r LoadRow) counted() (class, event string) { return model.CountedWait(r.Class, r.Event) }
+
+// LoadRows is a load section's input: rows by step, class and event, and those of
+// the previous period by class and event. Without the event of an IPC or LWLock row
+// nobody can tell whether it was a wait for a block; the answer then has a remark.
 type LoadRows struct {
 	Rows     []LoadRow `json:"rows"`
 	Previous []LoadRow `json:"previous,omitempty"`
@@ -38,7 +45,10 @@ type Load struct {
 	PreviousAAS *float64     `json:"previous_average_active_sessions,omitempty"`
 	Classes     []WaitRow    `json:"classes"`
 	Buckets     []LoadBucket `json:"buckets"`
+	Remark      string       `json:"remark,omitempty"` // what to know before the two periods are compared
 }
+
+const remarkNoEvent = "Some IPC or LWLock rows name no event. Older collectors counted waits for a block there, newer ones count them as IO: a move between these classes may be the collector's update and not the workload."
 
 // LoadBucket is one point of the load series. AAS is nil when nothing was observed.
 type LoadBucket struct {
@@ -73,13 +83,19 @@ func (p *Period) Load(in LoadRows) *Load {
 	if p.Previous.Available {
 		l.PreviousAAS = ratio(total(in.Previous), p.Previous.Coverage.CoveredSeconds)
 	}
+	for _, r := range slices.Concat(in.Rows, in.Previous) {
+		if p.Previous.Available && r.Event == "" && (r.Class == "IPC" || r.Class == "LWLock") {
+			l.Remark = remarkNoEvent
+		}
+	}
 	sums := make([]float64, p.Points)
 	for i := range l.Buckets {
 		l.Buckets[i] = LoadBucket{Start: p.start(i), CoveredSeconds: p.covered[i], Seconds: map[string]float64{}}
 	}
 	for _, r := range in.Rows {
 		if r.Step >= 0 && r.Step < p.Points {
-			l.Buckets[r.Step].Seconds[r.Class] += r.Seconds
+			class, _ := r.counted()
+			l.Buckets[r.Step].Seconds[class] += r.Seconds
 			sums[r.Step] += r.Seconds
 		}
 	}
@@ -101,10 +117,11 @@ func (p *Period) Waits(in WaitRows) *Waits {
 func (p *Period) rank(rows, previous []LoadRow, events bool) ([]WaitRow, float64) {
 	type key struct{ class, event string }
 	keyOf := func(r LoadRow) key {
+		class, event := r.counted()
 		if events {
-			return key{r.Class, r.Event}
+			return key{class, event}
 		}
-		return key{class: r.Class}
+		return key{class: class}
 	}
 	out, at := []WaitRow{}, map[key]int{}
 	for _, r := range rows {

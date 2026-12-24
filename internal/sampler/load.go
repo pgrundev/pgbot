@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/pgrundev/pgbot/internal/model"
 	"github.com/pgrundev/pgbot/internal/telemetry"
 )
 
@@ -131,8 +132,10 @@ func (l *Load) Cut(at time.Time) (samples []telemetry.LoadSample, covered float6
 
 // WaitClass maps a pg_stat_activity wait to one of telemetry.WaitClasses. No
 // reported wait is "none": the process may be on CPU, but nothing measured that.
-// WAL waits are split out of IO, LWLock and IPC because they share one cause.
+// WAL waits are split out of IO, LWLock and IPC because they share one cause; waits
+// for a block count as IO (model.CountedWait).
 func WaitClass(typ, event string) (class, ev string) {
+	typ, event = model.CountedWait(typ, event)
 	switch {
 	case typ == "":
 		return "none", ""

@@ -142,13 +142,10 @@ func sessionRollup(samples []WaitSample, scrub func(string) string) []model.Sess
 		if s.QueryText != "" {
 			a.s.SampleText = scrub(s.QueryText)
 		}
-		typ := "CPU"
-		if s.WaitEventType != nil && *s.WaitEventType != "" {
-			typ = *s.WaitEventType
-		}
+		typ, ev := s.wait()
 		a.types[typ]++
-		if s.WaitEvent != nil && *s.WaitEvent != "" {
-			a.evs[typ+":"+*s.WaitEvent]++
+		if ev != "" {
+			a.evs[typ+":"+ev]++
 		}
 	}
 	total := len(samples)
