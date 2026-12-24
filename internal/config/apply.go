@@ -3,6 +3,7 @@ package config
 import (
 	"fmt"
 	"path"
+	"slices"
 	"strings"
 	"time"
 
@@ -62,7 +63,7 @@ func (c *Config) suppressRows(f *model.Finding, now time.Time) {
 		}
 	}
 	// Otherwise drop only the rows an object-scoped rule matches.
-	var keepEv, keepObj, keepKeys, keepSQL, cut []string
+	var keepEv, keepObj, keepKeys, keepSQL, keepSev, cut []string
 	var keepBytes []int64
 	var lastRule, lastReason string
 	for i, obj := range f.Objects {
@@ -86,6 +87,9 @@ func (c *Config) suppressRows(f *model.Finding, now time.Time) {
 		if i < len(f.RowBytes) {
 			keepBytes = append(keepBytes, f.RowBytes[i])
 		}
+		if i < len(f.RowSeverities) {
+			keepSev = append(keepSev, f.RowSeverities[i])
+		}
 		if f.Fix != nil && i < len(f.Fix.Rows) {
 			keepSQL = append(keepSQL, f.Fix.Rows[i])
 		}
@@ -102,7 +106,10 @@ func (c *Config) suppressRows(f *model.Finding, now time.Time) {
 		// Partial: keep the survivors, correct the leading count, and note what
 		// was dropped so the suppression is never silent.
 		f.Evidence, f.Objects = keepEv, keepObj
-		f.RowKeys, f.RowBytes = keepKeys, keepBytes
+		f.RowKeys, f.RowBytes, f.RowSeverities = keepKeys, keepBytes, keepSev
+		if len(keepSev) > 0 && f.SeverityRemapped == "" { // a severity the user chose stays
+			f.Severity = worst(keepSev)
+		}
 		if f.Fix != nil {
 			f.Fix = model.NewFix(keepSQL, f.Fix.Risk, f.Fix.Notes)
 		}
@@ -113,6 +120,15 @@ func (c *Config) suppressRows(f *model.Finding, now time.Time) {
 		f.Caveats = append(f.Caveats, fmt.Sprintf("%d entr%s suppressed by config (%s): %s",
 			len(cut), plural(len(cut), "y", "ies"), lastRule, strings.Join(cut, ", ")))
 	}
+}
+
+func worst(severities []string) string {
+	for _, s := range []string{model.SeverityCritical, model.SeverityWarn} {
+		if slices.Contains(severities, s) {
+			return s
+		}
+	}
+	return model.SeverityInfo
 }
 
 // decrementLeadingCount rewrites the leading integer of an aggregate title to n

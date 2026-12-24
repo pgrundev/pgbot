@@ -43,29 +43,27 @@ func exposedTables(s *model.Security, add func(model.Finding)) {
 	if len(s.Exposed) == 0 {
 		return
 	}
-	var ev, objs []string
-	writable := 0
+	var ev, objs, severities []string
+	sev, score := model.SeverityWarn, 70.0
 	for _, t := range s.Exposed {
+		row := model.SeverityWarn
+		if t.AnonWrites() {
+			row = model.SeverityCritical
+			sev, score = row, 95
+		}
 		objs = append(objs, t.Schema+"."+t.Name)
 		ev = append(ev, fmt.Sprintf("%s.%s — %s", t.Schema, t.Name, reach(t)))
-		if t.AnonWrites() {
-			writable++
-		}
+		severities = append(severities, row)
 	}
 	n, unlisted, cut := all(len(objs), s.ExposedTotal)
-	sev, score, estimate := model.SeverityWarn, 70.0, fmt.Sprintf("%d table(s) open to everybody who can use these roles", n)
-	if writable > 0 {
-		sev, score = model.SeverityCritical, 95
-		estimate = fmt.Sprintf("anon can write to %d of the listed tables", writable)
-	}
 	add(model.Finding{
-		ID: "table_exposed_without_rls", Severity: sev, Objects: objs, Evidence: ev, Unlisted: unlisted,
+		ID: "table_exposed_without_rls", Severity: sev, Objects: objs, Evidence: ev, RowSeverities: severities, Unlisted: unlisted,
 		Title:       fmt.Sprintf("%d table(s) open to anon or authenticated without row level security", n),
 		Detail:      "These roles have USAGE on the schema and a privilege on the table, and row level security is off, so nothing limits which rows they get. Where a web API such as PostgREST or Supabase serves this schema, anon is everybody who has the address and the public key.",
 		Remediation: "For each table, decide who should see which rows. Write the policies, test them, then ALTER TABLE … ENABLE ROW LEVEL SECURITY. A table the API does not need: REVOKE the privileges from anon and authenticated (and from PUBLIC, if they come from there).",
 		Caveats: append(cut,
 			"Row level security without a policy hides every row from these roles: enabling it first stops the application."),
-		Impact:     impact(model.DimRisk, score, estimate, "has_schema_privilege and has_table_privilege for the role, with pg_class.relrowsecurity = false"),
+		Impact:     impact(model.DimRisk, score, "every row is open to whoever can use these roles", "has_schema_privilege and has_table_privilege for the role, with pg_class.relrowsecurity = false"),
 		Confidence: 0.9,
 	})
 }

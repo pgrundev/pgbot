@@ -94,7 +94,7 @@ reason  = "public list; anon has SELECT only"
 expires = "2027-01-01"
 ```
 
-The severity is that of the worst table found, also when that one is ignored and others remain.
+The severity is that of the worst table that is not ignored.
 
 ## What pgbot cannot see
 

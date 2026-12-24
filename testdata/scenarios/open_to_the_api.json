@@ -375,7 +375,7 @@
     "impact": {
      "score": 95,
      "dimension": "risk",
-     "estimate": "anon can write to 1 of the listed tables",
+     "estimate": "every row is open to whoever can use these roles",
      "basis": "has_schema_privilege and has_table_privilege for the role, with pg_class.relrowsecurity = false"
     },
     "confidence": 0.9,

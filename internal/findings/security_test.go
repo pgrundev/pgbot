@@ -38,8 +38,12 @@ func TestSecurityFindings(t *testing.T) {
 			t.Errorf("%s: does not match the catalog", name)
 		}
 	}
+	f := has(Compute(&model.Context{Security: &model.Security{Section: ok, Exposed: []model.SecuredRelation{table("a", "INSERT", ""), table("b", "SELECT", "")}}}), "table_exposed_without_rls")
+	if f == nil || strings.Join(f.RowSeverities, " ") != "critical warn" {
+		t.Errorf("each table has its own severity: %+v", f)
+	}
 	// A cut list says how many there are.
-	f := has(Compute(&model.Context{Security: &model.Security{Section: ok, Exposed: []model.SecuredRelation{table("a", "SELECT", "")}, ExposedTotal: 312}}), "table_exposed_without_rls")
+	f = has(Compute(&model.Context{Security: &model.Security{Section: ok, Exposed: []model.SecuredRelation{table("a", "SELECT", "")}, ExposedTotal: 312}}), "table_exposed_without_rls")
 	if f == nil || f.Unlisted != 311 || !strings.HasPrefix(f.Title, "312 table(s)") || !strings.Contains(strings.Join(f.Caveats, " "), "312 in all; the first 1 are listed") {
 		t.Errorf("%+v", f)
 	}
