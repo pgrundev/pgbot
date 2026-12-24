@@ -242,6 +242,31 @@
     "collation": {
      "exactness": "scraped"
     },
+    "security": {
+     "exactness": "scraped",
+     "api_roles": [
+      "anon",
+      "authenticated"
+     ],
+     "checks": [
+      {
+       "finding": "table_exposed_without_rls",
+       "state": "checked"
+      },
+      {
+       "finding": "rls_without_policy",
+       "state": "checked"
+      },
+      {
+       "finding": "view_bypasses_rls",
+       "state": "checked"
+      },
+      {
+       "finding": "security_definer_search_path",
+       "state": "checked"
+      }
+     ]
+    },
     "wait_profile": {
      "available": true,
      "samples": 400,
@@ -513,6 +538,31 @@
     "collation": {
      "exactness": "scraped"
     },
+    "security": {
+     "exactness": "scraped",
+     "api_roles": [
+      "anon",
+      "authenticated"
+     ],
+     "checks": [
+      {
+       "finding": "table_exposed_without_rls",
+       "state": "checked"
+      },
+      {
+       "finding": "rls_without_policy",
+       "state": "checked"
+      },
+      {
+       "finding": "view_bypasses_rls",
+       "state": "checked"
+      },
+      {
+       "finding": "security_definer_search_path",
+       "state": "checked"
+      }
+     ]
+    },
     "wait_profile": {
      "available": true,
      "samples": 400,
@@ -564,7 +614,7 @@
    {
     "id": "deadlocks",
     "object": "db:shop",
-    "category": "locks",
+    "category": "performance",
     "severity": "warn",
     "title": "240 deadlock(s) since the previous run",
     "detail": "PostgreSQL broke each one by cancelling a transaction, so an application got an error (SQLSTATE 40P01) and lost that work. Two code paths lock the same rows in a different order.",
@@ -588,40 +638,34 @@
    "coverage": 1,
    "categories": [
     {
-     "category": "queries",
-     "score": 100,
-     "state": "healthy",
-     "weight": 0.3
-    },
-    {
-     "category": "connections",
-     "score": 100,
-     "state": "healthy",
-     "weight": 0.2
-    },
-    {
-     "category": "locks",
+     "category": "performance",
      "score": 97,
      "state": "healthy",
-     "weight": 0.15,
+     "weight": 0.3,
      "findings": [
       "deadlocks"
      ]
     },
     {
-     "category": "tables",
+     "category": "reliability",
+     "score": 100,
+     "state": "healthy",
+     "weight": 0.25
+    },
+    {
+     "category": "capacity",
+     "score": 100,
+     "state": "healthy",
+     "weight": 0.2
+    },
+    {
+     "category": "security",
      "score": 100,
      "state": "healthy",
      "weight": 0.15
     },
     {
-     "category": "indexes",
-     "score": 100,
-     "state": "healthy",
-     "weight": 0.1
-    },
-    {
-     "category": "replication",
+     "category": "indexing",
      "score": 100,
      "state": "healthy",
      "weight": 0.1

@@ -254,6 +254,31 @@
     "collation": {
      "exactness": "scraped"
     },
+    "security": {
+     "exactness": "scraped",
+     "api_roles": [
+      "anon",
+      "authenticated"
+     ],
+     "checks": [
+      {
+       "finding": "table_exposed_without_rls",
+       "state": "checked"
+      },
+      {
+       "finding": "rls_without_policy",
+       "state": "checked"
+      },
+      {
+       "finding": "view_bypasses_rls",
+       "state": "checked"
+      },
+      {
+       "finding": "security_definer_search_path",
+       "state": "checked"
+      }
+     ]
+    },
     "wait_profile": {
      "available": true,
      "samples": 400,
@@ -304,7 +329,7 @@
   "findings": [
    {
     "id": "seq_scan_heavy",
-    "category": "queries",
+    "category": "indexing",
     "severity": "warn",
     "title": "1 table(s) sequential-scanning heavily",
     "detail": "These tables are read mostly by full scans rather than index lookups. On a large table that's CPU and IO the database repeats on every query.",
@@ -325,7 +350,7 @@
    },
    {
     "id": "fk_unindexed",
-    "category": "indexes",
+    "category": "indexing",
     "severity": "warn",
     "title": "1 foreign key(s) without a supporting index",
     "detail": "A foreign key with no index on the child means every DELETE or UPDATE of a referenced parent row sequentially scans the whole child to check references, escalating lock duration. It stays invisible until the child grows.",
@@ -365,46 +390,38 @@
    "coverage": 1,
    "categories": [
     {
-     "category": "queries",
-     "score": 97,
+     "category": "performance",
+     "score": 100,
      "state": "healthy",
-     "weight": 0.3,
-     "findings": [
-      "seq_scan_heavy"
-     ]
+     "weight": 0.3
     },
     {
-     "category": "connections",
+     "category": "reliability",
+     "score": 100,
+     "state": "healthy",
+     "weight": 0.25
+    },
+    {
+     "category": "capacity",
      "score": 100,
      "state": "healthy",
      "weight": 0.2
     },
     {
-     "category": "locks",
+     "category": "security",
      "score": 100,
      "state": "healthy",
      "weight": 0.15
     },
     {
-     "category": "tables",
-     "score": 100,
-     "state": "healthy",
-     "weight": 0.15
-    },
-    {
-     "category": "indexes",
-     "score": 97,
+     "category": "indexing",
+     "score": 94,
      "state": "healthy",
      "weight": 0.1,
      "findings": [
-      "fk_unindexed"
+      "fk_unindexed",
+      "seq_scan_heavy"
      ]
-    },
-    {
-     "category": "replication",
-     "score": 100,
-     "state": "healthy",
-     "weight": 0.1
     }
    ]
   },

@@ -241,6 +241,31 @@
     "collation": {
      "exactness": "scraped"
     },
+    "security": {
+     "exactness": "scraped",
+     "api_roles": [
+      "anon",
+      "authenticated"
+     ],
+     "checks": [
+      {
+       "finding": "table_exposed_without_rls",
+       "state": "checked"
+      },
+      {
+       "finding": "rls_without_policy",
+       "state": "checked"
+      },
+      {
+       "finding": "view_bypasses_rls",
+       "state": "checked"
+      },
+      {
+       "finding": "security_definer_search_path",
+       "state": "checked"
+      }
+     ]
+    },
     "wait_profile": {
      "available": true,
      "samples": 400,
@@ -291,7 +316,7 @@
   "findings": [
    {
     "id": "autovacuum_disabled_on_table",
-    "category": "tables",
+    "category": "reliability",
     "severity": "critical",
     "title": "autovacuum is DISABLED on 1 table(s)",
     "detail": "These tables have autovacuum_enabled=false in their reloptions — almost always disabled 'temporarily' during a migration and never re-enabled. Dead tuples and transaction-id age accumulate on them unchecked, invisible in every global setting and dashboard, until bloat or wraparound forces a reckoning.",
@@ -312,7 +337,7 @@
    },
    {
     "id": "table_never_vacuumed",
-    "category": "tables",
+    "category": "reliability",
     "severity": "warn",
     "title": "1 table(s) never vacuumed",
     "detail": "These tables above the size floor have no record of a manual or automatic vacuum. Dead tuples and transaction-id age accumulate until the first one runs.",
@@ -333,7 +358,7 @@
    },
    {
     "id": "table_bloat",
-    "category": "tables",
+    "category": "capacity",
     "severity": "warn",
     "title": "1 table(s) with high dead-tuple ratio",
     "detail": "Dead tuples inflate table size and slow scans until autovacuum reclaims them. A persistently high ratio suggests vacuum isn't keeping up.",
@@ -360,42 +385,38 @@
    "coverage": 1,
    "categories": [
     {
-     "category": "queries",
+     "category": "performance",
      "score": 100,
      "state": "healthy",
      "weight": 0.3
     },
     {
-     "category": "connections",
-     "score": 100,
-     "state": "healthy",
-     "weight": 0.2
+     "category": "reliability",
+     "score": 87,
+     "state": "critical",
+     "weight": 0.25,
+     "findings": [
+      "autovacuum_disabled_on_table",
+      "table_never_vacuumed"
+     ]
     },
     {
-     "category": "locks",
+     "category": "capacity",
+     "score": 97,
+     "state": "healthy",
+     "weight": 0.2,
+     "findings": [
+      "table_bloat"
+     ]
+    },
+    {
+     "category": "security",
      "score": 100,
      "state": "healthy",
      "weight": 0.15
     },
     {
-     "category": "tables",
-     "score": 84,
-     "state": "critical",
-     "weight": 0.15,
-     "findings": [
-      "autovacuum_disabled_on_table",
-      "table_bloat",
-      "table_never_vacuumed"
-     ]
-    },
-    {
-     "category": "indexes",
-     "score": 100,
-     "state": "healthy",
-     "weight": 0.1
-    },
-    {
-     "category": "replication",
+     "category": "indexing",
      "score": 100,
      "state": "healthy",
      "weight": 0.1

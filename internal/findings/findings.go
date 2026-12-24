@@ -135,6 +135,7 @@ var knownIDs = map[string]bool{
 	"connections_growing": true, "idle_connections_high": true,
 	"stale_stats_window": true, "deadlocks": true, "replica_behind": true, "subscription_errors": true,
 	"pgaudit_silent": true, "pgaudit_logs_parameters": true, "pgaudit_double_logging": true,
+	"table_exposed_without_rls": true, "rls_without_policy": true, "view_bypasses_rls": true, "security_definer_search_path": true,
 	// B2 meta-findings (the suppression system reporting on itself).
 	"suppression_expired": true, "suppression_unused": true,
 }
@@ -200,6 +201,7 @@ func ComputeWithTunables(c *model.Context, tun Tunables) []model.Finding {
 	checksumFindings(c, add)
 	collationVersionMismatch(c, add)
 	replicaIdentityMissing(c, add)
+	securityFindings(c, add)
 	failoverReadiness(c, add, tun)
 	replicationSlotRisk(c, add)
 	subscriptionDown(c, add)

@@ -271,6 +271,31 @@
     "collation": {
      "exactness": "scraped"
     },
+    "security": {
+     "exactness": "scraped",
+     "api_roles": [
+      "anon",
+      "authenticated"
+     ],
+     "checks": [
+      {
+       "finding": "table_exposed_without_rls",
+       "state": "checked"
+      },
+      {
+       "finding": "rls_without_policy",
+       "state": "checked"
+      },
+      {
+       "finding": "view_bypasses_rls",
+       "state": "checked"
+      },
+      {
+       "finding": "security_definer_search_path",
+       "state": "checked"
+      }
+     ]
+    },
     "wait_profile": {
      "available": true,
      "samples": 400,
@@ -321,7 +346,7 @@
   "findings": [
    {
     "id": "blocking_chains",
-    "category": "locks",
+    "category": "performance",
     "severity": "critical",
     "title": "2 session(s) blocked on locks right now",
     "detail": "One or more sessions are waiting on locks held by others. Sustained blocking stalls throughput and can cascade.",
@@ -341,7 +366,7 @@
    },
    {
     "id": "idle_in_transaction",
-    "category": "locks",
+    "category": "performance",
     "severity": "warn",
     "title": "1 session(s) idle in transaction",
     "detail": "Idle-in-transaction sessions hold locks and pin the xmin horizon, blocking vacuum. Long-lived ones are a common source of bloat and lock waits.",
@@ -356,7 +381,7 @@
    },
    {
     "id": "long_running_transaction",
-    "category": "locks",
+    "category": "performance",
     "severity": "warn",
     "title": "Longest transaction open 420s",
     "detail": "A long-running transaction holds back the xmin horizon so autovacuum can't remove dead rows created since it started.",
@@ -377,22 +402,10 @@
    "coverage": 1,
    "categories": [
     {
-     "category": "queries",
-     "score": 100,
-     "state": "healthy",
-     "weight": 0.3
-    },
-    {
-     "category": "connections",
-     "score": 100,
-     "state": "healthy",
-     "weight": 0.2
-    },
-    {
-     "category": "locks",
+     "category": "performance",
      "score": 84,
      "state": "critical",
-     "weight": 0.15,
+     "weight": 0.3,
      "findings": [
       "blocking_chains",
       "idle_in_transaction",
@@ -400,19 +413,25 @@
      ]
     },
     {
-     "category": "tables",
+     "category": "reliability",
+     "score": 100,
+     "state": "healthy",
+     "weight": 0.25
+    },
+    {
+     "category": "capacity",
+     "score": 100,
+     "state": "healthy",
+     "weight": 0.2
+    },
+    {
+     "category": "security",
      "score": 100,
      "state": "healthy",
      "weight": 0.15
     },
     {
-     "category": "indexes",
-     "score": 100,
-     "state": "healthy",
-     "weight": 0.1
-    },
-    {
-     "category": "replication",
+     "category": "indexing",
      "score": 100,
      "state": "healthy",
      "weight": 0.1

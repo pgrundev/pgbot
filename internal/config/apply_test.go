@@ -203,3 +203,20 @@ func TestApply_fixFollowsItsRows(t *testing.T) {
 		t.Errorf("no row with a statement left: %+v", f)
 	}
 }
+
+// Ignoring every row of a list that was cut says nothing about the rows left out.
+func TestApply_cutListStaysOpen(t *testing.T) {
+	mk := func() []model.Finding {
+		return []model.Finding{{ID: "table_exposed_without_rls", Severity: model.SeverityWarn, Title: "7 table(s) open",
+			Evidence: []string{"public.a", "public.b"}, Objects: []string{"public.a", "public.b"}, Unlisted: 5}}
+	}
+	c := &Config{Ignore: []IgnoreRule{{Finding: "table_exposed_without_rls", Object: "public.*"}}}
+	f := find(c.Apply(mk(), fixedNow()), "table_exposed_without_rls")
+	if f.Suppressed || len(f.Objects) != 0 || !strings.HasPrefix(f.Title, "5 table(s)") || len(f.Evidence) != 1 {
+		t.Errorf("%+v", f)
+	}
+	c = &Config{Ignore: []IgnoreRule{{Finding: "table_exposed_without_rls"}}}
+	if f := find(c.Apply(mk(), fixedNow()), "table_exposed_without_rls"); !f.Suppressed {
+		t.Error("a rule without an object means all of them")
+	}
+}

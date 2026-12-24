@@ -242,6 +242,31 @@
     "collation": {
      "exactness": "scraped"
     },
+    "security": {
+     "exactness": "scraped",
+     "api_roles": [
+      "anon",
+      "authenticated"
+     ],
+     "checks": [
+      {
+       "finding": "table_exposed_without_rls",
+       "state": "checked"
+      },
+      {
+       "finding": "rls_without_policy",
+       "state": "checked"
+      },
+      {
+       "finding": "view_bypasses_rls",
+       "state": "checked"
+      },
+      {
+       "finding": "security_definer_search_path",
+       "state": "checked"
+      }
+     ]
+    },
     "wait_profile": {
      "available": true,
      "samples": 400,
@@ -293,7 +318,7 @@
    {
     "id": "checkpoints_forced",
     "object": "setting:max_wal_size",
-    "category": "replication",
+    "category": "performance",
     "severity": "warn",
     "title": "89% of checkpoints forced by WAL pressure (2400 of 2700)",
     "detail": "Checkpoints are triggered by max_wal_size filling rather than the timed interval — WAL is written faster than the checkpoint spacing expects, causing IO spikes and extra full-page writes.",
@@ -314,43 +339,37 @@
    "coverage": 1,
    "categories": [
     {
-     "category": "queries",
-     "score": 100,
+     "category": "performance",
+     "score": 97,
      "state": "healthy",
-     "weight": 0.3
+     "weight": 0.3,
+     "findings": [
+      "checkpoints_forced"
+     ]
     },
     {
-     "category": "connections",
+     "category": "reliability",
+     "score": 100,
+     "state": "healthy",
+     "weight": 0.25
+    },
+    {
+     "category": "capacity",
      "score": 100,
      "state": "healthy",
      "weight": 0.2
     },
     {
-     "category": "locks",
+     "category": "security",
      "score": 100,
      "state": "healthy",
      "weight": 0.15
     },
     {
-     "category": "tables",
-     "score": 100,
-     "state": "healthy",
-     "weight": 0.15
-    },
-    {
-     "category": "indexes",
+     "category": "indexing",
      "score": 100,
      "state": "healthy",
      "weight": 0.1
-    },
-    {
-     "category": "replication",
-     "score": 97,
-     "state": "healthy",
-     "weight": 0.1,
-     "findings": [
-      "checkpoints_forced"
-     ]
     }
    ]
   },

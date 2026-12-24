@@ -248,12 +248,11 @@
         "category": {
           "type": "string",
           "enum": [
-            "queries",
-            "connections",
-            "locks",
-            "tables",
-            "indexes",
-            "replication"
+            "performance",
+            "indexing",
+            "reliability",
+            "capacity",
+            "security"
           ]
         },
         "score": {
@@ -530,6 +529,9 @@
         "replica_identity": {
           "$ref": "#/$defs/ReplicaIdentity"
         },
+        "security": {
+          "$ref": "#/$defs/Security"
+        },
         "deltas": {
           "$ref": "#/$defs/Deltas"
         },
@@ -594,6 +596,30 @@
         "server",
         "window",
         "findings"
+      ]
+    },
+    "DefinerFunction": {
+      "properties": {
+        "schema": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "arguments": {
+          "type": "string"
+        },
+        "public_execute": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "schema",
+        "name",
+        "arguments",
+        "public_execute"
       ]
     },
     "Delta": {
@@ -722,6 +748,9 @@
             "type": "string"
           },
           "type": "array"
+        },
+        "unlisted": {
+          "type": "integer"
         },
         "remediation": {
           "type": "string"
@@ -1853,6 +1882,127 @@
         "action",
         "text",
         "verify"
+      ]
+    },
+    "SecuredRelation": {
+      "properties": {
+        "schema": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "table",
+            "partitioned table",
+            "view",
+            "materialized view"
+          ]
+        },
+        "forced": {
+          "type": "boolean"
+        },
+        "anon": {
+          "type": "string"
+        },
+        "authenticated": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "schema",
+        "name",
+        "kind"
+      ]
+    },
+    "Security": {
+      "properties": {
+        "exactness": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "api_roles": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "checks": {
+          "items": {
+            "$ref": "#/$defs/SecurityCheck"
+          },
+          "type": "array"
+        },
+        "exposed": {
+          "items": {
+            "$ref": "#/$defs/SecuredRelation"
+          },
+          "type": "array"
+        },
+        "exposed_total": {
+          "type": "integer"
+        },
+        "no_policy": {
+          "items": {
+            "$ref": "#/$defs/SecuredRelation"
+          },
+          "type": "array"
+        },
+        "no_policy_total": {
+          "type": "integer"
+        },
+        "owner_views": {
+          "items": {
+            "$ref": "#/$defs/SecuredRelation"
+          },
+          "type": "array"
+        },
+        "owner_views_total": {
+          "type": "integer"
+        },
+        "definers": {
+          "items": {
+            "$ref": "#/$defs/DefinerFunction"
+          },
+          "type": "array"
+        },
+        "definers_total": {
+          "type": "integer"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "exactness"
+      ]
+    },
+    "SecurityCheck": {
+      "properties": {
+        "finding": {
+          "type": "string"
+        },
+        "state": {
+          "type": "string",
+          "enum": [
+            "checked",
+            "not_applicable"
+          ]
+        },
+        "reason": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "finding",
+        "state"
       ]
     },
     "SequenceOutlook": {

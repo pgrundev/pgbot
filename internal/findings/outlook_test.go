@@ -63,20 +63,15 @@ func TestConnectionShapes(t *testing.T) {
 	}
 }
 
-// Every finding belongs to one part of the health score or says that it has none.
+// Every finding, those about pgbot's own rules too, belongs to one part of the health score.
 func TestCategory_everyFindingClassified(t *testing.T) {
-	valid := map[string]bool{model.CategoryQueries: true, model.CategoryConnections: true, model.CategoryLocks: true, model.CategoryTables: true,
-		model.CategoryIndexes: true, model.CategoryReplication: true, NoCategory: true}
+	valid := map[string]bool{model.CategoryPerformance: true, model.CategoryIndexing: true, model.CategoryReliability: true, model.CategoryCapacity: true, model.CategorySecurity: true}
 	for id := range knownIDs {
-		cat := metaCategory[id]
-		if m, ok := catalog[id]; ok {
-			cat = m.Category
-		}
-		if !valid[cat] {
-			t.Errorf("%q has category %q: give it a model.Category* or NoCategory in its catalog entry", id, cat)
+		if cat := Category(id); !valid[cat] {
+			t.Errorf("%q has category %q: give it a model.Category* in its catalog entry", id, cat)
 		}
 	}
-	if Category("blocking_chains") != model.CategoryLocks || Category("fsync_off") != "" || Category("unheard_of") != "" {
+	if Category("blocking_chains") != model.CategoryPerformance || Category("suppression_unused") != model.CategoryReliability || Category("unheard_of") != "" {
 		t.Error("Category")
 	}
 	for _, f := range Compute(&model.Context{Locks: &model.Locks{BlockedCount: 1}}) {

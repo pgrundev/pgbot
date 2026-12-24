@@ -1488,9 +1488,19 @@ consumer never mistakes a cumulative total for a live rate.
 `health_score` is the grade every surface shows. `score` is 100 minus 10 for each open
 critical finding, 3 for a warning and 1 for a note, never below 0. A warning with a
 confidence under 0.5 ("possible") costs 1, and suppressed findings cost nothing. The
-points are the same in `categories` (queries, connections, locks, tables, indexes,
-replication), each with the ids of the findings that cost them; findings about the
-server's configuration are in `other_findings`.
+points are the same in `categories`, each with the ids of the findings that cost them:
+
+| Category | Weight | What is wrong there |
+|---|---|---|
+| `performance` | 0.30 | statements are slower than they need to be, or wait |
+| `reliability` | 0.25 | data can get lost, or the database or a copy can stop |
+| `capacity` | 0.20 | something with a limit is running out: connections, ids, sequences, memory, disk |
+| `security` | 0.15 | somebody can reach what they should not |
+| `indexing` | 0.10 | indexes are missing, broken or of no use |
+
+Every finding belongs to exactly one ([reference](docs/reference.md#findings)). The weight says how
+much of `coverage` the category is; a finding costs the same everywhere. `other_findings` holds
+only ids that this version does not know, from a document of another version.
 
 `state` is `healthy` from 90, `good` from 75, `needs_attention` from 50, else `critical`.
 An open critical finding makes it `critical` whatever the number is. What was not visible

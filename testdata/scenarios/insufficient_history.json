@@ -308,6 +308,31 @@
     "collation": {
      "exactness": "scraped"
     },
+    "security": {
+     "exactness": "scraped",
+     "api_roles": [
+      "anon",
+      "authenticated"
+     ],
+     "checks": [
+      {
+       "finding": "table_exposed_without_rls",
+       "state": "checked"
+      },
+      {
+       "finding": "rls_without_policy",
+       "state": "checked"
+      },
+      {
+       "finding": "view_bypasses_rls",
+       "state": "checked"
+      },
+      {
+       "finding": "security_definer_search_path",
+       "state": "checked"
+      }
+     ]
+    },
     "wait_profile": {
      "available": true,
      "samples": 400,
@@ -363,37 +388,31 @@
    "coverage": 1,
    "categories": [
     {
-     "category": "queries",
+     "category": "performance",
      "score": 100,
      "state": "healthy",
      "weight": 0.3
     },
     {
-     "category": "connections",
+     "category": "reliability",
+     "score": 100,
+     "state": "healthy",
+     "weight": 0.25
+    },
+    {
+     "category": "capacity",
      "score": 100,
      "state": "healthy",
      "weight": 0.2
     },
     {
-     "category": "locks",
+     "category": "security",
      "score": 100,
      "state": "healthy",
      "weight": 0.15
     },
     {
-     "category": "tables",
-     "score": 100,
-     "state": "healthy",
-     "weight": 0.15
-    },
-    {
-     "category": "indexes",
-     "score": 100,
-     "state": "healthy",
-     "weight": 0.1
-    },
-    {
-     "category": "replication",
+     "category": "indexing",
      "score": 100,
      "state": "healthy",
      "weight": 0.1

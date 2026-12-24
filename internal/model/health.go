@@ -16,14 +16,14 @@ const (
 	HealthUnavailable = "unavailable" // too little for a score
 )
 
-// The categories of a health score.
+// The categories of a health score, by what goes wrong. Every finding belongs to
+// exactly one.
 const (
-	CategoryQueries     = "queries"
-	CategoryConnections = "connections"
-	CategoryLocks       = "locks"
-	CategoryTables      = "tables"
-	CategoryIndexes     = "indexes"
-	CategoryReplication = "replication"
+	CategoryPerformance = "performance" // statements are slower than they need to be, or wait
+	CategoryIndexing    = "indexing"    // indexes that are missing, broken or of no use
+	CategoryReliability = "reliability" // data can get lost, or the database or a copy can stop
+	CategoryCapacity    = "capacity"    // something with a limit is running out
+	CategorySecurity    = "security"    // somebody can reach what they should not
 )
 
 // HealthScore grades one inspection. It depends on nothing but the inspection:
@@ -39,13 +39,14 @@ type HealthScore struct {
 	Coverage     float64  `json:"coverage"`       // 0..1, the observed share of the category weights
 	// Categories always holds all of them, in a fixed order.
 	Categories []CategoryScore `json:"categories"`
-	// Other are ids of findings that cost points but belong to no category.
+	// Other are ids of findings that cost points and that this version does not know:
+	// a document from another version may carry them.
 	Other []string `json:"other_findings,omitempty"`
 }
 
 // CategoryScore is one part of a HealthScore.
 type CategoryScore struct {
-	Category string `json:"category" jsonschema:"enum=queries,enum=connections,enum=locks,enum=tables,enum=indexes,enum=replication"`
+	Category string `json:"category" jsonschema:"enum=performance,enum=indexing,enum=reliability,enum=capacity,enum=security"`
 	// Score is 100 minus what this category's findings cost; null when it was not
 	// observed, which is not the same as healthy.
 	Score  *int     `json:"score" jsonschema:"nullable"`

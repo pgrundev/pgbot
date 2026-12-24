@@ -35,6 +35,9 @@ type Section struct {
 	Reason    string `json:"reason,omitempty"`
 }
 
+// Status is the section itself, for code that treats all of them alike.
+func (s Section) Status() Section { return s }
+
 // Context is the whole picture of one database at one moment.
 type Context struct {
 	SchemaVersion string `json:"schema_version"`
@@ -65,7 +68,9 @@ type Context struct {
 	Collation   *Collation     `json:"collation,omitempty"` // collation version drift (PG15+)
 	// ReplicaIdentity is published tables that can't be updated (no usable identity).
 	ReplicaIdentity *ReplicaIdentity `json:"replica_identity,omitempty"`
-	Deltas          *Deltas          `json:"deltas,omitempty"` // vs baseline; nil on first run
+	// Security is who can read past row level security, and functions that can be misled.
+	Security *Security `json:"security,omitempty"`
+	Deltas   *Deltas   `json:"deltas,omitempty"` // vs baseline; nil on first run
 	// Set (with Deltas nil) when a stats reset / restart between runs makes any
 	// comparison fiction — e.g. serverless scale-to-zero. See T2.
 	DeltaSuppressedReason string       `json:"delta_suppressed_reason,omitempty"`
@@ -636,6 +641,73 @@ type PublishedTable struct {
 	Publications string `json:"publications"` // comma-separated names
 }
 
+// Security is what the roles of a web API (anon and authenticated, as Supabase and
+// PostgREST setups name them) can reach past row level security, and SECURITY DEFINER
+// functions without a search_path. Each list holds at most 50 rows, its total says
+// how many there are.
+type Security struct {
+	Section
+	APIRoles        []string          `json:"api_roles,omitempty"` // which of the two roles exist
+	Checks          []SecurityCheck   `json:"checks,omitempty"`
+	Exposed         []SecuredRelation `json:"exposed,omitempty"` // reachable tables without row level security
+	ExposedTotal    int64             `json:"exposed_total,omitempty"`
+	NoPolicy        []SecuredRelation `json:"no_policy,omitempty"` // row level security on, no policy
+	NoPolicyTotal   int64             `json:"no_policy_total,omitempty"`
+	OwnerViews      []SecuredRelation `json:"owner_views,omitempty"` // reachable views that read with their owner's rights
+	OwnerViewsTotal int64             `json:"owner_views_total,omitempty"`
+	Definers        []DefinerFunction `json:"definers,omitempty"`
+	DefinersTotal   int64             `json:"definers_total,omitempty"`
+}
+
+// The states of a SecurityCheck. Not applicable is not a pass: there was nothing
+// to judge.
+const (
+	CheckDone          = "checked"
+	CheckNotApplicable = "not_applicable"
+)
+
+// SecurityCheck says whether one of the security findings could occur here.
+type SecurityCheck struct {
+	Finding string `json:"finding"`
+	State   string `json:"state" jsonschema:"enum=checked,enum=not_applicable"`
+	Reason  string `json:"reason,omitempty"`
+}
+
+// Checked reports whether the check for a finding ran. False when unknown.
+func (s *Security) Checked(finding string) bool {
+	if s == nil || s.Exactness == ExactnessUnavailable {
+		return false
+	}
+	for _, c := range s.Checks {
+		if c.Finding == finding {
+			return c.State == CheckDone
+		}
+	}
+	return false
+}
+
+// SecuredRelation is one table or view. Anon and Authenticated are what the role may
+// do with it ("SELECT, INSERT"); empty is nothing, or not looked at (no_policy).
+type SecuredRelation struct {
+	Schema        string `json:"schema"`
+	Name          string `json:"name"`
+	Kind          string `json:"kind" jsonschema:"enum=table,enum=partitioned table,enum=view,enum=materialized view"`
+	Forced        bool   `json:"forced,omitempty"` // the policies bind the owner too
+	Anon          string `json:"anon,omitempty"`
+	Authenticated string `json:"authenticated,omitempty"`
+}
+
+// AnonWrites reports whether anon may do more than read.
+func (r SecuredRelation) AnonWrites() bool { return r.Anon != "" && r.Anon != "SELECT" }
+
+// DefinerFunction is a SECURITY DEFINER function or procedure without a search_path.
+type DefinerFunction struct {
+	Schema        string `json:"schema"`
+	Name          string `json:"name"`
+	Arguments     string `json:"arguments"`      // types only
+	PublicExecute bool   `json:"public_execute"` // everybody may call it
+}
+
 // Archiver is WAL archiving health from pg_stat_archiver. HasArchiveCommand is
 // only whether archive_command/library is set — never the value (credentials).
 type Archiver struct {
@@ -863,7 +935,7 @@ type Finding struct {
 	// different session tomorrow, so PID-scoped findings are cluster-scoped.
 	Object string `json:"object,omitempty"`
 	// Category is the part of the health score this finding belongs to; absent for
-	// one that belongs to none (server configuration, auditing). Since 1.8.0.
+	// an id this version does not know. Since 1.8.0.
 	Category string   `json:"category,omitempty"`
 	Severity string   `json:"severity"`
 	Title    string   `json:"title"`
@@ -875,8 +947,11 @@ type Finding struct {
 	// rows and keep the finding on the rest (B2 per-object suppression for
 	// aggregates). Empty for single-object findings (their top-level Object covers
 	// them) and for aggregates whose rows have no stable name (PIDs, wait events).
-	Objects     []string `json:"objects,omitempty"`
-	Remediation string   `json:"remediation,omitempty"` // the actionable "what to do", human-facing
+	Objects []string `json:"objects,omitempty"`
+	// Unlisted is how many more objects there are where a long list was cut: ignoring
+	// every listed one does not settle them. Since 1.8.0.
+	Unlisted    int64  `json:"unlisted,omitempty"`
+	Remediation string `json:"remediation,omitempty"` // the actionable "what to do", human-facing
 	// Impact ranks findings against each other; Confidence says how sure we are;
 	// Caveats are the load-bearing "but…" clauses that render inline, never in a
 	// footnote — the ones that stop pgbot from confidently recommending an outage.

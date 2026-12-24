@@ -52,23 +52,26 @@ type scenario struct {
 // warning and 1 for a note; critical while a critical finding is open; never above
 // good while something could not be read. Advice alone costs nothing.
 var scenarioGrades = map[string]string{
-	"healthy_database":      "100 healthy complete",
-	"slow_queries":          "100 healthy complete", // only advice
-	"query_regressions":     "100 healthy complete", // only advice
-	"missing_indexes":       "94 healthy complete",
-	"waiting_for_blocks":    "97 healthy complete",
-	"work_mem_too_large":    "97 healthy complete",
-	"memory_unknown":        "100 healthy complete",
-	"high_connection_usage": "90 critical complete",
-	"blocking_chains":       "84 critical complete",
-	"deadlocks":             "97 healthy complete",
-	"replication_lag":       "80 critical complete",
-	"autovacuum_problems":   "84 critical complete",
-	"transaction_id_age":    "90 critical complete",
-	"temporary_file_spills": "97 healthy complete",
-	"excessive_wal":         "97 healthy complete",
-	"missing_permissions":   "100 good partial",
-	"insufficient_history":  "100 healthy complete",
+	"healthy_database":        "100 healthy complete",
+	"slow_queries":            "100 healthy complete", // only advice
+	"query_regressions":       "100 healthy complete", // only advice
+	"missing_indexes":         "94 healthy complete",
+	"waiting_for_blocks":      "97 healthy complete",
+	"work_mem_too_large":      "97 healthy complete",
+	"memory_unknown":          "100 healthy complete",
+	"open_to_the_api":         "83 critical complete",
+	"security_not_applicable": "100 healthy complete",
+	"security_unknown":        "100 good partial",
+	"high_connection_usage":   "90 critical complete",
+	"blocking_chains":         "84 critical complete",
+	"deadlocks":               "97 healthy complete",
+	"replication_lag":         "80 critical complete",
+	"autovacuum_problems":     "84 critical complete",
+	"transaction_id_age":      "90 critical complete",
+	"temporary_file_spills":   "97 healthy complete",
+	"excessive_wal":           "97 healthy complete",
+	"missing_permissions":     "100 unknown partial",
+	"insufficient_history":    "100 healthy complete",
 }
 
 var scenarioTime = time.Date(2026, 1, 15, 12, 0, 0, 0, time.UTC)
@@ -115,6 +118,9 @@ func healthySnapshot() *model.Context {
 		Archiver:   &model.Archiver{Section: ok},
 		Checksums:  &model.Checksums{Section: ok},
 		Collation:  &model.Collation{Section: ok},
+		Security: &model.Security{Section: ok, APIRoles: []string{"anon", "authenticated"}, Checks: []model.SecurityCheck{
+			{Finding: "table_exposed_without_rls", State: model.CheckDone}, {Finding: "rls_without_policy", State: model.CheckDone},
+			{Finding: "view_bypasses_rls", State: model.CheckDone}, {Finding: "security_definer_search_path", State: model.CheckDone}}},
 		WaitProfile: &model.WaitProfile{Available: true, Samples: 400, WindowSeconds: 40, Buckets: []model.WaitBucket{
 			{Type: "CPU", Count: 340, Share: 0.85}, {Type: "IO", Count: 60, Share: 0.15, Events: []model.WaitEvent{{Event: "DataFileRead", Count: 60, Share: 0.15}}}}},
 	}
@@ -353,6 +359,23 @@ func baseScenarios() []scenario {
 		}),
 		analysisScenario("memory_unknown", "The same without the server's memory: no finding, and the question is named as not checked.", []string{"unchecked:memory for sorts and hashes"}, false, func(c *model.Context, _ map[string]any) {
 			c.Settings.Params["work_mem"], c.ActivePeak.Sessions, c.HostMemory = "256MB", 70, nil
+		}),
+		analysisScenario("open_to_the_api", "A web API's visitors can write to one table and read past the policies of another through a view; a function trusts the caller's search_path.",
+			[]string{"table_exposed_without_rls:critical", "view_bypasses_rls:warn", "security_definer_search_path:warn", "rls_without_policy:info"}, true, func(c *model.Context, _ map[string]any) {
+				s := c.Security
+				s.Exposed, s.ExposedTotal = []model.SecuredRelation{{Schema: "public", Name: "feedback", Kind: "table", Anon: "SELECT, INSERT", Authenticated: "SELECT, INSERT"}, {Schema: "public", Name: "countries", Kind: "table", Anon: "SELECT"}}, 2
+				s.NoPolicy, s.NoPolicyTotal = []model.SecuredRelation{{Schema: "public", Name: "invoices", Kind: "table"}}, 1
+				s.OwnerViews, s.OwnerViewsTotal = []model.SecuredRelation{{Schema: "public", Name: "order_totals", Kind: "view", Authenticated: "SELECT"}}, 1
+				s.Definers, s.DefinersTotal = []model.DefinerFunction{{Schema: "public", Name: "close_account", Arguments: "bigint", PublicExecute: true}}, 1
+			}),
+		analysisScenario("security_not_applicable", "The roles anon and authenticated do not exist: three of the four checks are not applicable, and that is no gap.", nil, true, func(c *model.Context, _ map[string]any) {
+			c.Security.APIRoles = nil
+			for i := range c.Security.Checks[:3] {
+				c.Security.Checks[i].State, c.Security.Checks[i].Reason = model.CheckNotApplicable, "the roles anon and authenticated do not exist"
+			}
+		}),
+		analysisScenario("security_unknown", "The privileges and policies could not be read: the category has no score, and the database is not called healthy.", []string{"unchecked:security"}, false, func(c *model.Context, _ map[string]any) {
+			c.Security = &model.Security{Section: model.Section{Exactness: model.ExactnessUnavailable, Reason: "permission denied for table pg_policy"}}
 		}),
 		analysisScenario("high_connection_usage", "190 of 197 usable connections are taken.", []string{"connection_saturation:critical"}, true, func(c *model.Context, _ map[string]any) {
 			c.Limits.ConnectionsUsed, c.Health.Connections, c.Activity.Total, c.Activity.Idle = 190, 190, 190, 186

@@ -36,17 +36,17 @@ const (
 )
 
 // weights say how much of the picture a category is; they sum to 1. They decide
-// coverage only: a finding costs the same wherever it belongs.
+// coverage only: a finding costs the same wherever it belongs. Without performance
+// and one more large part the rest is under minCoverage, so silence is not good news.
 var weights = []struct {
 	category string
 	weight   float64
 }{
-	{model.CategoryQueries, 0.30},
-	{model.CategoryConnections, 0.20},
-	{model.CategoryLocks, 0.15},
-	{model.CategoryTables, 0.15},
-	{model.CategoryIndexes, 0.10},
-	{model.CategoryReplication, 0.10},
+	{model.CategoryPerformance, 0.30}, // what users notice first and what changes from hour to hour
+	{model.CategoryReliability, 0.25}, // the worst outcome, lost data, but it changes rarely
+	{model.CategoryCapacity, 0.20},    // stops the database, and is announced long before
+	{model.CategorySecurity, 0.15},    // as bad as lost data, but few things are checked: little is known without a finding
+	{model.CategoryIndexing, 0.10},    // costs time and space and never stops the database
 }
 
 // Of returns the inspection's score, computing it when the document has none.
@@ -226,44 +226,28 @@ func visible(c *model.Context) (observed map[string]bool, gaps []string) {
 	}
 
 	if c.Profile == "schema" {
-		observed[model.CategoryIndexes] = c.Indexes != nil && read(c.Indexes.Section)
-		return observed, []string{"only the schema was checked, not the running database"}
+		gaps = []string{"only the schema was checked, not the running database"}
+		observed[model.CategoryIndexing] = c.Indexes != nil && read(c.Indexes.Section)
+		observed[model.CategorySecurity] = section("privileges and policies", sectionOf(c.Security))
+		return observed, gaps
 	}
 	if !c.Server.HasPgMonitor {
 		gaps = append(gaps, "the role lacks pg_monitor, so some statistics are hidden")
 	}
 
-	var health, activity, locks, limits, tables, indexes, replication *model.Section
-	if c.Health != nil {
-		health = &c.Health.Section
-	}
-	if c.Activity != nil {
-		activity = &c.Activity.Section
-	}
-	if c.Locks != nil {
-		locks = &c.Locks.Section
-	}
-	if c.Limits != nil {
-		limits = &c.Limits.Section
-	}
-	if c.Tables != nil {
-		tables = &c.Tables.Section
-	}
-	if c.Indexes != nil {
-		indexes = &c.Indexes.Section
-	}
-	if c.Replication != nil {
-		replication = &c.Replication.Section
-	}
+	// known is section for what an older version or a standby does not have: only a
+	// refused read is a gap.
+	known := func(area string, s *model.Section) bool { return s == nil || section(area, s) }
 
-	section("database counters", health)
-	sessions := section("sessions", activity)
-	observed[model.CategoryConnections] = section("connection limits", limits)
-	observed[model.CategoryLocks] = section("blocking", locks) && sessions
+	section("database counters", sectionOf(c.Health))
+	sessions := section("sessions", sectionOf(c.Activity))
+	limits := section("connection limits", sectionOf(c.Limits))
+	locks := section("blocking", sectionOf(c.Locks))
 	if l := c.Limits; l != nil && l.ConnectionsUnclassified > 0 {
 		gap("sessions", fmt.Sprintf("the state of %d other sessions is hidden", l.ConnectionsUnclassified))
-		observed[model.CategoryLocks] = false // their transactions may be the problem
+		sessions = false // their transactions, or how many of them idle, may be the problem
 	}
+	queries := false
 	switch q := c.Queries; {
 	case q != nil && !q.Enabled:
 		gap("queries", "pg_stat_statements is not enabled")
@@ -272,15 +256,40 @@ func visible(c *model.Context) (observed map[string]bool, gaps []string) {
 	case q == nil:
 		gap("queries", "not collected")
 	default:
-		observed[model.CategoryQueries] = see("queries", true, q.Section)
+		queries = see("queries", true, q.Section)
 	}
-	observed[model.CategoryTables] = section("tables", tables)
-	observed[model.CategoryIndexes] = section("indexes", indexes)
-	observed[model.CategoryReplication] = section("replication", replication)
+	tables := section("tables", sectionOf(c.Tables))
+	indexes := section("indexes", sectionOf(c.Indexes))
+	replication := section("replication", sectionOf(c.Replication))
 	if c.Replication != nil {
 		for _, m := range c.Replication.Unavailable {
 			gap("replication", m)
+			replication = false
 		}
 	}
+	settings := known("settings", sectionOf(c.Settings))
+	sequences := known("sequences", sectionOf(c.Sequences))
+	archiving := c.Server.InRecovery || known("WAL archiving", sectionOf(c.Archiver))
+	checksums := c.Server.VersionNum < 120000 || known("checksums", sectionOf(c.Checksums))
+	collations := c.Server.VersionNum < 150000 || known("collations", sectionOf(c.Collation))
+	security := section("privileges and policies", sectionOf(c.Security))
+
+	observed[model.CategoryPerformance] = queries && sessions && locks && tables && settings
+	observed[model.CategoryIndexing] = indexes && tables
+	observed[model.CategoryReliability] = tables && replication && archiving && checksums && collations && settings
+	observed[model.CategoryCapacity] = limits && sessions && tables && sequences && settings
+	observed[model.CategorySecurity] = security && settings
 	return observed, gaps
+}
+
+// sectionOf is the status of a part of the inspection, nil when it is absent.
+func sectionOf[T any, P interface {
+	*T
+	Status() model.Section
+}](p P) *model.Section {
+	if p == nil {
+		return nil
+	}
+	s := p.Status()
+	return &s
 }

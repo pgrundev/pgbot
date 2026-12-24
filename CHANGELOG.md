@@ -28,6 +28,23 @@ separately by `model.SchemaVersion` (currently 1.8.0).
   HTML report, `waits`, `why --duration` and AI prompts, no longer as CPU, which nobody
   measured. In `--json` the type is still `CPU` and the cause of `why` still `cpu_saturated`.
 
+### Added: security findings
+- `table_exposed_without_rls`: `anon` or `authenticated` can reach a table without row level
+  security. Critical when `anon` can write to it, else a warning.
+- `rls_without_policy` (note): row level security is on and no policy lets anybody in.
+- `view_bypasses_rls` (warning, PostgreSQL 15 and later): a view without `security_invoker`, or
+  a materialized view, is open to these roles.
+- `security_definer_search_path` (warning): a `SECURITY DEFINER` function has no `search_path`.
+- The first three need a role named `anon` or `authenticated`. Elsewhere they are
+  `not_applicable` in `security.checks` of `--json`, which is not a pass.
+- They need only the catalog, so `lint` reports them too. **A pipeline that passed can fail after
+  this update** without a change to its migrations. The findings are real; `[[ignore]]` takes
+  one table, view or function each, and `--fail-on-new` compares with a base report that was
+  written again with this version.
+- Each lists at most 50 objects, and `unlisted` in `--json` counts the rest. Ignoring every
+  listed object does not hide the others. An `[[ignore]]` object may name an array type, as in
+  `app.f(integer[])`.
+
 ### Added: incidents
 - `pgbot monitor run` follows problems over time and keeps incidents in `history.db`. It
   logs one line when one opens, gets worse or ends, and `pgbot history incidents` lists
@@ -65,8 +82,11 @@ or the base report. The new failures are real.
 ### Health score
 - `inspect --json`, `analyze`, `advise --kind … --json`, MCP `inspect`, the terminal, the
   HTML report and `monitor` show one `health_score`: the score, a state in words, what
-  could not be seen, and six categories with the findings that cost points. `--json` →
-  **1.8.0**, the analysis documents → **1.1.0** (additive).
+  could not be seen, and five categories with the findings that cost points: performance,
+  indexing, reliability, capacity and security. Every finding belongs to exactly one.
+  `--json` → **1.8.0**, the analysis documents → **1.1.0** (additive).
+- A category whose evidence could not be read has no score and is `unknown`. An inspection
+  from an older version has no evidence for security, so its state is at most `good`.
 - The formula is the old one (10 / 3 / 1 per critical, warning and note) with one change:
   a warning with a confidence under 0.5 costs 1 instead of 3, so some scores rise by 2.
 - An open critical finding makes the state `critical` at any score. Without the

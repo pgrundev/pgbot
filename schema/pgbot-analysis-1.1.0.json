@@ -98,12 +98,11 @@
         "category": {
           "type": "string",
           "enum": [
-            "queries",
-            "connections",
-            "locks",
-            "tables",
-            "indexes",
-            "replication"
+            "performance",
+            "indexing",
+            "reliability",
+            "capacity",
+            "security"
           ]
         },
         "score": {
@@ -224,6 +223,9 @@
             "type": "string"
           },
           "type": "array"
+        },
+        "unlisted": {
+          "type": "integer"
         },
         "remediation": {
           "type": "string"

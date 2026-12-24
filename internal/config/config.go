@@ -167,7 +167,8 @@ func Load(explicit string) (*Config, error) {
 			cfg.Warnings = append(cfg.Warnings, fmt.Sprintf("[[ignore]] finding %q is not a known finding id (typo?) — kept but it will never match", ig.Finding))
 		}
 		if ig.Object != "" {
-			if _, err := path.Match(ig.Object, "x"); err != nil {
+			// An array type in a function's name is no pattern; it matches as it stands.
+			if _, err := path.Match(strings.ReplaceAll(ig.Object, "[]", ""), "x"); err != nil {
 				cfg.Warnings = append(cfg.Warnings, fmt.Sprintf("[[ignore]] finding %s: object %q is not a valid glob (%v) — ignored", ig.Finding, ig.Object, err))
 				continue
 			}

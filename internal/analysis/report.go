@@ -208,6 +208,11 @@ func NotChecked(c *model.Context) []model.Unchecked {
 			add("replication", m, grant)
 		}
 	}
+	if s := c.Security; s != nil && unavailable(s.Section) {
+		add("security", s.Reason, "the role needs to read the catalogs pg_class, pg_policy and pg_proc, as every role can by default; after a timeout, run pgbot again")
+	} else if s != nil && len(s.APIRoles) > 0 && !s.Checked("view_bypasses_rls") {
+		add("views and row level security", "before PostgreSQL 15 every view reads with its owner's rights, and no option changes that", "review the views and materialized views that "+strings.Join(s.APIRoles, " and ")+" can read; see pgbot explain-finding view_bypasses_rls")
+	}
 	if m := findings.MemoryNotChecked(c); m != "" && !schemaOnly {
 		add("memory for sorts and hashes", m, "compare it with the server's memory; pgbot monitor run --host measures that where it runs beside the database")
 	}

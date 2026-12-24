@@ -216,6 +216,31 @@
     "collation": {
      "exactness": "scraped"
     },
+    "security": {
+     "exactness": "scraped",
+     "api_roles": [
+      "anon",
+      "authenticated"
+     ],
+     "checks": [
+      {
+       "finding": "table_exposed_without_rls",
+       "state": "checked"
+      },
+      {
+       "finding": "rls_without_policy",
+       "state": "checked"
+      },
+      {
+       "finding": "view_bypasses_rls",
+       "state": "checked"
+      },
+      {
+       "finding": "security_definer_search_path",
+       "state": "checked"
+      }
+     ]
+    },
     "wait_profile": {
      "available": false,
      "reason": "needs pg_monitor",
@@ -248,49 +273,43 @@
   "findings": [],
   "health_score": {
    "score": 100,
-   "state": "good",
+   "state": "unknown",
    "completeness": "partial",
    "gaps": [
     "the role lacks pg_monitor, so some statistics are hidden",
     "queries: 900 statements of other roles are hidden",
     "replication: permission denied"
    ],
-   "coverage": 0.6,
+   "coverage": 0.45,
    "categories": [
     {
-     "category": "queries",
+     "category": "performance",
      "score": null,
      "state": "unknown",
      "weight": 0.3
     },
     {
-     "category": "connections",
+     "category": "reliability",
+     "score": null,
+     "state": "unknown",
+     "weight": 0.25
+    },
+    {
+     "category": "capacity",
      "score": 100,
      "state": "healthy",
      "weight": 0.2
     },
     {
-     "category": "locks",
+     "category": "security",
      "score": 100,
      "state": "healthy",
      "weight": 0.15
     },
     {
-     "category": "tables",
+     "category": "indexing",
      "score": 100,
      "state": "healthy",
-     "weight": 0.15
-    },
-    {
-     "category": "indexes",
-     "score": 100,
-     "state": "healthy",
-     "weight": 0.1
-    },
-    {
-     "category": "replication",
-     "score": null,
-     "state": "unknown",
      "weight": 0.1
     }
    ]

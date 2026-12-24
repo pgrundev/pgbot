@@ -263,6 +263,31 @@
     "collation": {
      "exactness": "scraped"
     },
+    "security": {
+     "exactness": "scraped",
+     "api_roles": [
+      "anon",
+      "authenticated"
+     ],
+     "checks": [
+      {
+       "finding": "table_exposed_without_rls",
+       "state": "checked"
+      },
+      {
+       "finding": "rls_without_policy",
+       "state": "checked"
+      },
+      {
+       "finding": "view_bypasses_rls",
+       "state": "checked"
+      },
+      {
+       "finding": "security_definer_search_path",
+       "state": "checked"
+      }
+     ]
+    },
     "wait_profile": {
      "available": true,
      "samples": 400,
@@ -313,7 +338,7 @@
   "findings": [
    {
     "id": "replica_lag_time",
-    "category": "replication",
+    "category": "reliability",
     "severity": "critical",
     "title": "Replica replay lag 600s — the writes you'd lose on failover",
     "detail": "A standby's replay is behind by this much wall-clock time — that IS the RPO: promote now and you lose that much committed work. Byte lag can't tell you this; it needs the write rate, which pgbot has from WAL sampling.",
@@ -332,7 +357,7 @@
    {
     "id": "replication_slot_inactive",
     "object": "slot:old_reader",
-    "category": "replication",
+    "category": "reliability",
     "severity": "critical",
     "title": "Inactive replication slot \"old_reader\" pinning 40.0 GiB of WAL",
     "detail": "An inactive replication slot holds back WAL removal from its restart point. The retained WAL grows until the slot's consumer reconnects or the slot is dropped — a classic way to fill the data disk and take the primary down.",
@@ -371,44 +396,38 @@
    "coverage": 1,
    "categories": [
     {
-     "category": "queries",
+     "category": "performance",
      "score": 100,
      "state": "healthy",
      "weight": 0.3
     },
     {
-     "category": "connections",
+     "category": "reliability",
+     "score": 80,
+     "state": "critical",
+     "weight": 0.25,
+     "findings": [
+      "replica_lag_time",
+      "replication_slot_inactive"
+     ]
+    },
+    {
+     "category": "capacity",
      "score": 100,
      "state": "healthy",
      "weight": 0.2
     },
     {
-     "category": "locks",
+     "category": "security",
      "score": 100,
      "state": "healthy",
      "weight": 0.15
     },
     {
-     "category": "tables",
-     "score": 100,
-     "state": "healthy",
-     "weight": 0.15
-    },
-    {
-     "category": "indexes",
+     "category": "indexing",
      "score": 100,
      "state": "healthy",
      "weight": 0.1
-    },
-    {
-     "category": "replication",
-     "score": 80,
-     "state": "critical",
-     "weight": 0.1,
-     "findings": [
-      "replica_lag_time",
-      "replication_slot_inactive"
-     ]
     }
    ]
   },

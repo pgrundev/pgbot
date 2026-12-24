@@ -41,6 +41,7 @@ var schemaCollectors = map[string]bool{
 	"sequences": true, // int4_identity_column
 	"tables":    true, // autovacuum_disabled_on_table (reloptions)
 	"replident": true, // replica_identity_missing (pg_publication + pg_class)
+	"security":  true, // the four about row level security and SECURITY DEFINER
 }
 
 func (o Options) interval() time.Duration {
@@ -108,6 +109,7 @@ var registry = []Collector{
 	collationCollector{},
 	standbyCollector{},
 	replidentCollector{},
+	securityCollector{},
 }
 
 func nowUTC() time.Time { return time.Now().UTC() }

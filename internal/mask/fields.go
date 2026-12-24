@@ -47,6 +47,10 @@ var rules = func() map[string]rule {
 			ChecksumFailure: Database
 			CollationMismatch: Kind Name Provider Recorded Actual
 			PublishedTable: Schema Name Identity Publications
+			Security: APIRoles
+			SecurityCheck: Finding State Reason
+			SecuredRelation: Schema Name Kind Anon Authenticated
+			DefinerFunction: Schema Name Arguments
 			Delta: ID Severity Note
 			Event: Kind Object
 			ActivePeak: Source

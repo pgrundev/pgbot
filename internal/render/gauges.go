@@ -242,6 +242,10 @@ func buildChecked(c *model.Context) []string {
 		{"replication", c.Replication != nil && seen(c.Replication.Section) && len(c.Replication.Unavailable) == 0,
 			[]string{"sync_rep_degraded", "replica_lag_time", "recovery_conflicts", "replica_disconnected", "replication_slot_inactive", "subscription_worker_down",
 				"subscription_errors", "replica_behind"}},
+		// Without the roles anon and authenticated there was nothing to judge.
+		{"row level security", c.Security.Checked("table_exposed_without_rls") && c.Security.Checked("view_bypasses_rls"),
+			[]string{"table_exposed_without_rls", "rls_without_policy", "view_bypasses_rls"}},
+		{"security definer", c.Security.Checked("security_definer_search_path"), []string{"security_definer_search_path"}},
 		{"checkpoints", c.WAL != nil && seen(c.WAL.Section) && c.IO != nil && seen(c.IO.Section), []string{"checkpoints_forced"}},
 		{"connections", c.Limits != nil && seen(c.Limits.Section) && c.Limits.ConnectionsMax > 0,
 			[]string{"connection_saturation", "connections_overprovisioned", "idle_in_transaction", "long_running_transaction", "prepared_xact_abandoned"}},

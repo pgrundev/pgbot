@@ -242,6 +242,31 @@
     "collation": {
      "exactness": "scraped"
     },
+    "security": {
+     "exactness": "scraped",
+     "api_roles": [
+      "anon",
+      "authenticated"
+     ],
+     "checks": [
+      {
+       "finding": "table_exposed_without_rls",
+       "state": "checked"
+      },
+      {
+       "finding": "rls_without_policy",
+       "state": "checked"
+      },
+      {
+       "finding": "view_bypasses_rls",
+       "state": "checked"
+      },
+      {
+       "finding": "security_definer_search_path",
+       "state": "checked"
+      }
+     ]
+    },
     "wait_profile": {
      "available": true,
      "samples": 400,
@@ -293,7 +318,7 @@
    {
     "id": "work_mem_overcommit",
     "object": "setting:work_mem",
-    "category": "queries",
+    "category": "capacity",
     "severity": "warn",
     "title": "Sorts and hashes could need 52.5 GiB at the observed peak; the server has 24.0 GiB beside shared_buffers",
     "detail": "PostgreSQL gives work_mem to every sort and hash step of every session, not once per server. If the sessions seen at the same time all use it, memory can run out, and the system may then end a PostgreSQL process, which restarts the whole server. How many steps ran at once was not observed: simple queries use none, complex or parallel ones several.",
@@ -319,40 +344,34 @@
    "coverage": 1,
    "categories": [
     {
-     "category": "queries",
+     "category": "performance",
+     "score": 100,
+     "state": "healthy",
+     "weight": 0.3
+    },
+    {
+     "category": "reliability",
+     "score": 100,
+     "state": "healthy",
+     "weight": 0.25
+    },
+    {
+     "category": "capacity",
      "score": 97,
      "state": "healthy",
-     "weight": 0.3,
+     "weight": 0.2,
      "findings": [
       "work_mem_overcommit"
      ]
     },
     {
-     "category": "connections",
-     "score": 100,
-     "state": "healthy",
-     "weight": 0.2
-    },
-    {
-     "category": "locks",
+     "category": "security",
      "score": 100,
      "state": "healthy",
      "weight": 0.15
     },
     {
-     "category": "tables",
-     "score": 100,
-     "state": "healthy",
-     "weight": 0.15
-    },
-    {
-     "category": "indexes",
-     "score": 100,
-     "state": "healthy",
-     "weight": 0.1
-    },
-    {
-     "category": "replication",
+     "category": "indexing",
      "score": 100,
      "state": "healthy",
      "weight": 0.1

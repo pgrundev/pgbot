@@ -117,78 +117,82 @@ Asked with `pgbot evaluate` or the MCP tool of that name; see [evaluate.md](eval
 | `verify_plan` | 1.0.0 | policy and sample sizes of a test, to be fixed before anything is measured |
 | `verify_request` | 1.0.0 | request document that asks a runner to test a recommendation, with its digest |
 
-## Findings (66)
+## Findings (70)
 
 Reported by `pgbot inspect`, and by `lint` for those that need only the schema.
 
 | Finding | Severity | Critical when | Health category |
 |---|---|---|---|
-| [`archiving_disabled`](findings/archiving_disabled.md) | warn | downgraded to info on a managed provider | replication |
-| [`archiving_failing`](findings/archiving_failing.md) | critical | downgraded to info on a managed provider | replication |
-| [`archiving_stalled`](findings/archiving_stalled.md) | critical | downgraded to info on a managed provider | replication |
-| [`autovacuum_disabled_on_table`](findings/autovacuum_disabled_on_table.md) | critical |  | tables |
-| [`autovacuum_long_running`](findings/autovacuum_long_running.md) | info |  | tables |
-| [`autovacuum_off`](findings/autovacuum_off.md) | critical |  | tables |
-| [`autovacuum_saturated`](findings/autovacuum_saturated.md) | warn | point-in-time; confirm it holds across runs | tables |
-| [`autovacuum_starved`](findings/autovacuum_starved.md) | warn |  | tables |
-| [`blocking_chains`](findings/blocking_chains.md) | warn | the longest wait reaches 5 minutes | locks |
-| [`checkpoints_forced`](findings/checkpoints_forced.md) | warn |  | replication |
-| [`checksum_failures`](findings/checksum_failures.md) | critical |  | none |
-| [`checksums_disabled`](findings/checksums_disabled.md) | info |  | none |
-| [`collation_version_mismatch`](findings/collation_version_mismatch.md) | warn | the database's default collation is the one that changed | indexes |
-| [`connection_saturation`](findings/connection_saturation.md) | warn | at/near max_connections | connections |
-| [`connections_growing`](findings/connections_growing.md) | info |  | connections |
-| [`connections_overprovisioned`](findings/connections_overprovisioned.md) | info |  | connections |
-| [`deadlocks`](findings/deadlocks.md) | info |  | locks |
-| [`fk_unindexed`](findings/fk_unindexed.md) | warn |  | indexes |
-| [`fsync_off`](findings/fsync_off.md) | critical |  | none |
-| [`full_page_writes_off`](findings/full_page_writes_off.md) | critical |  | none |
-| [`high_rollback_ratio`](findings/high_rollback_ratio.md) | warn |  | connections |
-| [`idle_connections_high`](findings/idle_connections_high.md) | info |  | connections |
-| [`idle_in_transaction`](findings/idle_in_transaction.md) | warn | escalates with the number and age of idle-in-transaction sessions | locks |
-| [`ignore_checksum_failure_on`](findings/ignore_checksum_failure_on.md) | critical |  | none |
-| [`index_invalid`](findings/index_invalid.md) | critical | an invalid index is still indisready (maintained on every write); failed-build debris (indisready = false, typically 0 bytes) is warn, and any state is warn while a CREATE INDEX CONCURRENTLY is still building | indexes |
-| [`int4_identity_column`](findings/int4_identity_column.md) | warn | the column is int2 (wraps at 32767) | tables |
-| [`io_timing_off`](findings/io_timing_off.md) | info |  | none |
-| [`long_running_transaction`](findings/long_running_transaction.md) | warn |  | locks |
-| [`low_cache_hit`](findings/low_cache_hit.md) | warn |  | queries |
-| [`low_hot_update_ratio`](findings/low_hot_update_ratio.md) | warn |  | tables |
-| [`mxid_wraparound`](findings/mxid_wraparound.md) | warn | multixact age past the critical threshold | tables |
-| [`never_analyzed`](findings/never_analyzed.md) | warn |  | tables |
-| [`partition_seq_scan_heavy`](findings/partition_seq_scan_heavy.md) | warn |  | queries |
-| [`pg_stat_statements_missing`](findings/pg_stat_statements_missing.md) | info |  | queries |
-| [`pgaudit_double_logging`](findings/pgaudit_double_logging.md) | info |  | none |
-| [`pgaudit_logs_parameters`](findings/pgaudit_logs_parameters.md) | warn |  | none |
-| [`pgaudit_silent`](findings/pgaudit_silent.md) | warn |  | none |
-| [`pgss_entries_evicted`](findings/pgss_entries_evicted.md) | warn |  | queries |
-| [`prepared_xact_abandoned`](findings/prepared_xact_abandoned.md) | warn | a prepared (2PC) transaction open over an hour | locks |
-| [`query_slowdown`](findings/query_slowdown.md) | warn |  | queries |
-| [`random_page_cost_high`](findings/random_page_cost_high.md) | warn |  | queries |
-| [`recovery_conflicts`](findings/recovery_conflicts.md) | warn |  | replication |
-| [`redundant_indexes`](findings/redundant_indexes.md) | info |  | indexes |
-| [`replica_behind`](findings/replica_behind.md) | warn |  | replication |
-| [`replica_disconnected`](findings/replica_disconnected.md) | warn |  | replication |
-| [`replica_identity_missing`](findings/replica_identity_missing.md) | critical |  | replication |
-| [`replica_lag_time`](findings/replica_lag_time.md) | warn | replay lag past the critical threshold | replication |
-| [`replication_slot_inactive`](findings/replication_slot_inactive.md) | warn | retained WAL past the critical size, or WAL the slot needs is gone or about to go | replication |
-| [`seq_scan_heavy`](findings/seq_scan_heavy.md) | warn |  | queries |
-| [`sequence_exhaustion`](findings/sequence_exhaustion.md) | warn | recorded position is ≥90% toward the effective terminal bound, or it is past half and the bound is less than 30 days away | tables |
-| [`stale_statistics`](findings/stale_statistics.md) | warn |  | tables |
-| [`stale_stats_window`](findings/stale_stats_window.md) | info |  | none |
-| [`statement_timeout_unset`](findings/statement_timeout_unset.md) | info |  | connections |
-| [`subscription_errors`](findings/subscription_errors.md) | warn |  | replication |
-| [`subscription_worker_down`](findings/subscription_worker_down.md) | warn |  | replication |
-| [`sync_rep_degraded`](findings/sync_rep_degraded.md) | critical |  | replication |
-| [`table_bloat`](findings/table_bloat.md) | warn |  | tables |
-| [`table_never_vacuumed`](findings/table_never_vacuumed.md) | warn |  | tables |
-| [`txid_wraparound`](findings/txid_wraparound.md) | warn | XID age past the critical threshold (approaching the 2.1B wall) | tables |
-| [`unused_indexes`](findings/unused_indexes.md) | warn |  | indexes |
-| [`vacuum_horizon_blocked`](findings/vacuum_horizon_blocked.md) | warn | the pinned XID age grows large (dimension escalates from storage to risk) | locks |
-| [`wait_io_bound`](findings/wait_io_bound.md) | warn |  | queries |
-| [`wait_lock_contention`](findings/wait_lock_contention.md) | warn |  | locks |
-| [`wait_lwlock_pressure`](findings/wait_lwlock_pressure.md) | warn |  | locks |
-| [`work_mem_low`](findings/work_mem_low.md) | warn |  | queries |
-| [`work_mem_overcommit`](findings/work_mem_overcommit.md) | warn |  | queries |
+| [`archiving_disabled`](findings/archiving_disabled.md) | warn | downgraded to info on a managed provider | reliability |
+| [`archiving_failing`](findings/archiving_failing.md) | critical | downgraded to info on a managed provider | reliability |
+| [`archiving_stalled`](findings/archiving_stalled.md) | critical | downgraded to info on a managed provider | reliability |
+| [`autovacuum_disabled_on_table`](findings/autovacuum_disabled_on_table.md) | critical |  | reliability |
+| [`autovacuum_long_running`](findings/autovacuum_long_running.md) | info |  | reliability |
+| [`autovacuum_off`](findings/autovacuum_off.md) | critical |  | reliability |
+| [`autovacuum_saturated`](findings/autovacuum_saturated.md) | warn | point-in-time; confirm it holds across runs | reliability |
+| [`autovacuum_starved`](findings/autovacuum_starved.md) | warn |  | reliability |
+| [`blocking_chains`](findings/blocking_chains.md) | warn | the longest wait reaches 5 minutes | performance |
+| [`checkpoints_forced`](findings/checkpoints_forced.md) | warn |  | performance |
+| [`checksum_failures`](findings/checksum_failures.md) | critical |  | reliability |
+| [`checksums_disabled`](findings/checksums_disabled.md) | info |  | reliability |
+| [`collation_version_mismatch`](findings/collation_version_mismatch.md) | warn | the database's default collation is the one that changed | reliability |
+| [`connection_saturation`](findings/connection_saturation.md) | warn | at/near max_connections | capacity |
+| [`connections_growing`](findings/connections_growing.md) | info |  | capacity |
+| [`connections_overprovisioned`](findings/connections_overprovisioned.md) | info |  | capacity |
+| [`deadlocks`](findings/deadlocks.md) | info |  | performance |
+| [`fk_unindexed`](findings/fk_unindexed.md) | warn |  | indexing |
+| [`fsync_off`](findings/fsync_off.md) | critical |  | reliability |
+| [`full_page_writes_off`](findings/full_page_writes_off.md) | critical |  | reliability |
+| [`high_rollback_ratio`](findings/high_rollback_ratio.md) | warn |  | reliability |
+| [`idle_connections_high`](findings/idle_connections_high.md) | info |  | capacity |
+| [`idle_in_transaction`](findings/idle_in_transaction.md) | warn | escalates with the number and age of idle-in-transaction sessions | performance |
+| [`ignore_checksum_failure_on`](findings/ignore_checksum_failure_on.md) | critical |  | reliability |
+| [`index_invalid`](findings/index_invalid.md) | critical | an invalid index is still indisready (maintained on every write); failed-build debris (indisready = false, typically 0 bytes) is warn, and any state is warn while a CREATE INDEX CONCURRENTLY is still building | indexing |
+| [`int4_identity_column`](findings/int4_identity_column.md) | warn | the column is int2 (wraps at 32767) | capacity |
+| [`io_timing_off`](findings/io_timing_off.md) | info |  | performance |
+| [`long_running_transaction`](findings/long_running_transaction.md) | warn |  | performance |
+| [`low_cache_hit`](findings/low_cache_hit.md) | warn |  | performance |
+| [`low_hot_update_ratio`](findings/low_hot_update_ratio.md) | warn |  | performance |
+| [`mxid_wraparound`](findings/mxid_wraparound.md) | warn | multixact age past the critical threshold | capacity |
+| [`never_analyzed`](findings/never_analyzed.md) | warn |  | performance |
+| [`partition_seq_scan_heavy`](findings/partition_seq_scan_heavy.md) | warn |  | indexing |
+| [`pg_stat_statements_missing`](findings/pg_stat_statements_missing.md) | info |  | performance |
+| [`pgaudit_double_logging`](findings/pgaudit_double_logging.md) | info |  | security |
+| [`pgaudit_logs_parameters`](findings/pgaudit_logs_parameters.md) | warn |  | security |
+| [`pgaudit_silent`](findings/pgaudit_silent.md) | warn |  | security |
+| [`pgss_entries_evicted`](findings/pgss_entries_evicted.md) | warn |  | performance |
+| [`prepared_xact_abandoned`](findings/prepared_xact_abandoned.md) | warn | a prepared (2PC) transaction open over an hour | reliability |
+| [`query_slowdown`](findings/query_slowdown.md) | warn |  | performance |
+| [`random_page_cost_high`](findings/random_page_cost_high.md) | warn |  | performance |
+| [`recovery_conflicts`](findings/recovery_conflicts.md) | warn |  | reliability |
+| [`redundant_indexes`](findings/redundant_indexes.md) | info |  | indexing |
+| [`replica_behind`](findings/replica_behind.md) | warn |  | reliability |
+| [`replica_disconnected`](findings/replica_disconnected.md) | warn |  | reliability |
+| [`replica_identity_missing`](findings/replica_identity_missing.md) | critical |  | reliability |
+| [`replica_lag_time`](findings/replica_lag_time.md) | warn | replay lag past the critical threshold | reliability |
+| [`replication_slot_inactive`](findings/replication_slot_inactive.md) | warn | retained WAL past the critical size, or WAL the slot needs is gone or about to go | reliability |
+| [`rls_without_policy`](findings/rls_without_policy.md) | info |  | security |
+| [`security_definer_search_path`](findings/security_definer_search_path.md) | warn |  | security |
+| [`seq_scan_heavy`](findings/seq_scan_heavy.md) | warn |  | indexing |
+| [`sequence_exhaustion`](findings/sequence_exhaustion.md) | warn | recorded position is ≥90% toward the effective terminal bound, or it is past half and the bound is less than 30 days away | capacity |
+| [`stale_statistics`](findings/stale_statistics.md) | warn |  | performance |
+| [`stale_stats_window`](findings/stale_stats_window.md) | info |  | performance |
+| [`statement_timeout_unset`](findings/statement_timeout_unset.md) | info |  | reliability |
+| [`subscription_errors`](findings/subscription_errors.md) | warn |  | reliability |
+| [`subscription_worker_down`](findings/subscription_worker_down.md) | warn |  | reliability |
+| [`sync_rep_degraded`](findings/sync_rep_degraded.md) | critical |  | reliability |
+| [`table_bloat`](findings/table_bloat.md) | warn |  | capacity |
+| [`table_exposed_without_rls`](findings/table_exposed_without_rls.md) | warn | anon can write to one of the tables | security |
+| [`table_never_vacuumed`](findings/table_never_vacuumed.md) | warn |  | reliability |
+| [`txid_wraparound`](findings/txid_wraparound.md) | warn | XID age past the critical threshold (approaching the 2.1B wall) | capacity |
+| [`unused_indexes`](findings/unused_indexes.md) | warn |  | indexing |
+| [`vacuum_horizon_blocked`](findings/vacuum_horizon_blocked.md) | warn | the pinned XID age grows large (dimension escalates from storage to risk) | reliability |
+| [`view_bypasses_rls`](findings/view_bypasses_rls.md) | warn |  | security |
+| [`wait_io_bound`](findings/wait_io_bound.md) | warn |  | performance |
+| [`wait_lock_contention`](findings/wait_lock_contention.md) | warn |  | performance |
+| [`wait_lwlock_pressure`](findings/wait_lwlock_pressure.md) | warn |  | performance |
+| [`work_mem_low`](findings/work_mem_low.md) | warn |  | performance |
+| [`work_mem_overcommit`](findings/work_mem_overcommit.md) | warn |  | capacity |
 
 ## Schema changes (18)
 

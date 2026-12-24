@@ -93,7 +93,7 @@ func (c *Config) suppressRows(f *model.Finding, now time.Time) {
 	switch {
 	case len(cut) == 0:
 		return // nothing matched
-	case len(keepObj) == 0:
+	case len(keepObj) == 0 && f.Unlisted == 0:
 		// Every row matched → suppress the whole finding.
 		f.Suppressed = true
 		f.SuppressionReason = lastReason
@@ -106,7 +106,10 @@ func (c *Config) suppressRows(f *model.Finding, now time.Time) {
 		if f.Fix != nil {
 			f.Fix = model.NewFix(keepSQL, f.Fix.Risk, f.Fix.Notes)
 		}
-		f.Title = decrementLeadingCount(f.Title, len(keepObj))
+		f.Title = decrementLeadingCount(f.Title, len(keepObj)+int(f.Unlisted))
+		if len(keepObj) == 0 { // the rules say nothing about those the list left out
+			f.Evidence = []string{fmt.Sprintf("%d more, not listed because the list is limited", f.Unlisted)}
+		}
 		f.Caveats = append(f.Caveats, fmt.Sprintf("%d entr%s suppressed by config (%s): %s",
 			len(cut), plural(len(cut), "y", "ies"), lastRule, strings.Join(cut, ", ")))
 	}
