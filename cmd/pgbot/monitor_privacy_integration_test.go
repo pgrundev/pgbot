@@ -19,7 +19,9 @@ import (
 	"github.com/pgrundev/pggo"
 
 	"github.com/pgrundev/pgbot/internal/conn"
+	"github.com/pgrundev/pgbot/internal/history"
 	"github.com/pgrundev/pgbot/internal/model"
+	"github.com/pgrundev/pgbot/internal/outcome"
 	"github.com/pgrundev/pgbot/internal/telemetry"
 )
 
@@ -118,6 +120,22 @@ func TestIntegration_nothingPrivateLeavesTheCollector(t *testing.T) {
 	}
 	if raw, _ := json.Marshal(before); !bytes.Contains(raw, []byte("zq_marker_predicate")) {
 		t.Error("the terminal's own inspection lost its details")
+	}
+	// A proposed fix that the collector will see applied, and one it has to judge.
+	hist, err := history.Open(filepath.Join(dir, "h.db"), history.Limits{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range []outcome.Fix{
+		{ID: "fix_a", Kind: outcome.CreateIndex, Object: "public.orders.part_d", QueryIDs: []string{"1"}, State: outcome.StateProposed},
+		{ID: "fix_b", Kind: outcome.SetConfig, Object: "app.tenant", QueryIDs: []string{"1"}, State: outcome.StateApplied, AppliedAt: ptr(time.Now().UTC().Add(-65 * time.Minute)), AppliedSource: outcome.SourceUser},
+	} {
+		if err := hist.AddFix(before.Fingerprint, f); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := hist.Close(); err != nil {
+		t.Fatal(err)
 	}
 	do(`DROP INDEX part_c`)
 	do(`CREATE INDEX part_d ON orders (id) WHERE status = 'zq_marker_later'`)
@@ -288,6 +306,26 @@ func TestIntegration_nothingPrivateLeavesTheCollector(t *testing.T) {
 	// What was sent, spooled and kept, byte for byte. The baseline store belongs
 	// to `inspect` and keeps the original.
 	files := map[string][]byte{"sent": bodies.Bytes()}
+	fixes := func(args ...string) string {
+		out, err := runCmd(t, newFixCmd(), "", append(args, "--history", f.history)...)
+		return must(t, out, err)
+	}
+	var doc fixDoc
+	if err := json.Unmarshal([]byte(fixes("list", "--json")), &doc); err != nil {
+		t.Fatal(err)
+	}
+	for _, x := range doc.Fixes {
+		switch {
+		case x.ID == "fix_a" && (x.State != outcome.StateApplied || x.AppliedSource != outcome.SourceEvent || x.Table != "public.orders"):
+			t.Errorf("the new index was not seen: %+v", x)
+		case x.ID == "fix_b" && (x.Verdict != outcome.Inconclusive || len(x.Checks) != 1 || x.Checks[0].Report.Observed == nil):
+			t.Errorf("not judged: %+v", x)
+		}
+		files["fix "+x.ID] = []byte(fixes("show", x.ID) + fixes("show", x.ID, "--json"))
+	}
+	if len(doc.Fixes) != 2 {
+		t.Errorf("%d fixes", len(doc.Fixes))
+	}
 	for _, pattern := range []string{"h.db*", "spool/*", "spool/*/*"} {
 		paths, _ := filepath.Glob(filepath.Join(dir, pattern))
 		for _, p := range paths {

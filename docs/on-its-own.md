@@ -17,6 +17,7 @@ network without a way out.
 | Where does the time go? | `pgbot waits`, `pgbot history load` | history: `monitor run` |
 | Who blocks whom, now and last night? | `pgbot activity`, `pgbot history blocking` | history: `monitor run` |
 | What broke, when, and is it over? | `pgbot history incidents` | history: `monitor run` |
+| Did the fix help in production? | `pgbot fix show` | history: `monitor run` |
 | Which indexes are missing, unused or redundant? | `pgbot advise --kind index`, `pgbot indexes` | HypoPG for planner-tested estimates |
 | Does vacuum keep up? | `pgbot vacuum`, `pgbot advise --kind vacuum` | – |
 | Did a plan change? | `pgbot plan diff`, `pgbot advise --kind plan` | captured plans |

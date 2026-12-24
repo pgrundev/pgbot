@@ -283,7 +283,11 @@ func runCollector(ctx context.Context, connString string, f collectorFlags) erro
 		for _, w := range rules.Warnings {
 			logf("%s: %s", rules.Source, w)
 		}
-		cfg.Sinks = append(cfg.Sinks, hist, &watch.Watcher{History: hist, Rules: rules.Incidents, Logf: logf})
+		w := &watch.Watcher{History: hist, Rules: rules.Incidents, Logf: logf}
+		if !f.noStore && !f.noInspect {
+			w.Changes = storedChanges(f.storePath)
+		}
+		cfg.Sinks = append(cfg.Sinks, hist, w)
 	}
 	if f.collectorID != "" {
 		cfg.CollectorID = f.collectorID

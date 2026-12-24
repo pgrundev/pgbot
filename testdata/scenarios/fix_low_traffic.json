@@ -1,0 +1,615 @@
+{
+ "name": "fix_low_traffic",
+ "summary": "The statement ran two or three times in five minutes: too seldom to say anything, however good it looks.",
+ "request": {
+  "evaluate_schema_version": "1.0.0",
+  "id": "fix_low_traffic",
+  "kind": "fix_outcome",
+  "input": {
+   "now": "2026-01-15T13:00:00Z",
+   "fix": {
+    "id": "fix_00000000000a",
+    "kind": "create_index",
+    "object": "public.orders.orders_customer_id_idx",
+    "table": "public.orders",
+    "query_ids": [
+     "2002"
+    ],
+    "state": "applied",
+    "applied_at": "2026-01-15T12:00:00Z",
+    "applied_source": "ci",
+    "recommendation_id": "adv_00000000000000aa"
+   },
+   "check": "1h",
+   "kept": {
+    "started_at": "2025-12-26T12:00:00Z",
+    "last_end": "2026-01-15T13:00:00Z"
+   },
+   "statements": [
+    {
+     "query_id": "2002",
+     "text": "SELECT * FROM orders WHERE customer_id = $1"
+    },
+    {
+     "query_id": "2003",
+     "text": "INSERT INTO orders (customer_id, status) VALUES ($1, $2)"
+    }
+   ],
+   "changes": {
+    "watched": {
+     "from": "2025-12-26T12:00:00Z",
+     "to": "2026-01-15T12:45:00Z"
+    },
+    "events": []
+   },
+   "index": [
+    {
+     "at": "2026-01-15T12:45:00Z",
+     "scans": 2100,
+     "bytes": 35651584
+    }
+   ],
+   "before": {
+    "intervals": [
+     {
+      "at": "2026-01-14T12:05:00Z",
+      "statement_seconds": 300,
+      "counters": [
+       {
+        "step": 0,
+        "query_id": "2002",
+        "top_level": true,
+        "calls": 3,
+        "total_ms": 122.22,
+        "rows": 36,
+        "shared_blks_hit": 15600,
+        "shared_blks_read": 0,
+        "temp_blks": 0,
+        "wal_bytes": 0,
+        "partial": false
+       }
+      ]
+     },
+     {
+      "at": "2026-01-14T12:10:00Z",
+      "statement_seconds": 300,
+      "counters": [
+       {
+        "step": 0,
+        "query_id": "2002",
+        "top_level": true,
+        "calls": 3,
+        "total_ms": 126,
+        "rows": 36,
+        "shared_blks_hit": 15600,
+        "shared_blks_read": 0,
+        "temp_blks": 0,
+        "wal_bytes": 0,
+        "partial": false
+       }
+      ]
+     },
+     {
+      "at": "2026-01-14T12:15:00Z",
+      "statement_seconds": 300,
+      "counters": [
+       {
+        "step": 0,
+        "query_id": "2002",
+        "top_level": true,
+        "calls": 3,
+        "total_ms": 129.78,
+        "rows": 36,
+        "shared_blks_hit": 15600,
+        "shared_blks_read": 0,
+        "temp_blks": 0,
+        "wal_bytes": 0,
+        "partial": false
+       }
+      ]
+     },
+     {
+      "at": "2026-01-14T12:20:00Z",
+      "statement_seconds": 300,
+      "counters": [
+       {
+        "step": 0,
+        "query_id": "2002",
+        "top_level": true,
+        "calls": 3,
+        "total_ms": 122.22,
+        "rows": 36,
+        "shared_blks_hit": 15600,
+        "shared_blks_read": 0,
+        "temp_blks": 0,
+        "wal_bytes": 0,
+        "partial": false
+       }
+      ]
+     },
+     {
+      "at": "2026-01-14T12:25:00Z",
+      "statement_seconds": 300,
+      "counters": [
+       {
+        "step": 0,
+        "query_id": "2002",
+        "top_level": true,
+        "calls": 3,
+        "total_ms": 126,
+        "rows": 36,
+        "shared_blks_hit": 15600,
+        "shared_blks_read": 0,
+        "temp_blks": 0,
+        "wal_bytes": 0,
+        "partial": false
+       }
+      ]
+     },
+     {
+      "at": "2026-01-14T12:30:00Z",
+      "statement_seconds": 300,
+      "counters": [
+       {
+        "step": 0,
+        "query_id": "2002",
+        "top_level": true,
+        "calls": 3,
+        "total_ms": 129.78,
+        "rows": 36,
+        "shared_blks_hit": 15600,
+        "shared_blks_read": 0,
+        "temp_blks": 0,
+        "wal_bytes": 0,
+        "partial": false
+       }
+      ]
+     },
+     {
+      "at": "2026-01-14T12:35:00Z",
+      "statement_seconds": 300,
+      "counters": [
+       {
+        "step": 0,
+        "query_id": "2002",
+        "top_level": true,
+        "calls": 3,
+        "total_ms": 122.22,
+        "rows": 36,
+        "shared_blks_hit": 15600,
+        "shared_blks_read": 0,
+        "temp_blks": 0,
+        "wal_bytes": 0,
+        "partial": false
+       }
+      ]
+     },
+     {
+      "at": "2026-01-14T12:40:00Z",
+      "statement_seconds": 300,
+      "counters": [
+       {
+        "step": 0,
+        "query_id": "2002",
+        "top_level": true,
+        "calls": 3,
+        "total_ms": 126,
+        "rows": 36,
+        "shared_blks_hit": 15600,
+        "shared_blks_read": 0,
+        "temp_blks": 0,
+        "wal_bytes": 0,
+        "partial": false
+       }
+      ]
+     },
+     {
+      "at": "2026-01-14T12:45:00Z",
+      "statement_seconds": 300,
+      "counters": [
+       {
+        "step": 0,
+        "query_id": "2002",
+        "top_level": true,
+        "calls": 3,
+        "total_ms": 129.78,
+        "rows": 36,
+        "shared_blks_hit": 15600,
+        "shared_blks_read": 0,
+        "temp_blks": 0,
+        "wal_bytes": 0,
+        "partial": false
+       }
+      ]
+     },
+     {
+      "at": "2026-01-14T12:50:00Z",
+      "statement_seconds": 300,
+      "counters": [
+       {
+        "step": 0,
+        "query_id": "2002",
+        "top_level": true,
+        "calls": 3,
+        "total_ms": 122.22,
+        "rows": 36,
+        "shared_blks_hit": 15600,
+        "shared_blks_read": 0,
+        "temp_blks": 0,
+        "wal_bytes": 0,
+        "partial": false
+       }
+      ]
+     },
+     {
+      "at": "2026-01-14T12:55:00Z",
+      "statement_seconds": 300,
+      "counters": [
+       {
+        "step": 0,
+        "query_id": "2002",
+        "top_level": true,
+        "calls": 3,
+        "total_ms": 126,
+        "rows": 36,
+        "shared_blks_hit": 15600,
+        "shared_blks_read": 0,
+        "temp_blks": 0,
+        "wal_bytes": 0,
+        "partial": false
+       }
+      ]
+     }
+    ]
+   },
+   "after": {
+    "intervals": [
+     {
+      "at": "2026-01-15T12:05:00Z",
+      "statement_seconds": 300,
+      "counters": [
+       {
+        "step": 0,
+        "query_id": "2002",
+        "top_level": true,
+        "calls": 2,
+        "total_ms": 0.678,
+        "rows": 24,
+        "shared_blks_hit": 30,
+        "shared_blks_read": 0,
+        "temp_blks": 0,
+        "wal_bytes": 0,
+        "partial": false
+       }
+      ]
+     },
+     {
+      "at": "2026-01-15T12:10:00Z",
+      "statement_seconds": 300,
+      "counters": [
+       {
+        "step": 0,
+        "query_id": "2002",
+        "top_level": true,
+        "calls": 2,
+        "total_ms": 0.7,
+        "rows": 24,
+        "shared_blks_hit": 30,
+        "shared_blks_read": 0,
+        "temp_blks": 0,
+        "wal_bytes": 0,
+        "partial": false
+       }
+      ]
+     },
+     {
+      "at": "2026-01-15T12:15:00Z",
+      "statement_seconds": 300,
+      "counters": [
+       {
+        "step": 0,
+        "query_id": "2002",
+        "top_level": true,
+        "calls": 2,
+        "total_ms": 0.721,
+        "rows": 24,
+        "shared_blks_hit": 30,
+        "shared_blks_read": 0,
+        "temp_blks": 0,
+        "wal_bytes": 0,
+        "partial": false
+       }
+      ]
+     },
+     {
+      "at": "2026-01-15T12:20:00Z",
+      "statement_seconds": 300,
+      "counters": [
+       {
+        "step": 0,
+        "query_id": "2002",
+        "top_level": true,
+        "calls": 2,
+        "total_ms": 0.678,
+        "rows": 24,
+        "shared_blks_hit": 30,
+        "shared_blks_read": 0,
+        "temp_blks": 0,
+        "wal_bytes": 0,
+        "partial": false
+       }
+      ]
+     },
+     {
+      "at": "2026-01-15T12:25:00Z",
+      "statement_seconds": 300,
+      "counters": [
+       {
+        "step": 0,
+        "query_id": "2002",
+        "top_level": true,
+        "calls": 2,
+        "total_ms": 0.7,
+        "rows": 24,
+        "shared_blks_hit": 30,
+        "shared_blks_read": 0,
+        "temp_blks": 0,
+        "wal_bytes": 0,
+        "partial": false
+       }
+      ]
+     },
+     {
+      "at": "2026-01-15T12:30:00Z",
+      "statement_seconds": 300,
+      "counters": [
+       {
+        "step": 0,
+        "query_id": "2002",
+        "top_level": true,
+        "calls": 2,
+        "total_ms": 0.721,
+        "rows": 24,
+        "shared_blks_hit": 30,
+        "shared_blks_read": 0,
+        "temp_blks": 0,
+        "wal_bytes": 0,
+        "partial": false
+       }
+      ]
+     },
+     {
+      "at": "2026-01-15T12:35:00Z",
+      "statement_seconds": 300,
+      "counters": [
+       {
+        "step": 0,
+        "query_id": "2002",
+        "top_level": true,
+        "calls": 2,
+        "total_ms": 0.678,
+        "rows": 24,
+        "shared_blks_hit": 30,
+        "shared_blks_read": 0,
+        "temp_blks": 0,
+        "wal_bytes": 0,
+        "partial": false
+       }
+      ]
+     },
+     {
+      "at": "2026-01-15T12:40:00Z",
+      "statement_seconds": 300,
+      "counters": [
+       {
+        "step": 0,
+        "query_id": "2002",
+        "top_level": true,
+        "calls": 2,
+        "total_ms": 0.7,
+        "rows": 24,
+        "shared_blks_hit": 30,
+        "shared_blks_read": 0,
+        "temp_blks": 0,
+        "wal_bytes": 0,
+        "partial": false
+       }
+      ]
+     },
+     {
+      "at": "2026-01-15T12:45:00Z",
+      "statement_seconds": 300,
+      "counters": [
+       {
+        "step": 0,
+        "query_id": "2002",
+        "top_level": true,
+        "calls": 2,
+        "total_ms": 0.721,
+        "rows": 24,
+        "shared_blks_hit": 30,
+        "shared_blks_read": 0,
+        "temp_blks": 0,
+        "wal_bytes": 0,
+        "partial": false
+       }
+      ]
+     },
+     {
+      "at": "2026-01-15T12:50:00Z",
+      "statement_seconds": 300,
+      "counters": [
+       {
+        "step": 0,
+        "query_id": "2002",
+        "top_level": true,
+        "calls": 2,
+        "total_ms": 0.678,
+        "rows": 24,
+        "shared_blks_hit": 30,
+        "shared_blks_read": 0,
+        "temp_blks": 0,
+        "wal_bytes": 0,
+        "partial": false
+       }
+      ]
+     },
+     {
+      "at": "2026-01-15T12:55:00Z",
+      "statement_seconds": 300,
+      "counters": [
+       {
+        "step": 0,
+        "query_id": "2002",
+        "top_level": true,
+        "calls": 2,
+        "total_ms": 0.7,
+        "rows": 24,
+        "shared_blks_hit": 30,
+        "shared_blks_read": 0,
+        "temp_blks": 0,
+        "wal_bytes": 0,
+        "partial": false
+       }
+      ]
+     }
+    ]
+   }
+  }
+ },
+ "result": {
+  "fix_id": "fix_00000000000a",
+  "check": "1h",
+  "due_at": "2026-01-15T13:00:00Z",
+  "due": true,
+  "periods": {
+   "before": {
+    "from": "2026-01-14T12:05:00Z",
+    "to": "2026-01-14T13:00:00Z"
+   },
+   "after": {
+    "from": "2026-01-15T12:05:00Z",
+    "to": "2026-01-15T13:00:00Z"
+   },
+   "just_ahead": {
+    "from": "2026-01-15T11:00:00Z",
+    "to": "2026-01-15T11:55:00Z"
+   },
+   "step_seconds": 300,
+   "resolution_seconds": 60,
+   "changes": {
+    "from": "2026-01-14T12:05:00Z",
+    "to": "2026-01-15T13:00:00Z"
+   }
+  },
+  "read": {
+   "query_ids": [
+    "2002"
+   ],
+   "write_query_ids": [
+    "2003"
+   ]
+  },
+  "verdict": "inconclusive",
+  "state": "applied",
+  "reasons": [
+   {
+    "code": "index_used",
+    "text": "the index was scanned 2100 times since it was created"
+   },
+   {
+    "code": "index_size",
+    "text": "the index takes 34.0 MB"
+   },
+   {
+    "code": "too_few_calls",
+    "query_id": "2002",
+    "text": "too few calls to compare: 33 before, 22 after, 100 needed on each side"
+   }
+  ],
+  "statements": [
+   {
+    "query_id": "2002",
+    "outcome": "inconclusive"
+   }
+  ],
+  "observed": {
+   "compared": "before",
+   "same_time_of_day": true,
+   "before": {
+    "from": "2026-01-14T12:05:00Z",
+    "to": "2026-01-14T13:00:00Z",
+    "wall_seconds": 3300,
+    "covered_seconds": 3300,
+    "ratio": 1,
+    "polls": 0,
+    "gaps": []
+   },
+   "after": {
+    "from": "2026-01-15T12:05:00Z",
+    "to": "2026-01-15T13:00:00Z",
+    "wall_seconds": 3300,
+    "covered_seconds": 3300,
+    "ratio": 1,
+    "polls": 0,
+    "gaps": []
+   },
+   "statements": [
+    {
+     "query_id": "2002",
+     "before": {
+      "calls": 33,
+      "calls_per_sec": 0.01,
+      "total_ms": 1382,
+      "mean_ms": 41.89,
+      "rows_per_call": 12,
+      "shared_blks_per_call": 5200,
+      "temp_blks_per_call": 0,
+      "wal_bytes_per_call": 0
+     },
+     "after": {
+      "calls": 22,
+      "calls_per_sec": 0.006667,
+      "total_ms": 7.675,
+      "mean_ms": 0.3489,
+      "rows_per_call": 12,
+      "shared_blks_per_call": 15,
+      "temp_blks_per_call": 0,
+      "wal_bytes_per_call": 0
+     },
+     "intervals": 0
+    }
+   ],
+   "index": {
+    "object": "public.orders.orders_customer_id_idx",
+    "scans": 2100,
+    "bytes": 35651584,
+    "read_at": "2026-01-15T12:45:00Z"
+   },
+   "writes": [
+    {
+     "query_id": "2003",
+     "before": {
+      "calls": 0,
+      "calls_per_sec": 0,
+      "total_ms": 0
+     },
+     "after": {
+      "calls": 0,
+      "calls_per_sec": 0,
+      "total_ms": 0
+     },
+     "intervals": 0
+    }
+   ],
+   "changes": [],
+   "changes_watched": {
+    "from": "2025-12-26T12:00:00Z",
+    "to": "2026-01-15T12:45:00Z"
+   },
+   "unknown": [
+    "what statement 2003, which writes to the table, pays: it ran too rarely"
+   ]
+  }
+ }
+}

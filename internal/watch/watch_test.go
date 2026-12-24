@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -106,6 +107,7 @@ func TestWatcherNeverStopsCollection(t *testing.T) {
 	if err := w.Write(context.Background(), connections(now.Add(time.Minute), 1)); err != nil {
 		t.Error(err)
 	}
+	log = slices.DeleteFunc(log, func(s string) bool { return strings.HasPrefix(s, "fixes ") }) // these say the same
 	if len(log) != 4 || !strings.Contains(log[1], "again") {
 		t.Errorf("%q", log)
 	}

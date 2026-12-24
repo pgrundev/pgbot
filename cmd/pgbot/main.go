@@ -105,7 +105,7 @@ func newRootCmd() *cobra.Command {
 	root.AddCommand(newSQLCmd())
 	root.AddCommand(newSchemaCmd())
 	root.AddCommand(newMonitorCmd())
-	root.AddCommand(newHistoryCmd())
+	root.AddCommand(newHistoryCmd(), newFixCmd())
 	root.AddCommand(newAnalyzeCmd(), newEvaluateCmd(), newPlanCmd(), newWorkbookCmd(), newVerifyCmd(), newPromptCmd())
 	return root
 }

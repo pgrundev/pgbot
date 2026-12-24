@@ -1,0 +1,1101 @@
+{
+ "name": "fix_reopened",
+ "summary": "Confirmed after an hour, and good for most of the day. In the last six hours the statement is as slow as before the change: the fix is reopened.",
+ "request": {
+  "evaluate_schema_version": "1.0.0",
+  "id": "fix_reopened",
+  "kind": "fix_outcome",
+  "input": {
+   "now": "2026-01-16T12:00:00Z",
+   "fix": {
+    "id": "fix_00000000000a",
+    "kind": "create_index",
+    "object": "public.orders.orders_customer_id_idx",
+    "table": "public.orders",
+    "query_ids": [
+     "2002"
+    ],
+    "state": "confirmed",
+    "applied_at": "2026-01-15T12:00:00Z",
+    "applied_source": "ci",
+    "recommendation_id": "adv_00000000000000aa"
+   },
+   "check": "24h",
+   "kept": {
+    "started_at": "2025-12-26T12:00:00Z",
+    "last_end": "2026-01-16T12:00:00Z"
+   },
+   "statements": [
+    {
+     "query_id": "2002",
+     "text": "SELECT * FROM orders WHERE customer_id = $1"
+    }
+   ],
+   "changes": {
+    "watched": {
+     "from": "2025-12-26T12:00:00Z",
+     "to": "2026-01-16T12:00:00Z"
+    },
+    "events": []
+   },
+   "index": [
+    {
+     "at": "2026-01-16T11:00:00Z",
+     "scans": 2100,
+     "bytes": 35651584
+    }
+   ],
+   "before": {
+    "intervals": [
+     {
+      "at": "2026-01-14T12:05:00Z",
+      "statement_seconds": 3600,
+      "counters": [
+       {
+        "step": 0,
+        "query_id": "2002",
+        "top_level": true,
+        "calls": 3600,
+        "total_ms": 151200,
+        "rows": 43200,
+        "shared_blks_hit": 18720000,
+        "shared_blks_read": 0,
+        "temp_blks": 0,
+        "wal_bytes": 0,
+        "partial": false
+       }
+      ]
+     },
+     {
+      "at": "2026-01-14T13:05:00Z",
+      "statement_seconds": 3600,
+      "counters": [
+       {
+        "step": 0,
+        "query_id": "2002",
+        "top_level": true,
+        "calls": 3600,
+        "total_ms": 151200,
+        "rows": 43200,
+        "shared_blks_hit": 18720000,
+        "shared_blks_read": 0,
+        "temp_blks": 0,
+        "wal_bytes": 0,
+        "partial": false
+       }
+      ]
+     },
+     {
+      "at": "2026-01-14T14:05:00Z",
+      "statement_seconds": 3600,
+      "counters": [
+       {
+        "step": 0,
+        "query_id": "2002",
+        "top_level": true,
+        "calls": 3600,
+        "total_ms": 151200,
+        "rows": 43200,
+        "shared_blks_hit": 18720000,
+        "shared_blks_read": 0,
+        "temp_blks": 0,
+        "wal_bytes": 0,
+        "partial": false
+       }
+      ]
+     },
+     {
+      "at": "2026-01-14T15:05:00Z",
+      "statement_seconds": 3600,
+      "counters": [
+       {
+        "step": 0,
+        "query_id": "2002",
+        "top_level": true,
+        "calls": 3600,
+        "total_ms": 151200,
+        "rows": 43200,
+        "shared_blks_hit": 18720000,
+        "shared_blks_read": 0,
+        "temp_blks": 0,
+        "wal_bytes": 0,
+        "partial": false
+       }
+      ]
+     },
+     {
+      "at": "2026-01-14T16:05:00Z",
+      "statement_seconds": 3600,
+      "counters": [
+       {
+        "step": 0,
+        "query_id": "2002",
+        "top_level": true,
+        "calls": 3600,
+        "total_ms": 151200,
+        "rows": 43200,
+        "shared_blks_hit": 18720000,
+        "shared_blks_read": 0,
+        "temp_blks": 0,
+        "wal_bytes": 0,
+        "partial": false
+       }
+      ]
+     },
+     {
+      "at": "2026-01-14T17:05:00Z",
+      "statement_seconds": 3600,
+      "counters": [
+       {
+        "step": 0,
+        "query_id": "2002",
+        "top_level": true,
+        "calls": 3600,
+        "total_ms": 151200,
+        "rows": 43200,
+        "shared_blks_hit": 18720000,
+        "shared_blks_read": 0,
+        "temp_blks": 0,
+        "wal_bytes": 0,
+        "partial": false
+       }
+      ]
+     },
+     {
+      "at": "2026-01-14T18:05:00Z",
+      "statement_seconds": 3600,
+      "counters": [
+       {
+        "step": 0,
+        "query_id": "2002",
+        "top_level": true,
+        "calls": 3600,
+        "total_ms": 151200,
+        "rows": 43200,
+        "shared_blks_hit": 18720000,
+        "shared_blks_read": 0,
+        "temp_blks": 0,
+        "wal_bytes": 0,
+        "partial": false
+       }
+      ]
+     },
+     {
+      "at": "2026-01-14T19:05:00Z",
+      "statement_seconds": 3600,
+      "counters": [
+       {
+        "step": 0,
+        "query_id": "2002",
+        "top_level": true,
+        "calls": 3600,
+        "total_ms": 151200,
+        "rows": 43200,
+        "shared_blks_hit": 18720000,
+        "shared_blks_read": 0,
+        "temp_blks": 0,
+        "wal_bytes": 0,
+        "partial": false
+       }
+      ]
+     },
+     {
+      "at": "2026-01-14T20:05:00Z",
+      "statement_seconds": 3600,
+      "counters": [
+       {
+        "step": 0,
+        "query_id": "2002",
+        "top_level": true,
+        "calls": 3600,
+        "total_ms": 151200,
+        "rows": 43200,
+        "shared_blks_hit": 18720000,
+        "shared_blks_read": 0,
+        "temp_blks": 0,
+        "wal_bytes": 0,
+        "partial": false
+       }
+      ]
+     },
+     {
+      "at": "2026-01-14T21:05:00Z",
+      "statement_seconds": 3600,
+      "counters": [
+       {
+        "step": 0,
+        "query_id": "2002",
+        "top_level": true,
+        "calls": 3600,
+        "total_ms": 151200,
+        "rows": 43200,
+        "shared_blks_hit": 18720000,
+        "shared_blks_read": 0,
+        "temp_blks": 0,
+        "wal_bytes": 0,
+        "partial": false
+       }
+      ]
+     },
+     {
+      "at": "2026-01-14T22:05:00Z",
+      "statement_seconds": 3600,
+      "counters": [
+       {
+        "step": 0,
+        "query_id": "2002",
+        "top_level": true,
+        "calls": 3600,
+        "total_ms": 151200,
+        "rows": 43200,
+        "shared_blks_hit": 18720000,
+        "shared_blks_read": 0,
+        "temp_blks": 0,
+        "wal_bytes": 0,
+        "partial": false
+       }
+      ]
+     },
+     {
+      "at": "2026-01-14T23:05:00Z",
+      "statement_seconds": 3600,
+      "counters": [
+       {
+        "step": 0,
+        "query_id": "2002",
+        "top_level": true,
+        "calls": 3600,
+        "total_ms": 151200,
+        "rows": 43200,
+        "shared_blks_hit": 18720000,
+        "shared_blks_read": 0,
+        "temp_blks": 0,
+        "wal_bytes": 0,
+        "partial": false
+       }
+      ]
+     },
+     {
+      "at": "2026-01-15T00:05:00Z",
+      "statement_seconds": 3600,
+      "counters": [
+       {
+        "step": 0,
+        "query_id": "2002",
+        "top_level": true,
+        "calls": 3600,
+        "total_ms": 151200,
+        "rows": 43200,
+        "shared_blks_hit": 18720000,
+        "shared_blks_read": 0,
+        "temp_blks": 0,
+        "wal_bytes": 0,
+        "partial": false
+       }
+      ]
+     },
+     {
+      "at": "2026-01-15T01:05:00Z",
+      "statement_seconds": 3600,
+      "counters": [
+       {
+        "step": 0,
+        "query_id": "2002",
+        "top_level": true,
+        "calls": 3600,
+        "total_ms": 151200,
+        "rows": 43200,
+        "shared_blks_hit": 18720000,
+        "shared_blks_read": 0,
+        "temp_blks": 0,
+        "wal_bytes": 0,
+        "partial": false
+       }
+      ]
+     },
+     {
+      "at": "2026-01-15T02:05:00Z",
+      "statement_seconds": 3600,
+      "counters": [
+       {
+        "step": 0,
+        "query_id": "2002",
+        "top_level": true,
+        "calls": 3600,
+        "total_ms": 151200,
+        "rows": 43200,
+        "shared_blks_hit": 18720000,
+        "shared_blks_read": 0,
+        "temp_blks": 0,
+        "wal_bytes": 0,
+        "partial": false
+       }
+      ]
+     },
+     {
+      "at": "2026-01-15T03:05:00Z",
+      "statement_seconds": 3600,
+      "counters": [
+       {
+        "step": 0,
+        "query_id": "2002",
+        "top_level": true,
+        "calls": 3600,
+        "total_ms": 151200,
+        "rows": 43200,
+        "shared_blks_hit": 18720000,
+        "shared_blks_read": 0,
+        "temp_blks": 0,
+        "wal_bytes": 0,
+        "partial": false
+       }
+      ]
+     },
+     {
+      "at": "2026-01-15T04:05:00Z",
+      "statement_seconds": 3600,
+      "counters": [
+       {
+        "step": 0,
+        "query_id": "2002",
+        "top_level": true,
+        "calls": 3600,
+        "total_ms": 151200,
+        "rows": 43200,
+        "shared_blks_hit": 18720000,
+        "shared_blks_read": 0,
+        "temp_blks": 0,
+        "wal_bytes": 0,
+        "partial": false
+       }
+      ]
+     },
+     {
+      "at": "2026-01-15T05:05:00Z",
+      "statement_seconds": 3600,
+      "counters": [
+       {
+        "step": 0,
+        "query_id": "2002",
+        "top_level": true,
+        "calls": 3600,
+        "total_ms": 151200,
+        "rows": 43200,
+        "shared_blks_hit": 18720000,
+        "shared_blks_read": 0,
+        "temp_blks": 0,
+        "wal_bytes": 0,
+        "partial": false
+       }
+      ]
+     },
+     {
+      "at": "2026-01-15T06:05:00Z",
+      "statement_seconds": 3600,
+      "counters": [
+       {
+        "step": 0,
+        "query_id": "2002",
+        "top_level": true,
+        "calls": 3600,
+        "total_ms": 151200,
+        "rows": 43200,
+        "shared_blks_hit": 18720000,
+        "shared_blks_read": 0,
+        "temp_blks": 0,
+        "wal_bytes": 0,
+        "partial": false
+       }
+      ]
+     },
+     {
+      "at": "2026-01-15T07:05:00Z",
+      "statement_seconds": 3600,
+      "counters": [
+       {
+        "step": 0,
+        "query_id": "2002",
+        "top_level": true,
+        "calls": 3600,
+        "total_ms": 151200,
+        "rows": 43200,
+        "shared_blks_hit": 18720000,
+        "shared_blks_read": 0,
+        "temp_blks": 0,
+        "wal_bytes": 0,
+        "partial": false
+       }
+      ]
+     },
+     {
+      "at": "2026-01-15T08:05:00Z",
+      "statement_seconds": 3600,
+      "counters": [
+       {
+        "step": 0,
+        "query_id": "2002",
+        "top_level": true,
+        "calls": 3600,
+        "total_ms": 151200,
+        "rows": 43200,
+        "shared_blks_hit": 18720000,
+        "shared_blks_read": 0,
+        "temp_blks": 0,
+        "wal_bytes": 0,
+        "partial": false
+       }
+      ]
+     },
+     {
+      "at": "2026-01-15T09:05:00Z",
+      "statement_seconds": 3600,
+      "counters": [
+       {
+        "step": 0,
+        "query_id": "2002",
+        "top_level": true,
+        "calls": 3600,
+        "total_ms": 151200,
+        "rows": 43200,
+        "shared_blks_hit": 18720000,
+        "shared_blks_read": 0,
+        "temp_blks": 0,
+        "wal_bytes": 0,
+        "partial": false
+       }
+      ]
+     },
+     {
+      "at": "2026-01-15T10:05:00Z",
+      "statement_seconds": 3600,
+      "counters": [
+       {
+        "step": 0,
+        "query_id": "2002",
+        "top_level": true,
+        "calls": 3600,
+        "total_ms": 151200,
+        "rows": 43200,
+        "shared_blks_hit": 18720000,
+        "shared_blks_read": 0,
+        "temp_blks": 0,
+        "wal_bytes": 0,
+        "partial": false
+       }
+      ]
+     },
+     {
+      "at": "2026-01-15T11:05:00Z",
+      "statement_seconds": 3000,
+      "counters": [
+       {
+        "step": 0,
+        "query_id": "2002",
+        "top_level": true,
+        "calls": 3600,
+        "total_ms": 151200,
+        "rows": 43200,
+        "shared_blks_hit": 18720000,
+        "shared_blks_read": 0,
+        "temp_blks": 0,
+        "wal_bytes": 0,
+        "partial": false
+       }
+      ]
+     }
+    ]
+   },
+   "after": {
+    "intervals": [
+     {
+      "at": "2026-01-15T12:05:00Z",
+      "statement_seconds": 3600,
+      "counters": [
+       {
+        "step": 0,
+        "query_id": "2002",
+        "top_level": true,
+        "calls": 3600,
+        "total_ms": 1260,
+        "rows": 43200,
+        "shared_blks_hit": 54000,
+        "shared_blks_read": 0,
+        "temp_blks": 0,
+        "wal_bytes": 0,
+        "partial": false
+       }
+      ]
+     },
+     {
+      "at": "2026-01-15T13:05:00Z",
+      "statement_seconds": 3600,
+      "counters": [
+       {
+        "step": 0,
+        "query_id": "2002",
+        "top_level": true,
+        "calls": 3600,
+        "total_ms": 1260,
+        "rows": 43200,
+        "shared_blks_hit": 54000,
+        "shared_blks_read": 0,
+        "temp_blks": 0,
+        "wal_bytes": 0,
+        "partial": false
+       }
+      ]
+     },
+     {
+      "at": "2026-01-15T14:05:00Z",
+      "statement_seconds": 3600,
+      "counters": [
+       {
+        "step": 0,
+        "query_id": "2002",
+        "top_level": true,
+        "calls": 3600,
+        "total_ms": 1260,
+        "rows": 43200,
+        "shared_blks_hit": 54000,
+        "shared_blks_read": 0,
+        "temp_blks": 0,
+        "wal_bytes": 0,
+        "partial": false
+       }
+      ]
+     },
+     {
+      "at": "2026-01-15T15:05:00Z",
+      "statement_seconds": 3600,
+      "counters": [
+       {
+        "step": 0,
+        "query_id": "2002",
+        "top_level": true,
+        "calls": 3600,
+        "total_ms": 1260,
+        "rows": 43200,
+        "shared_blks_hit": 54000,
+        "shared_blks_read": 0,
+        "temp_blks": 0,
+        "wal_bytes": 0,
+        "partial": false
+       }
+      ]
+     },
+     {
+      "at": "2026-01-15T16:05:00Z",
+      "statement_seconds": 3600,
+      "counters": [
+       {
+        "step": 0,
+        "query_id": "2002",
+        "top_level": true,
+        "calls": 3600,
+        "total_ms": 1260,
+        "rows": 43200,
+        "shared_blks_hit": 54000,
+        "shared_blks_read": 0,
+        "temp_blks": 0,
+        "wal_bytes": 0,
+        "partial": false
+       }
+      ]
+     },
+     {
+      "at": "2026-01-15T17:05:00Z",
+      "statement_seconds": 3600,
+      "counters": [
+       {
+        "step": 0,
+        "query_id": "2002",
+        "top_level": true,
+        "calls": 3600,
+        "total_ms": 1260,
+        "rows": 43200,
+        "shared_blks_hit": 54000,
+        "shared_blks_read": 0,
+        "temp_blks": 0,
+        "wal_bytes": 0,
+        "partial": false
+       }
+      ]
+     },
+     {
+      "at": "2026-01-15T18:05:00Z",
+      "statement_seconds": 3600,
+      "counters": [
+       {
+        "step": 0,
+        "query_id": "2002",
+        "top_level": true,
+        "calls": 3600,
+        "total_ms": 1260,
+        "rows": 43200,
+        "shared_blks_hit": 54000,
+        "shared_blks_read": 0,
+        "temp_blks": 0,
+        "wal_bytes": 0,
+        "partial": false
+       }
+      ]
+     },
+     {
+      "at": "2026-01-15T19:05:00Z",
+      "statement_seconds": 3600,
+      "counters": [
+       {
+        "step": 0,
+        "query_id": "2002",
+        "top_level": true,
+        "calls": 3600,
+        "total_ms": 1260,
+        "rows": 43200,
+        "shared_blks_hit": 54000,
+        "shared_blks_read": 0,
+        "temp_blks": 0,
+        "wal_bytes": 0,
+        "partial": false
+       }
+      ]
+     },
+     {
+      "at": "2026-01-15T20:05:00Z",
+      "statement_seconds": 3600,
+      "counters": [
+       {
+        "step": 0,
+        "query_id": "2002",
+        "top_level": true,
+        "calls": 3600,
+        "total_ms": 1260,
+        "rows": 43200,
+        "shared_blks_hit": 54000,
+        "shared_blks_read": 0,
+        "temp_blks": 0,
+        "wal_bytes": 0,
+        "partial": false
+       }
+      ]
+     },
+     {
+      "at": "2026-01-15T21:05:00Z",
+      "statement_seconds": 3600,
+      "counters": [
+       {
+        "step": 0,
+        "query_id": "2002",
+        "top_level": true,
+        "calls": 3600,
+        "total_ms": 1260,
+        "rows": 43200,
+        "shared_blks_hit": 54000,
+        "shared_blks_read": 0,
+        "temp_blks": 0,
+        "wal_bytes": 0,
+        "partial": false
+       }
+      ]
+     },
+     {
+      "at": "2026-01-15T22:05:00Z",
+      "statement_seconds": 3600,
+      "counters": [
+       {
+        "step": 0,
+        "query_id": "2002",
+        "top_level": true,
+        "calls": 3600,
+        "total_ms": 1260,
+        "rows": 43200,
+        "shared_blks_hit": 54000,
+        "shared_blks_read": 0,
+        "temp_blks": 0,
+        "wal_bytes": 0,
+        "partial": false
+       }
+      ]
+     },
+     {
+      "at": "2026-01-15T23:05:00Z",
+      "statement_seconds": 3600,
+      "counters": [
+       {
+        "step": 0,
+        "query_id": "2002",
+        "top_level": true,
+        "calls": 3600,
+        "total_ms": 1260,
+        "rows": 43200,
+        "shared_blks_hit": 54000,
+        "shared_blks_read": 0,
+        "temp_blks": 0,
+        "wal_bytes": 0,
+        "partial": false
+       }
+      ]
+     },
+     {
+      "at": "2026-01-16T00:05:00Z",
+      "statement_seconds": 3600,
+      "counters": [
+       {
+        "step": 0,
+        "query_id": "2002",
+        "top_level": true,
+        "calls": 3600,
+        "total_ms": 1260,
+        "rows": 43200,
+        "shared_blks_hit": 54000,
+        "shared_blks_read": 0,
+        "temp_blks": 0,
+        "wal_bytes": 0,
+        "partial": false
+       }
+      ]
+     },
+     {
+      "at": "2026-01-16T01:05:00Z",
+      "statement_seconds": 3600,
+      "counters": [
+       {
+        "step": 0,
+        "query_id": "2002",
+        "top_level": true,
+        "calls": 3600,
+        "total_ms": 1260,
+        "rows": 43200,
+        "shared_blks_hit": 54000,
+        "shared_blks_read": 0,
+        "temp_blks": 0,
+        "wal_bytes": 0,
+        "partial": false
+       }
+      ]
+     },
+     {
+      "at": "2026-01-16T02:05:00Z",
+      "statement_seconds": 3600,
+      "counters": [
+       {
+        "step": 0,
+        "query_id": "2002",
+        "top_level": true,
+        "calls": 3600,
+        "total_ms": 1260,
+        "rows": 43200,
+        "shared_blks_hit": 54000,
+        "shared_blks_read": 0,
+        "temp_blks": 0,
+        "wal_bytes": 0,
+        "partial": false
+       }
+      ]
+     },
+     {
+      "at": "2026-01-16T03:05:00Z",
+      "statement_seconds": 3600,
+      "counters": [
+       {
+        "step": 0,
+        "query_id": "2002",
+        "top_level": true,
+        "calls": 3600,
+        "total_ms": 1260,
+        "rows": 43200,
+        "shared_blks_hit": 54000,
+        "shared_blks_read": 0,
+        "temp_blks": 0,
+        "wal_bytes": 0,
+        "partial": false
+       }
+      ]
+     },
+     {
+      "at": "2026-01-16T04:05:00Z",
+      "statement_seconds": 3600,
+      "counters": [
+       {
+        "step": 0,
+        "query_id": "2002",
+        "top_level": true,
+        "calls": 3600,
+        "total_ms": 1260,
+        "rows": 43200,
+        "shared_blks_hit": 54000,
+        "shared_blks_read": 0,
+        "temp_blks": 0,
+        "wal_bytes": 0,
+        "partial": false
+       }
+      ]
+     },
+     {
+      "at": "2026-01-16T05:05:00Z",
+      "statement_seconds": 3600,
+      "counters": [
+       {
+        "step": 0,
+        "query_id": "2002",
+        "top_level": true,
+        "calls": 3600,
+        "total_ms": 147600,
+        "rows": 43200,
+        "shared_blks_hit": 18720000,
+        "shared_blks_read": 0,
+        "temp_blks": 0,
+        "wal_bytes": 0,
+        "partial": false
+       }
+      ]
+     },
+     {
+      "at": "2026-01-16T06:05:00Z",
+      "statement_seconds": 3600,
+      "counters": [
+       {
+        "step": 0,
+        "query_id": "2002",
+        "top_level": true,
+        "calls": 3600,
+        "total_ms": 147600,
+        "rows": 43200,
+        "shared_blks_hit": 18720000,
+        "shared_blks_read": 0,
+        "temp_blks": 0,
+        "wal_bytes": 0,
+        "partial": false
+       }
+      ]
+     },
+     {
+      "at": "2026-01-16T07:05:00Z",
+      "statement_seconds": 3600,
+      "counters": [
+       {
+        "step": 0,
+        "query_id": "2002",
+        "top_level": true,
+        "calls": 3600,
+        "total_ms": 147600,
+        "rows": 43200,
+        "shared_blks_hit": 18720000,
+        "shared_blks_read": 0,
+        "temp_blks": 0,
+        "wal_bytes": 0,
+        "partial": false
+       }
+      ]
+     },
+     {
+      "at": "2026-01-16T08:05:00Z",
+      "statement_seconds": 3600,
+      "counters": [
+       {
+        "step": 0,
+        "query_id": "2002",
+        "top_level": true,
+        "calls": 3600,
+        "total_ms": 147600,
+        "rows": 43200,
+        "shared_blks_hit": 18720000,
+        "shared_blks_read": 0,
+        "temp_blks": 0,
+        "wal_bytes": 0,
+        "partial": false
+       }
+      ]
+     },
+     {
+      "at": "2026-01-16T09:05:00Z",
+      "statement_seconds": 3600,
+      "counters": [
+       {
+        "step": 0,
+        "query_id": "2002",
+        "top_level": true,
+        "calls": 3600,
+        "total_ms": 147600,
+        "rows": 43200,
+        "shared_blks_hit": 18720000,
+        "shared_blks_read": 0,
+        "temp_blks": 0,
+        "wal_bytes": 0,
+        "partial": false
+       }
+      ]
+     },
+     {
+      "at": "2026-01-16T10:05:00Z",
+      "statement_seconds": 3600,
+      "counters": [
+       {
+        "step": 0,
+        "query_id": "2002",
+        "top_level": true,
+        "calls": 3600,
+        "total_ms": 147600,
+        "rows": 43200,
+        "shared_blks_hit": 18720000,
+        "shared_blks_read": 0,
+        "temp_blks": 0,
+        "wal_bytes": 0,
+        "partial": false
+       }
+      ]
+     },
+     {
+      "at": "2026-01-16T11:05:00Z",
+      "statement_seconds": 3000,
+      "counters": [
+       {
+        "step": 0,
+        "query_id": "2002",
+        "top_level": true,
+        "calls": 3600,
+        "total_ms": 147600,
+        "rows": 43200,
+        "shared_blks_hit": 18720000,
+        "shared_blks_read": 0,
+        "temp_blks": 0,
+        "wal_bytes": 0,
+        "partial": false
+       }
+      ]
+     }
+    ]
+   }
+  }
+ },
+ "result": {
+  "fix_id": "fix_00000000000a",
+  "check": "24h",
+  "due_at": "2026-01-16T12:00:00Z",
+  "due": true,
+  "periods": {
+   "before": {
+    "from": "2026-01-14T12:05:00Z",
+    "to": "2026-01-15T11:55:00Z"
+   },
+   "after": {
+    "from": "2026-01-15T12:05:00Z",
+    "to": "2026-01-16T11:55:00Z"
+   },
+   "step_seconds": 3600,
+   "resolution_seconds": 60,
+   "changes": {
+    "from": "2026-01-14T12:05:00Z",
+    "to": "2026-01-16T11:55:00Z"
+   }
+  },
+  "read": {
+   "query_ids": [
+    "2002"
+   ],
+   "write_query_ids": []
+  },
+  "verdict": "no_change",
+  "state": "reopened",
+  "reasons": [
+   {
+    "code": "index_used",
+    "text": "the index was scanned 2100 times since it was created"
+   },
+   {
+    "code": "index_size",
+    "text": "the index takes 34.0 MB"
+   },
+   {
+    "code": "faster",
+    "query_id": "2002",
+    "text": "42.0 ms per call before, 12.2 ms after (-99% in the typical interval, 95% range -99% to -99%, 86400 and 86400 calls)"
+   },
+   {
+    "code": "blocks_changed",
+    "query_id": "2002",
+    "text": "each call reads 1527 blocks, 5200 before"
+   },
+   {
+    "code": "returned",
+    "text": "the improvement is gone: in the last 6 hours the statements took as long as before the change or longer"
+   },
+   {
+    "code": "reopened",
+    "text": "the fix had helped; it is open again"
+   }
+  ],
+  "statements": [
+   {
+    "query_id": "2002",
+    "outcome": "confirmed",
+    "change_pct": -99.17,
+    "ci95_pct": [
+     -99.17,
+     -99.12
+    ]
+   }
+  ],
+  "observed": {
+   "compared": "before",
+   "same_time_of_day": true,
+   "before": {
+    "from": "2026-01-14T12:05:00Z",
+    "to": "2026-01-15T11:55:00Z",
+    "wall_seconds": 85800,
+    "covered_seconds": 85800,
+    "ratio": 1,
+    "polls": 0,
+    "gaps": []
+   },
+   "after": {
+    "from": "2026-01-15T12:05:00Z",
+    "to": "2026-01-16T11:55:00Z",
+    "wall_seconds": 85800,
+    "covered_seconds": 85800,
+    "ratio": 1,
+    "polls": 0,
+    "gaps": []
+   },
+   "statements": [
+    {
+     "query_id": "2002",
+     "before": {
+      "calls": 86400,
+      "calls_per_sec": 1.007,
+      "total_ms": 3628800,
+      "mean_ms": 42,
+      "rows_per_call": 12,
+      "shared_blks_per_call": 5200,
+      "temp_blks_per_call": 0,
+      "wal_bytes_per_call": 0
+     },
+     "after": {
+      "calls": 86400,
+      "calls_per_sec": 1.007,
+      "total_ms": 1054620,
+      "mean_ms": 12.21,
+      "rows_per_call": 12,
+      "shared_blks_per_call": 1527,
+      "temp_blks_per_call": 0,
+      "wal_bytes_per_call": 0
+     },
+     "intervals": 24
+    }
+   ],
+   "index": {
+    "object": "public.orders.orders_customer_id_idx",
+    "scans": 2100,
+    "bytes": 35651584,
+    "read_at": "2026-01-16T11:00:00Z"
+   },
+   "changes": [],
+   "changes_watched": {
+    "from": "2025-12-26T12:00:00Z",
+    "to": "2026-01-16T12:00:00Z"
+   },
+   "unknown": [
+    "what writes cost: no statement that writes to public.orders was seen"
+   ]
+  }
+ }
+}

@@ -426,7 +426,7 @@ func (s *Store) expire(detail, keep time.Time) error {
 	for _, table := range []string{"sessions", "edges", "hosts"} {
 		w.exec(`DELETE FROM `+table+` WHERE at < ?`, d*1000)
 	}
-	for _, table := range []string{"logs", "plans"} {
+	for _, table := range []string{"logs", "plans", "fix_indexes"} {
 		w.exec(`DELETE FROM `+table+` WHERE at < ?`, k*1000)
 	}
 	w.exec(`DELETE FROM batches WHERE end_at < ?`, d*1000)

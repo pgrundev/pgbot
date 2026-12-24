@@ -26,6 +26,15 @@ separately by `model.SchemaVersion` (currently 1.8.0).
   out whole and counted as dropped. Batches from older collectors are judged without the look
   that was cut.
 
+### Added: did the fix help?
+- `pgbot fix add`, `mark`, `list` and `show` keep what was done about a problem in the local
+  history, linked to an incident or a recommendation. They open no connection.
+- `pgbot monitor run` judges an applied fix after 1 hour, 24 hours and 7 days: `confirmed`,
+  `no_change`, `worse` or `inconclusive`, with the numbers, whether a new index is used, its size
+  and what writes cost, and everything else that changed in the period. A fix whose problem
+  returns is `reopened`. A proposed index or setting is marked applied when an inspection sees it.
+- `evaluate` answers the same question for other stores: the kind `fix_outcome`.
+
 ### Changed: waiting for a block is I/O
 - When several sessions need the same block, one reads it and the others wait. PostgreSQL
   reports them as `IPC:BufferIO` (`BufferIo` from 17 on), and pgbot counted them as neither

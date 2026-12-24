@@ -353,7 +353,7 @@ func incidentScenarios() (out []scenario) {
 }
 
 func scenarios() []scenario {
-	return append(baseScenarios(), incidentScenarios()...)
+	return slices.Concat(baseScenarios(), incidentScenarios(), fixScenarios())
 }
 
 func baseScenarios() []scenario {
@@ -587,6 +587,15 @@ func TestScenarios(t *testing.T) {
 
 // check holds the answer against what was written by hand.
 func (s scenario) check(t *testing.T) {
+	if s.Request.Kind == "fix_outcome" { // its verdict and state are those of a fix
+		got := fixFacts(t, s.Result)
+		for _, w := range s.want {
+			if !slices.Contains(got, w) {
+				t.Errorf("no %s in %s", w, got)
+			}
+		}
+		return
+	}
 	var r struct {
 		Findings             []model.Finding
 		NotChecked           []model.Unchecked  `json:"not_checked"`

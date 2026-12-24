@@ -7,6 +7,8 @@ import (
 	"math/rand/v2"
 	"slices"
 	"strings"
+
+	"github.com/pgrundev/pgbot/internal/verifydoc"
 )
 
 func median(v []float64) float64 { return quantile(v, 0.5) }
@@ -62,6 +64,24 @@ func pairedEffect(control, candidate []float64, seed uint64) (change, lo, hi flo
 	}
 	pct := func(x float64) float64 { return math.Exp(x) - 1 }
 	return pct(median(logs)), pct(quantile(medians, 0.025)), pct(quantile(medians, 0.975)), true
+}
+
+// Paired compares the time per call in equal intervals before and after a change, in
+// the order of the pairs, by the rule for the rounds of a test. controlMS and
+// candidateMS are the times per call of all intervals together, and calls is the
+// number of calls on the side that has fewer. ok is false without two pairs.
+func Paired(p verifydoc.Policy, control, candidate []float64, controlMS, candidateMS float64, calls int, seed uint64) (e Effect, ok bool) {
+	if e.Change, e.Low, e.High, ok = pairedEffect(control, candidate, seed); !ok {
+		return e, false
+	}
+	e.Outcome = outcome(p, e.Change, e.Low, e.High, controlMS, candidateMS, min(len(control), len(candidate)), calls)
+	return e, true
+}
+
+// Effect is a relative change with its 95% interval, and what the policy makes of it.
+type Effect struct {
+	Outcome           string // a performance outcome of a test
+	Change, Low, High float64
 }
 
 // node is the part of an executed plan the summary needs. The buffer counts of

@@ -42,6 +42,7 @@ request got a result.
 | `verify_plan` | the policy and sample sizes for such a test, to be fixed before measuring |
 | `verify_request` | the request document that asks a runner to test a recommendation |
 | `history` | a past period from the rows a store kept: coverage, gaps, load, waits, statements, blocking, plans, metric series |
+| `fix_outcome` | whether an applied fix helped in production, from the rows before and after it: verdict, reasons and what else changed |
 | `query_windows` | which two periods of a kept history to compare statements over, then, from their rows, the `query_windows` of an `analysis` |
 
 `pgbot evaluate --describe` is the complete list for the version you have.
@@ -134,6 +135,40 @@ To compare statements before and after, as `pgbot inspect` and `advise --kind qu
 `baseline` and `current` over their `read` ranges. `statement_seconds` is the time for which
 the counters were read; send null when the store does not know it, and nothing is compared.
 The answer's `query_windows` goes into the input of `analysis` as it is.
+
+## Did a fix help?
+
+`fix_outcome` judges one applied change by the statements it was meant for, and is asked twice
+like `query_windows`:
+
+1. With `now`, the `fix`, the `check` (`1h`, `24h` or `7d`), `kept` and the `statements` the
+   store knows. The answer has `due_at`, the `periods` to read (`before`, `after`, for `1h` also
+   `just_ahead`, their `step_seconds`, and `changes` for events), and in `read` the statements
+   wanted, with those that write to the table of a new index.
+2. The same again with `before`, `after` and `just_ahead` (counters and measured seconds for each
+   step), `index` (scans and size, as inspections read them), `changes` (schema, settings,
+   restarts, versions, with the period that was `watched`) and `other_fixes`.
+
+| Verdict | When |
+|---|---|
+| `confirmed` | the statements take at least 20% less time per call, measured in enough calls and intervals |
+| `no_change` | they do not, or the new index was never scanned |
+| `worse` | one of them takes at least 20% longer |
+| `inconclusive` | too few calls, too little observed, other work per call, or another change explains it as well |
+
+- The periods are equally long, at the same time of day, and leave out the change itself. The hour
+  after a change is held against the same hour of the day before. If that was not observed, the
+  hour just ahead of the change is used and the answer says so.
+- A gap, a restart or a reset lowers `observed.*.ratio` and is never an improvement. Time and
+  blocks are per call, so more or less traffic is neither; a large change of it is a reason.
+- Everything else that changed is in `observed.changes`. When one of them could explain the result,
+  only a new index that is used and saves blocks is still `confirmed`, with `credit: "shared"`; any
+  other fix is `inconclusive`. If nobody watched for changes, `credit` is `unknown`.
+- Keep the `state` of the answer and send it with the next check. A confirmed fix whose check says
+  `no_change` or `worse` is `reopened`, once. Missing data changes no state.
+- A fix without `applied_at` may be sent with `changes`; `applied` then says when an inspection saw
+  the index or setting change. What is not known is listed in `observed.unknown`.
+- `--describe` shows every limit.
 
 ## Shared examples
 

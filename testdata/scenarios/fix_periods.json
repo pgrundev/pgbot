@@ -1,0 +1,89 @@
+{
+ "name": "fix_periods",
+ "summary": "The first question about a fix: which periods and statements to read. The hour after the change is held against the same hour of the day before, without five minutes around the change.",
+ "request": {
+  "evaluate_schema_version": "1.0.0",
+  "id": "fix_periods",
+  "kind": "fix_outcome",
+  "input": {
+   "now": "2026-01-15T13:00:00Z",
+   "fix": {
+    "id": "fix_00000000000a",
+    "kind": "create_index",
+    "object": "public.orders.orders_customer_id_idx",
+    "table": "public.orders",
+    "query_ids": [
+     "2002"
+    ],
+    "state": "applied",
+    "applied_at": "2026-01-15T12:00:00Z",
+    "applied_source": "ci",
+    "recommendation_id": "adv_00000000000000aa"
+   },
+   "check": "1h",
+   "kept": {
+    "started_at": "2025-12-26T12:00:00Z",
+    "last_end": "2026-01-15T13:00:00Z"
+   },
+   "statements": [
+    {
+     "query_id": "2002",
+     "text": "SELECT * FROM orders WHERE customer_id = $1"
+    },
+    {
+     "query_id": "2003",
+     "text": "INSERT INTO orders (customer_id, status) VALUES ($1, $2)"
+    }
+   ],
+   "changes": {
+    "watched": {
+     "from": "2025-12-26T12:00:00Z",
+     "to": "2026-01-15T12:45:00Z"
+    },
+    "events": []
+   },
+   "index": [
+    {
+     "at": "2026-01-15T12:45:00Z",
+     "scans": 2100,
+     "bytes": 35651584
+    }
+   ]
+  }
+ },
+ "result": {
+  "fix_id": "fix_00000000000a",
+  "check": "1h",
+  "due_at": "2026-01-15T13:00:00Z",
+  "due": true,
+  "periods": {
+   "before": {
+    "from": "2026-01-14T12:05:00Z",
+    "to": "2026-01-14T13:00:00Z"
+   },
+   "after": {
+    "from": "2026-01-15T12:05:00Z",
+    "to": "2026-01-15T13:00:00Z"
+   },
+   "just_ahead": {
+    "from": "2026-01-15T11:00:00Z",
+    "to": "2026-01-15T11:55:00Z"
+   },
+   "step_seconds": 300,
+   "resolution_seconds": 60,
+   "changes": {
+    "from": "2026-01-14T12:05:00Z",
+    "to": "2026-01-15T13:00:00Z"
+   }
+  },
+  "read": {
+   "query_ids": [
+    "2002"
+   ],
+   "write_query_ids": [
+    "2003"
+   ]
+  },
+  "state": "applied"
+ }
+}

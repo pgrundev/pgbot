@@ -2,7 +2,7 @@
 
 Written by a test from the code itself; do not edit.
 
-## Commands (66)
+## Commands (70)
 
 `pgbot <command> --help` explains each. `help` and `completion` come on top.
 
@@ -28,6 +28,10 @@ Written by a test from the code itself; do not edit.
 | `pgbot evaluate` | Judge evidence from standard input: findings, incidents, history, verdicts (for programs) |
 | `pgbot explain` | Inspect, then have an AI explain the findings in plain language |
 | `pgbot explain-finding` | Print the catalogue page for a finding (offline; every report line references one) |
+| `pgbot fix add` | Record a fix, proposed or already applied |
+| `pgbot fix list` | List fixes with their state and newest verdict |
+| `pgbot fix mark` | Say that a fix was applied, and when, or that it was tested on a branch |
+| `pgbot fix show` | Show one fix: every check with its numbers, reasons and what else changed |
 | `pgbot history` | Look back at a period collected by `pgbot monitor run` |
 | `pgbot indexes` | List indexes with zero scans in the observed window (and what NOT to drop) |
 | `pgbot init` | Generate the read-only role setup SQL (nothing is executed) |
@@ -102,13 +106,14 @@ Served by `pgbot mcp`.
 | `workbook` | Optimization workbooks in the local store |
 | `evaluate` | Judge evidence you already have, by the same rules as every other PGBot interface: the answer of `pgbot evaluate` |
 
-## Kinds of evaluation (8)
+## Kinds of evaluation (9)
 
 Asked with `pgbot evaluate` or the MCP tool of that name; see [evaluate.md](evaluate.md).
 
 | Kind | Version | What it judges |
 |---|---|---|
 | `analysis` | 1.1.0 | findings and advice from an inspection; the document of `pgbot analyze --stdin` |
+| `fix_outcome` | 1.0.0 | whether an applied fix helped in production: first the periods and statements to read, then from their rows the verdict, the reasons and what else changed |
 | `history` | 1.0.0 | a past period from a store's grouped rows: coverage and gaps, load, waits, queries, one statement, blocking, logs, plans, metrics, host |
 | `incident_rules` | 1.2.0 | the incident rules in effect after overrides, and which overrides cannot be used |
 | `incidents` | 1.2.0 | one step of following a database: a telemetry batch, or the news that none came, and the state of the step before |

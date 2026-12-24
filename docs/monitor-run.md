@@ -88,6 +88,34 @@ their evidence.
   [configuration.md](configuration.md#incident-rules). If evaluation fails, stderr says so
   once and collecting goes on.
 
+## Fixes
+
+Record what you did about a problem, and the collector says whether it helped. PGBot never
+applies a change; this is a note in the local history, and `pgbot fix` opens no connection.
+
+```bash
+pgbot fix add --kind create_index --object public.orders.orders_customer_idx --query 4711
+pgbot fix mark fix_0123456789ab applied --at 2026-03-01T12:00:00Z --by ci   # or let it be seen
+pgbot fix list
+pgbot fix show fix_0123456789ab
+```
+
+`--query` names the statements it was for (`pgbot history queries` shows the ids; `OLD=NEW` when
+the statement was rewritten), `--incident` or `--recommendation` what it answers. A proposed
+index or setting is marked applied when an inspection sees it change.
+
+One hour, 24 hours and 7 days after the change `monitor run` compares these statements with the
+same time before it: `confirmed`, `no_change`, `worse` or `inconclusive`, with the numbers,
+whether a new index is used, its size, what writes cost, and everything else that changed. One line
+goes to stderr when a verdict changes. If the problem returns after a fix was confirmed, the fix is
+`reopened`. Too little data says nothing and is named. The rules are in
+[evaluate.md](evaluate.md#did-a-fix-help).
+
+- A fix does not change the state of an incident.
+- Other changes are read from the inspections in the baseline store. With `--no-store` or
+  `--no-inspect` they are not known, and only an index can still be confirmed.
+- The 7 day check needs a week of history from before the change.
+
 ## What it adds to `inspect` and `advise`
 
 When a history exists for the target, `pgbot inspect` and `pgbot advise --kind query`
@@ -180,7 +208,7 @@ machine and keeps the original, because `inspect` compares its own runs with it;
 Everything is in `$XDG_STATE_HOME/pgbot` (default `~/.local/state/pgbot`), readable only
 by you. `history.db` is separate from the inspect baselines and does not change how long
 those are kept. Minute samples, sessions and blocking stay 7 days; hourly summaries, logs
-plans and incidents 30 days; the file is limited to 512 MB, oldest data first
+plans and incidents 30 days, fixes until the file is deleted; the file is limited to 512 MB, oldest data first
 (`--detail-retention`, `--retention`, `--max-disk`).
 
 One collector runs per database and user account on a machine; a second one refuses to start.

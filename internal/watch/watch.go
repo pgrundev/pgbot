@@ -20,13 +20,15 @@ type Watcher struct {
 	History *history.Store
 	Rules   []incident.Override
 	Logf    func(format string, a ...any)
+	Changes ChangesFunc // for the fixes; see fixes.go
 
-	failure string
+	failure, fixFailure string
 }
 
 // Write evaluates one batch. It never fails: collecting goes on without alerts
 // rather than not at all.
 func (w *Watcher) Write(_ context.Context, e sampler.Envelope) error {
+	defer w.followFixes(e.Batch)
 	var news []incident.Notice
 	err := func() (err error) {
 		defer func() {
