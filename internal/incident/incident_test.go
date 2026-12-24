@@ -225,7 +225,7 @@ func TestBlockingByRoot(t *testing.T) {
 	s := play(t)
 	// 3 → 2 → 1, 4 → 1 and 5 → {1, 2} have one root; 26 → 25 has another.
 	r := s.send(edge(3, 2, 40), edge(2, 1, 60), edge(4, 1, 35), edge(5, 1, 31), edge(5, 2, 31), edge(26, 25, 45), backend(1, "idle in transaction", 90, 80))
-	if len(r.Transitions) != 2 || r.Transitions[0].Title != "4 sessions blocked by backend 1" || r.Transitions[0].Evidence["waiters"] != 4 || r.Transitions[0].Observed != 60 {
+	if len(r.Transitions) != 2 || r.Transitions[0].Title != "4 sessions blocked by backend 1, idle in transaction" || r.Transitions[0].Evidence["waiters"] != 4 || r.Transitions[0].Observed != 60 {
 		t.Fatalf("%+v", r.Transitions)
 	}
 	raw, _ := json.Marshal(r)
@@ -263,9 +263,12 @@ func TestOneTransactionIsOneIncident(t *testing.T) {
 	idle, xact := "pg_longest_idle_in_transaction", "pg_longest_transaction"
 	s := play(t)
 	s.send(gauge(idle, 900), gauge(xact, 910), backend(1, "idle in transaction", 910, 900), edge(2, 1, 600))
-	s.expect("the root of a chain", "opened sustained_blocking")
+	s.expect("the root of a chain", "opened sustained_blocking, opened long_idle_transaction")
+	if n := s.last.Notices; len(n) != 1 || n[0].Lead.Kind != IdleInTx {
+		t.Errorf("two incidents, one message: %+v", n)
+	}
 	s.send(gauge(idle, 960), gauge(xact, 970), backend(1, "idle in transaction", 970, 960))
-	s.expect("it blocks nobody any more", "resolved sustained_blocking recovered, opened long_idle_transaction")
+	s.expect("it blocks nobody any more", "resolved sustained_blocking recovered")
 
 	s = play(t)
 	s.send(gauge(idle, 5), gauge(xact, 1200), backend(1, "idle in transaction", 1200, 5))

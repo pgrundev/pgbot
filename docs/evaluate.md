@@ -53,6 +53,18 @@ request got a result.
 the last answer. The answer lists `transitions` (`opened`, `recurred`, `escalated`, `updated`,
 `resolved`) and the new `state`.
 
+Tell people about `notices`, not about transitions: there is one for each problem that changed.
+`message` names what to send or change, `action` how: `new` alerts, `escalated` alerts again
+because it is worse than what was told, `updated` changes the text without an alert, `resolved`
+ends it. `correction` says that the next step people were given was wrong: where a sent message
+cannot be changed, send another. `lead` is the cause, `symptoms` are the incidents that follow from it, `next_step` is that
+of the cause.
+
+An incident's `role` is `cause`, `symptom` or `independent`. Its `links` are conclusions and stand
+apart from `evidence`, which is measured: each has a `rule`, a `confidence`, `evidence_for`,
+`evidence_against`, `alternatives` and the `numbers` behind them. Links to statements need
+`load` by `query_id` in the batch, and what a statement usually reads, which the baselines learn.
+
 - Send every batch once, in order. An old or repeated one is not evaluated; `skipped` says why.
 - Missing evidence is unknown: it neither opens nor resolves an incident.
 - `findings` are shown beside the evidence of other incidents. To have critical ones open and end

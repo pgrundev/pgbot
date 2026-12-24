@@ -28,6 +28,11 @@ type Incident struct {
 	Quality        string          `json:"quality"`
 	NextStep       string          `json:"next_step"`
 	Evidence       json.RawMessage `json:"evidence,omitempty"` // of the worst moment
+	// Role is cause, symptom or independent; Links say what explains it, or what it
+	// explains. They are conclusions. Incidents with one Message are one problem.
+	Role    string          `json:"role,omitempty"`
+	Links   json.RawMessage `json:"links,omitempty"`
+	Message string          `json:"message,omitempty"`
 }
 
 // IncidentStep is one evaluation: Follow fills in State and Baselines, and the

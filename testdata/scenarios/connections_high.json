@@ -107,7 +107,29 @@
     "next_step": "Find the application that holds idle connections, then check its pool size.",
     "observed_text": "86%",
     "expected_text": "below 85%",
-    "quality": "good: 100% of the interval observed"
+    "quality": "good: 100% of the interval observed",
+    "role": "independent",
+    "message": "connection_saturation/@1768478460000"
+   }
+  ],
+  "notices": [
+   {
+    "action": "new",
+    "message": "connection_saturation/@1768478460000",
+    "severity": "warn",
+    "lead": {
+     "kind": "connection_saturation",
+     "key": "",
+     "episode": 1,
+     "title": "Connections near the limit",
+     "role": "independent",
+     "severity": "warn",
+     "active": true,
+     "observed_text": "86%",
+     "expected_text": "below 85%"
+    },
+    "symptoms": [],
+    "next_step": "Find the application that holds idle connections, then check its pool size."
    }
   ],
   "state": {
@@ -133,7 +155,12 @@
      "opened_at": "2026-01-15T12:01:00Z",
      "observed": 0.8629441624365483,
      "peak": 0.8629441624365483,
-     "expected": 0.85
+     "expected": 0.85,
+     "role": "independent",
+     "message": "connection_saturation/@1768478460000",
+     "told": "warn",
+     "lead": "connection_saturation//1",
+     "told_next_step": "Find the application that holds idle connections, then check its pool size."
     }
    ],
    "baselines": []

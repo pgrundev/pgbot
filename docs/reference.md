@@ -110,8 +110,8 @@ Asked with `pgbot evaluate` or the MCP tool of that name; see [evaluate.md](eval
 |---|---|---|
 | `analysis` | 1.1.0 | findings and advice from an inspection; the document of `pgbot analyze --stdin` |
 | `history` | 1.0.0 | a past period from a store's grouped rows: coverage and gaps, load, waits, queries, one statement, blocking, logs, plans, metrics, host |
-| `incident_rules` | 1.1.0 | the incident rules in effect after overrides, and which overrides cannot be used |
-| `incidents` | 1.1.0 | one step of following a database: a telemetry batch, or the news that none came, and the state of the step before |
+| `incident_rules` | 1.2.0 | the incident rules in effect after overrides, and which overrides cannot be used |
+| `incidents` | 1.2.0 | one step of following a database: a telemetry batch, or the news that none came, and the state of the step before |
 | `query_windows` | 1.0.0 | the two periods of a store's history to compare statements over, then from their rows the query_windows of an analysis |
 | `verify` | 1.0.0 | verdict and performance outcome of one tested change, from a runner's recorded timings and checks |
 | `verify_plan` | 1.0.0 | policy and sample sizes of a test, to be fixed before anything is measured |

@@ -400,7 +400,12 @@
       "opened_at": "2026-01-15T12:01:00Z",
       "observed": 1,
       "peak": 1,
-      "expected": 1
+      "expected": 1,
+      "role": "independent",
+      "message": "critical_finding/checksum_failures@1768478460000",
+      "told": "critical",
+      "lead": "critical_finding/checksum_failures/1",
+      "told_next_step": "Read what was found in the evidence; `pgbot explain-finding \u003cid\u003e` says how to check and fix it. It ends with the next inspection that no longer finds it."
      }
     ],
     "baselines": []
@@ -428,7 +433,30 @@
     "next_step": "Read what was found in the evidence; `pgbot explain-finding \u003cid\u003e` says how to check and fix it. It ends with the next inspection that no longer finds it.",
     "observed_text": "not found any more",
     "expected_text": "not found",
-    "quality": "good: 100% of the interval observed"
+    "quality": "good: 100% of the interval observed",
+    "role": "independent",
+    "message": "critical_finding/checksum_failures@1768478460000"
+   }
+  ],
+  "notices": [
+   {
+    "action": "resolved",
+    "message": "critical_finding/checksum_failures@1768478460000",
+    "severity": "critical",
+    "lead": {
+     "kind": "critical_finding",
+     "key": "checksum_failures",
+     "episode": 1,
+     "title": "3 data-checksum failure(s) — likely corruption",
+     "role": "independent",
+     "severity": "critical",
+     "active": false,
+     "observed_text": "not found any more",
+     "expected_text": "not found",
+     "reason": "recovered"
+    },
+    "symptoms": [],
+    "next_step": "Read what was found in the evidence; `pgbot explain-finding \u003cid\u003e` says how to check and fix it. It ends with the next inspection that no longer finds it."
    }
   ],
   "state": {
@@ -447,7 +475,13 @@
      "resolved_at": "2026-01-15T12:04:00Z",
      "observed": 0,
      "peak": 1,
-     "expected": 1
+     "expected": 1,
+     "role": "independent",
+     "resolved_reason": "recovered",
+     "message": "critical_finding/checksum_failures@1768478460000",
+     "told": "critical",
+     "lead": "critical_finding/checksum_failures/1",
+     "told_next_step": "Read what was found in the evidence; `pgbot explain-finding \u003cid\u003e` says how to check and fix it. It ends with the next inspection that no longer finds it."
     }
    ],
    "baselines": []

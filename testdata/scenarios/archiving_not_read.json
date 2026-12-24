@@ -401,7 +401,12 @@
       "opened_at": "2026-01-15T12:01:00Z",
       "observed": 42,
       "peak": 42,
-      "expected": 1
+      "expected": 1,
+      "role": "independent",
+      "message": "wal_archiving_failed/@1768478460000",
+      "told": "critical",
+      "lead": "wal_archiving_failed//1",
+      "told_next_step": "Read the error in the server log and check the target of archive_command: rights, space, network. Until it works, WAL piles up and point-in-time recovery has a hole."
      }
     ],
     "baselines": []
@@ -411,6 +416,7 @@
  "result": {
   "evaluated": true,
   "transitions": [],
+  "notices": [],
   "state": {
    "last_end": "2026-01-15T12:02:00Z",
    "observed_seconds": 120,
@@ -434,7 +440,12 @@
      "opened_at": "2026-01-15T12:01:00Z",
      "observed": 42,
      "peak": 42,
-     "expected": 1
+     "expected": 1,
+     "role": "independent",
+     "message": "wal_archiving_failed/@1768478460000",
+     "told": "critical",
+     "lead": "wal_archiving_failed//1",
+     "told_next_step": "Read the error in the server log and check the target of archive_command: rights, space, network. Until it works, WAL piles up and point-in-time recovery has a hole."
     }
    ],
    "baselines": []

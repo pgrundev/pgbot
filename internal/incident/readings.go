@@ -1,6 +1,7 @@
 package incident
 
 import (
+	"cmp"
 	"fmt"
 	"math"
 	"slices"
@@ -23,6 +24,7 @@ type reading struct {
 	// minor: too little is at stake to call it a breach, whatever the value.
 	minor    bool
 	title    string
+	next     string // the next step, where it is not that of the rule
 	evidence map[string]any
 	// sample is this interval as a baseline, for rules that accept a lasting change.
 	sample *Baseline
@@ -92,11 +94,9 @@ func (s *step) readings(b *telemetry.Batch) []reading {
 		out = append(out, one(SourceDown, "", 0, nil))
 	}
 	out = append(out, connections(b)...)
-	var roots map[history.Session]bool
 	blocked := false
 	if watched(b) {
-		var chains []reading
-		chains, roots = blocking(b)
+		chains := s.blocking(b)
 		blocked = len(chains) > 0
 		out = append(out, chains...)
 		for _, k := range s.known(Blocking) { // a root not seen by a batch that looked blocks nobody
@@ -105,7 +105,7 @@ func (s *step) readings(b *telemetry.Batch) []reading {
 			}
 		}
 	}
-	out = append(out, s.transactions(b, roots)...)
+	out = append(out, s.transactions(b)...)
 	if d, ok := metric(b, "pg_deadlocks"); ok {
 		out = append(out, one(Deadlocks, "", d.sum, map[string]any{"deadlocks": d.sum, "log_events": deadlockEvents(b)}))
 	}
@@ -125,24 +125,33 @@ func (s *step) readings(b *telemetry.Batch) []reading {
 	out = append(out, s.replicas(b)...)
 	out = append(out, throughput(b)...)
 	out = append(out, s.wal(b)...)
-	// While sessions queue for locks every statement is slower for that reason, and
-	// the blocking incident says so already: judge and learn from queries later.
-	if !blocked {
-		out = append(out, s.queries(b)...)
+	// Looking for idle connections is wrong advice while most of them are blocked, also
+	// before that has lasted long enough for an incident of its own.
+	if c, n, _ := s.facts.holder(func(*blockedBy) bool { return true }); c != nil {
+		for i := range out {
+			if out[i].kind == Saturation {
+				out[i].next, out[i].evidence["blocked_by_one_root"] = c.next, n
+			}
+		}
 	}
-	return out
+	return append(out, s.queries(b, blocked)...)
+}
+
+func usableConnections(b *telemetry.Batch) (float64, bool) {
+	limit, ok := metric(b, "pg_connections_usable")
+	if !ok { // an older collector
+		limit, ok = metric(b, "pg_connections_max")
+	}
+	return limit.last, ok && limit.last > 0
 }
 
 func connections(b *telemetry.Batch) []reading {
 	used, ok := metric(b, "pg_connections_used")
-	limit, okL := metric(b, "pg_connections_usable")
-	if !okL { // an older collector
-		limit, okL = metric(b, "pg_connections_max")
-	}
-	if !ok || !okL || limit.last <= 0 {
+	limit, okL := usableConnections(b)
+	if !ok || !okL {
 		return nil
 	}
-	ev := map[string]any{"connections_used": used.last, "connections_usable": limit.last}
+	ev := map[string]any{"connections_used": used.last, "connections_usable": limit}
 	if m, ok := metric(b, "pg_connections_max"); ok {
 		ev["connections_max"] = m.last
 	}
@@ -151,8 +160,8 @@ func connections(b *telemetry.Batch) []reading {
 			ev["sessions_"+m.Dims["state"]] = m.Value
 		}
 	}
-	r := one(Saturation, "", used.max/limit.last, ev)
-	r.low = used.min / limit.last
+	r := one(Saturation, "", used.max/limit, ev)
+	r.low = used.min / limit
 	return []reading{r}
 }
 
@@ -203,7 +212,7 @@ const (
 
 // blocking reads one value per root blocker: many sessions stuck behind one are
 // one problem, two independent roots are two.
-func blocking(b *telemetry.Batch) ([]reading, map[history.Session]bool) {
+func (s *step) blocking(b *telemetry.Batch) []reading {
 	chains := history.Chains(b.Blocking, b.Sessions)
 	// Whoever is seen waiting later on was only a link of a longer chain.
 	waitedAt := map[history.Session]time.Time{}
@@ -213,14 +222,13 @@ func blocking(b *telemetry.Batch) ([]reading, map[history.Session]bool) {
 			waitedAt[w] = e.At
 		}
 	}
-	roots := map[history.Session]bool{}
 	var out []reading
 	for _, c := range chains {
 		if c.Waiters == 0 || !c.Cycle && waitedAt[c.Root.Session].After(c.LastSeen) {
 			continue
 		}
-		roots[c.Root.Session] = true
 		edges, longest := chainEdges(c.Root)
+		next := ""
 		who := fmt.Sprintf("%d sessions blocked", c.Waiters)
 		if c.Waiters == 1 {
 			who = "1 session blocked"
@@ -232,14 +240,18 @@ func blocking(b *telemetry.Batch) ([]reading, map[history.Session]bool) {
 			who += " by another database"
 		default:
 			who += fmt.Sprintf(" by backend %d", c.Root.PID)
+			if isIdle(c.Root.State) {
+				who, next = who+", idle in transaction", s.rules[IdleInTx].NextStep
+			}
 		}
 		r := one(Blocking, fmt.Sprintf("%d@%d", c.Root.PID, c.Root.BackendStart.UnixMicro()), longest,
 			map[string]any{"root": session(c.Root), "waiters": c.Waiters, "cycle": c.Cycle, "edges": edges[:min(len(edges), maxEdges)], "edges_truncated": len(edges) > maxEdges})
-		r.title = who
+		r.title, r.next = who, next
 		out = append(out, r)
+		s.facts.chain(r.id, cmp.Or(next, s.rules[Blocking].NextStep), c, b)
 	}
 	sort.SliceStable(out, func(i, j int) bool { return out[i].high > out[j].high })
-	return out[:min(len(out), maxRoots)], roots
+	return out[:min(len(out), maxRoots)]
 }
 
 // chainEdges flattens a tree, the longest wait first.
@@ -288,26 +300,26 @@ func session(n *history.BlockNode) map[string]any {
 	return m
 }
 
-// transactions reads the longest idle and the longest open transaction. A
-// session is one problem: a root blocker is reported as such, and a transaction
-// that was idle for most of its life as left idle. An incident that is already
-// open keeps following its session, or it would claim a recovery.
-func (s *step) transactions(b *telemetry.Batch, roots map[history.Session]bool) (out []reading) {
+func isIdle(state string) bool {
+	return strings.HasPrefix(state, "idle in transaction") || strings.HasPrefix(state, "idle_in_transaction")
+}
+
+// transactions reads the longest idle and the longest open transaction. One that was
+// idle for most of its life counts as left idle only. An incident that is already
+// open keeps following its session, or it would claim a recovery. A root blocker is
+// read like any other: link() makes its transaction the cause of the blocking.
+func (s *step) transactions(b *telemetry.Batch) (out []reading) {
 	var idle, open []telemetry.SessionSample
-	idleHidden, openHidden := false, false
+	openHidden := false
 	byIdle := s.rules[IdleInTx].Enabled
 	for _, x := range b.Sessions {
 		if x.BackendType != "" {
 			continue
 		}
-		root := roots[history.Session{PID: x.PID, BackendStart: x.BackendStart.UTC()}]
-		isIdle := strings.HasPrefix(x.State, "idle in transaction") || strings.HasPrefix(x.State, "idle_in_transaction")
-		if isIdle {
-			if idleHidden = idleHidden || root; !root {
-				idle = append(idle, x)
-			}
+		if isIdle(x.State) {
+			idle = append(idle, x)
 		}
-		if root || byIdle && isIdle && idleSeconds(x) >= x.XactSeconds/2 {
+		if byIdle && isIdle(x.State) && idleSeconds(x) >= x.XactSeconds/2 {
 			openHidden = true
 		} else {
 			open = append(open, x)
@@ -332,8 +344,9 @@ func (s *step) transactions(b *telemetry.Batch, roots map[history.Session]bool) 
 		}
 		out = append(out, one(kind, "", v, map[string]any{"longest_seconds": v, "sessions": list}))
 	}
-	add(IdleInTx, "pg_longest_idle_in_transaction", idleHidden, idle, idleSeconds)
+	add(IdleInTx, "pg_longest_idle_in_transaction", false, idle, idleSeconds)
 	add(LongTx, "pg_longest_transaction", openHidden, open, func(x telemetry.SessionSample) float64 { return x.XactSeconds })
+	s.facts.idle, s.facts.open = idle, open // sorted by now
 	return out
 }
 

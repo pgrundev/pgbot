@@ -93,6 +93,7 @@ type Result struct {
 	Evaluated   bool         `json:"evaluated"`
 	Skipped     string       `json:"skipped,omitempty"`
 	Transitions []Transition `json:"transitions"`
+	Notices     []Notice     `json:"notices"` // one for each problem people should hear about
 	State       *State       `json:"state"`
 	Problems    []Problem    `json:"problems,omitempty"` // overrides that were left out
 }
@@ -129,6 +130,16 @@ type Incident struct {
 	Observed   *float64   `json:"observed,omitempty"`
 	Peak       *float64   `json:"peak,omitempty"`
 	Expected   *float64   `json:"expected,omitempty"`
+	Role       string     `json:"role,omitempty"`
+	Links      []Link     `json:"links,omitempty"`     // of this episode, also to what ended before it
+	NextStep   string     `json:"next_step,omitempty"` // where it is not that of the rule
+	Reason     string     `json:"resolved_reason,omitempty"`
+	// What people were told: the message this incident is part of, the severity in
+	// it, which incident led it, and the next step.
+	Message  string `json:"message,omitempty"`
+	Told     string `json:"told,omitempty"`
+	Lead     string `json:"lead,omitempty"`
+	ToldStep string `json:"told_next_step,omitempty"`
 }
 
 // Baseline is what is usual, learned from calm intervals only. The key of a
@@ -141,6 +152,10 @@ type Baseline struct {
 	TotalMS float64    `json:"total_ms"`
 	Seconds float64    `json:"seconds"` // in which the calls were counted
 	At      *time.Time `json:"at,omitempty"`
+	// Blocks of a query, over the calls they were counted in. Zero IOCalls: not known.
+	IOCalls float64 `json:"io_calls,omitempty"`
+	Reads   float64 `json:"shared_blks_read,omitempty"`
+	Temp    float64 `json:"temp_blks,omitempty"`
 }
 
 // Transition is something that happened to an incident in this step.
@@ -162,10 +177,13 @@ type Transition struct {
 	// Evidence is left out of an update that is not the worst moment so far: what
 	// was sent before still says more.
 	Evidence     map[string]any `json:"evidence,omitempty"`
-	NextStep     string         `json:"next_step"`
+	NextStep     string         `json:"next_step"` // of the cause, while that is open
 	ObservedText string         `json:"observed_text"`
 	ExpectedText string         `json:"expected_text"`
 	Quality      string         `json:"quality"`
+	Role         string         `json:"role"`
+	Links        []Link         `json:"links,omitempty"` // concluded, unlike the evidence
+	Message      string         `json:"message"`         // the notice it belongs to
 }
 
 type id struct{ kind, key string }
@@ -188,6 +206,9 @@ type step struct {
 	findings  []map[string]string
 	given     []Finding   // with an inspection: all of its findings
 	seen      *inspection // nil: the batch says nothing about findings
+	facts     facts
+	breached  map[id]bool // in this batch
+	relinked  map[id]bool // incidents whose links changed
 	out       []Transition
 }
 
@@ -205,7 +226,7 @@ func Evaluate(in Input) (*Result, error) {
 		old = &State{}
 	}
 	s := &step{at: in.Now.UTC(), total: old.ObservedSeconds, rules: map[string]Rule{}, signals: map[id]*Signal{},
-		incidents: map[id]*Incident{}, baselines: map[string]*Baseline{}, out: []Transition{}}
+		incidents: map[id]*Incident{}, baselines: map[string]*Baseline{}, breached: map[id]bool{}, relinked: map[id]bool{}, out: []Transition{}}
 	for _, r := range rules {
 		s.rules[r.Kind] = r
 	}
@@ -213,6 +234,10 @@ func Evaluate(in Input) (*Result, error) {
 		s.signals[id{x.Kind, x.Key}] = &x
 	}
 	for _, x := range old.Incidents {
+		x.Links = slices.Clone(x.Links)  // the caller's state is not ours to change
+		if x.Active && x.Message == "" { // from an engine that knew no messages: it was told
+			x.Message, x.Told = messageID(&x), x.Severity
+		}
 		s.incidents[id{x.Kind, x.Key}] = &x
 	}
 	for _, x := range old.Baselines {
@@ -234,7 +259,7 @@ func Evaluate(in Input) (*Result, error) {
 				s.at = *old.LastEnd
 			}
 			res.Evaluated = false
-			res.Transitions, res.State = s.out, s.state(old.LastEnd)
+			res.Transitions, res.Notices, res.State = s.out, []Notice{}, s.state(old.LastEnd)
 			return res, nil
 		}
 		for _, f := range in.Findings {
@@ -254,6 +279,7 @@ func Evaluate(in Input) (*Result, error) {
 		}
 		end = &e
 	}
+	res.Notices = s.finish()
 	res.Transitions, res.State = s.out, s.state(end)
 	return res, nil
 }
@@ -279,6 +305,7 @@ func (s *step) state(end *time.Time) *State {
 	}
 	for _, x := range s.incidents {
 		if x.Active || s.recent(x) {
+			x.Role = x.role()
 			st.Incidents = append(st.Incidents, *x)
 		}
 	}
@@ -366,6 +393,7 @@ func (s *step) batch(b *telemetry.Batch, last *time.Time) {
 			x.BreachSeconds, x.ClearSeconds, x.QuietSeconds = 0, 0, 0
 		}
 	}
+	s.facts.read(b)
 	readings := s.readings(b)
 	for _, r := range readings {
 		s.judge(r)
@@ -374,6 +402,7 @@ func (s *step) batch(b *telemetry.Batch, last *time.Time) {
 		s.criticals(b, readings)
 	}
 	s.unseen(b)
+	s.link()
 }
 
 // judge moves one streak, and with it opens, updates or resolves an incident.
@@ -390,6 +419,7 @@ func (s *step) judge(r reading) {
 		x = &Signal{Kind: r.kind, Key: r.key}
 		s.signals[r.id] = x
 	}
+	s.breached[r.id] = breach
 	seconds := s.seconds
 	if r.kind == SourceDown {
 		seconds = s.wall // nothing is observed while the source is down
@@ -418,7 +448,7 @@ func (s *step) judge(r reading) {
 func (s *step) open(r reading) {
 	rule, prev := s.rules[r.kind], s.incidents[r.id]
 	in := &Incident{Kind: r.kind, Key: r.key, Active: true, Severity: rule.severity(r.high), Episode: 1, Title: cmp.Or(r.title, rule.Title),
-		OpenedAt: s.at, Observed: at(r.high), Peak: at(r.high), Expected: at(rule.Threshold)}
+		OpenedAt: s.at, Observed: at(r.high), Peak: at(r.high), Expected: at(rule.Threshold), NextStep: r.next}
 	action := Opened
 	if prev != nil && s.recent(prev) {
 		action, in.Episode = Recurred, prev.Episode+1
@@ -436,7 +466,7 @@ func (s *step) update(r reading, in *Incident) {
 	if worst {
 		in.Peak = at(r.high)
 	}
-	in.Observed, in.Title = at(r.high), cmp.Or(r.title, in.Title)
+	in.Observed, in.Title, in.NextStep = at(r.high), cmp.Or(r.title, in.Title), r.next
 	if !worst {
 		r.evidence = nil
 	}
@@ -445,7 +475,7 @@ func (s *step) update(r reading, in *Incident) {
 
 func (s *step) resolve(k id, v float64, reason string) {
 	in, now := s.incidents[k], s.at
-	in.Active, in.ResolvedAt, in.Observed = false, &now, at(v)
+	in.Active, in.ResolvedAt, in.Observed, in.Reason = false, &now, at(v), reason
 	delete(s.signals, k)
 	s.emit(Resolved, in, reason, nil)
 }
@@ -457,34 +487,43 @@ func (s *step) emit(action string, in *Incident, reason string, evidence map[str
 	}
 	t := Transition{Action: action, Kind: in.Kind, Key: in.Key, Episode: in.Episode, Severity: in.Severity, Title: in.Title, Unit: rule.Unit,
 		Observed: value(in.Observed), Peak: value(in.Peak), Expected: value(in.Expected), At: s.at, OpenedAt: in.OpenedAt, Coverage: s.coverage,
-		Reason: reason, Evidence: evidence, NextStep: rule.NextStep, Quality: quality(s.coverage)}
-	t.ObservedText, t.ExpectedText = text(t.Observed, rule.Unit), "below "+text(t.Expected, rule.Unit)
+		Reason: reason, Evidence: evidence, NextStep: s.nextStep(in), Quality: quality(s.coverage)}
+	t.ObservedText, t.ExpectedText = s.texts(in, reason)
+	s.out = append(s.out, t)
+}
+
+func (s *step) nextStep(in *Incident) string { return cmp.Or(in.NextStep, s.rules[in.Kind].NextStep) }
+
+// texts writes what was observed of an incident and what was expected.
+func (s *step) texts(in *Incident, reason string) (observed, expected string) {
+	unit := s.rules[in.Kind].Unit
+	observed, expected = text(value(in.Observed), unit), "below "+text(value(in.Expected), unit)
 	switch {
 	case reason == NotSeen:
-		t.ObservedText, t.ExpectedText = fmt.Sprintf("the query did not run for %.0f observed hours; its speed now is not known", quietAfter.Hours()), ""
+		observed, expected = fmt.Sprintf("the query did not run for %.0f observed hours; its speed now is not known", quietAfter.Hours()), ""
 	case reason == BecameUsual:
-		t.ObservedText, t.ExpectedText = t.ObservedText+" for a day, which is taken as usual from now on", ""
+		observed, expected = observed+" for a day, which is taken as usual from now on", ""
 	case in.Kind == Deadlocks || in.Kind == ArchiveFailures:
-		t.ExpectedText = "none"
+		expected = "none"
 	case in.Kind == ReplicaGone:
-		t.ExpectedText = "as many as usual"
+		expected = "as many as usual"
 	case in.Kind == CriticalFinding:
-		t.ExpectedText = "not found"
+		expected = "not found"
 		switch reason {
 		case Recovered:
-			t.ObservedText = "not found any more"
+			observed = "not found any more"
 		case Suppressed:
-			t.ObservedText = "still found, and ignored from now on"
+			observed = "still found, and ignored from now on"
 		case Covered:
-			t.ObservedText = "followed by its own rule from now on"
+			observed = "followed by its own rule from now on"
 		}
 	case in.Kind == SourceDown:
-		t.ObservedText, t.ExpectedText = "connection failed", "connection accepted"
+		observed, expected = "connection failed", "connection accepted"
 		if reason == Recovered {
-			t.ObservedText = "connection accepted"
+			observed = "connection accepted"
 		}
 	}
-	s.out = append(s.out, t)
+	return observed, expected
 }
 
 func quality(coverage *float64) string {

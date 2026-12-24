@@ -55,11 +55,17 @@
       "active": true,
       "severity": "warn",
       "episode": 1,
-      "title": "2 sessions blocked by backend 4100",
+      "title": "2 sessions blocked by backend 4100, idle in transaction",
       "opened_at": "2026-01-15T12:01:00Z",
       "observed": 45,
       "peak": 45,
-      "expected": 30
+      "expected": 30,
+      "role": "independent",
+      "next_step": "Find the application that opened the transaction and neither committed nor rolled back.",
+      "message": "sustained_blocking/4100@1768474800000000@1768478460000",
+      "told": "warn",
+      "lead": "sustained_blocking/4100@1768474800000000/1",
+      "told_next_step": "Find the application that opened the transaction and neither committed nor rolled back."
      }
     ],
     "baselines": []
@@ -69,6 +75,7 @@
  "result": {
   "evaluated": true,
   "transitions": [],
+  "notices": [],
   "state": {
    "last_end": "2026-01-15T12:02:00Z",
    "observed_seconds": 60,
@@ -88,11 +95,17 @@
      "active": true,
      "severity": "warn",
      "episode": 1,
-     "title": "2 sessions blocked by backend 4100",
+     "title": "2 sessions blocked by backend 4100, idle in transaction",
      "opened_at": "2026-01-15T12:01:00Z",
      "observed": 45,
      "peak": 45,
-     "expected": 30
+     "expected": 30,
+     "role": "independent",
+     "next_step": "Find the application that opened the transaction and neither committed nor rolled back.",
+     "message": "sustained_blocking/4100@1768474800000000@1768478460000",
+     "told": "warn",
+     "lead": "sustained_blocking/4100@1768474800000000/1",
+     "told_next_step": "Find the application that opened the transaction and neither committed nor rolled back."
     }
    ],
    "baselines": []

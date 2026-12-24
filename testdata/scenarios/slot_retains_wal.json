@@ -147,7 +147,29 @@
     "next_step": "Find the consumer of the slot and start it again. Drop the slot only when nothing needs it any more.",
     "observed_text": "40.0 GB",
     "expected_text": "below 512 MB",
-    "quality": "good: 100% of the interval observed"
+    "quality": "good: 100% of the interval observed",
+    "role": "independent",
+    "message": "slot_retains_wal/@1768478520000"
+   }
+  ],
+  "notices": [
+   {
+    "action": "new",
+    "message": "slot_retains_wal/@1768478520000",
+    "severity": "critical",
+    "lead": {
+     "kind": "slot_retains_wal",
+     "key": "",
+     "episode": 1,
+     "title": "Unused slot keeps WAL",
+     "role": "independent",
+     "severity": "critical",
+     "active": true,
+     "observed_text": "40.0 GB",
+     "expected_text": "below 512 MB"
+    },
+    "symptoms": [],
+    "next_step": "Find the consumer of the slot and start it again. Drop the slot only when nothing needs it any more."
    }
   ],
   "state": {
@@ -173,7 +195,12 @@
      "opened_at": "2026-01-15T12:02:00Z",
      "observed": 42949672960,
      "peak": 42949672960,
-     "expected": 536870912
+     "expected": 536870912,
+     "role": "independent",
+     "message": "slot_retains_wal/@1768478520000",
+     "told": "critical",
+     "lead": "slot_retains_wal//1",
+     "told_next_step": "Find the consumer of the slot and start it again. Drop the slot only when nothing needs it any more."
     }
    ],
    "baselines": []

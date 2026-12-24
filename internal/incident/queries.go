@@ -37,6 +37,7 @@ func QueryKey(q telemetry.QueryDelta) string {
 func (s *step) learn(x Baseline, keep float64) {
 	if old := s.baselines[x.Key]; old != nil {
 		x.Calls, x.TotalMS, x.Seconds = old.Calls*keep+x.Calls, old.TotalMS*keep+x.TotalMS, old.Seconds*keep+x.Seconds
+		x.IOCalls, x.Reads, x.Temp = old.IOCalls*keep+x.IOCalls, old.Reads*keep+x.Reads, old.Temp*keep+x.Temp
 	}
 	s.baselines[x.Key] = &x
 }
@@ -73,7 +74,11 @@ func (s *step) wal(b *telemetry.Batch) []reading {
 
 // queries judges each statement against fixed limits and against its own past,
 // and teaches its baseline from calm intervals only.
-func (s *step) queries(b *telemetry.Batch) (out []reading) {
+//
+// While sessions queue for locks, statements are slower for that reason. Then only
+// two kinds are judged, and nothing is learned: one that did not wait for locks, and
+// one that waits behind an open blocking incident, which will explain it.
+func (s *step) queries(b *telemetry.Batch, blocked bool) (out []reading) {
 	qs := slices.DeleteFunc(slices.Clone(b.Queries), func(q telemetry.QueryDelta) bool { return q.Partial || q.Calls <= 0 }) // a floor is no comparison
 	sort.SliceStable(qs, func(i, j int) bool { return qs[i].TotalMS > qs[j].TotalMS })
 	qs = qs[:min(len(qs), telemetry.MaxQueries)]
@@ -88,9 +93,13 @@ func (s *step) queries(b *telemetry.Batch) (out []reading) {
 	loud := false // some statement's calls are out of the ordinary
 
 	for _, q := range qs {
+		if blocked && !s.judgeable(q.QueryID) {
+			continue
+		}
 		key, calls := QueryKey(q), float64(q.Calls)
 		mean, rate := q.TotalMS/calls, calls/interval
-		sample := Baseline{Key: key, Calls: calls, TotalMS: q.TotalMS, Seconds: interval, At: &s.at}
+		sample := Baseline{Key: key, Calls: calls, TotalMS: q.TotalMS, Seconds: interval, At: &s.at,
+			IOCalls: calls, Reads: float64(q.SharedRead), Temp: float64(q.TempBlocks)}
 		slower := s.active(id{QueryRegression, key}) != nil
 		calm := !slower && s.active(id{QueryCalls, key}) == nil
 
@@ -109,7 +118,7 @@ func (s *step) queries(b *telemetry.Batch) (out []reading) {
 				out = append(out, r)
 			}
 		}
-		if usual, ok := s.usual(key, interval); ok {
+		if usual, ok := s.usual(key, interval); ok && !blocked {
 			growth := rate / usual
 			if others := usualAll - usual; okAll && others > 0 { // more traffic is no loop
 				growth /= max(1, (all.sum/interval-rate)/others)
@@ -129,9 +138,12 @@ func (s *step) queries(b *telemetry.Batch) (out []reading) {
 			r.title = "Query " + q.QueryID + " is slow"
 			out = append(out, r)
 		}
-		if calm {
+		if calm && !blocked {
 			s.learn(sample, queryFade)
 		}
+	}
+	if blocked {
+		return out
 	}
 	if polled && !loud {
 		s.learn(Baseline{Key: callsKey, Calls: all.sum, Seconds: interval, At: &s.at}, queryFade)
@@ -145,6 +157,21 @@ func (s *step) queries(b *telemetry.Batch) (out []reading) {
 		}
 	}
 	return out
+}
+
+// judgeable reports whether a statement's time says something while sessions queue
+// for locks.
+func (s *step) judgeable(query string) bool {
+	if s.facts.load[query] <= 0 {
+		return false // not known whether it waited
+	}
+	if s.facts.lock[query] == 0 {
+		return true
+	}
+	rule := s.rules[Blocking]
+	return slices.ContainsFunc(s.facts.chains, func(c *blockedBy) bool {
+		return c.queries[query] > 0 && rule.Enabled && (c.longest >= rule.Threshold || s.active(c.id) != nil)
+	})
 }
 
 func listed(b *telemetry.Batch) map[string]bool {

@@ -16,7 +16,7 @@ import (
 )
 
 // SchemaVersion versions the documents of this package.
-const SchemaVersion = "1.1.0"
+const SchemaVersion = "1.2.0"
 
 // Rule kinds.
 const (

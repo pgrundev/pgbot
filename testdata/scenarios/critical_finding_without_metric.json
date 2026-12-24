@@ -397,7 +397,29 @@
     "next_step": "Read what was found in the evidence; `pgbot explain-finding \u003cid\u003e` says how to check and fix it. It ends with the next inspection that no longer finds it.",
     "observed_text": "found by an inspection",
     "expected_text": "not found",
-    "quality": "good: 100% of the interval observed"
+    "quality": "good: 100% of the interval observed",
+    "role": "independent",
+    "message": "critical_finding/connection_saturation@1768478460000"
+   }
+  ],
+  "notices": [
+   {
+    "action": "new",
+    "message": "critical_finding/connection_saturation@1768478460000",
+    "severity": "critical",
+    "lead": {
+     "kind": "critical_finding",
+     "key": "connection_saturation",
+     "episode": 1,
+     "title": "Connection usage at 96% (190/197)",
+     "role": "independent",
+     "severity": "critical",
+     "active": true,
+     "observed_text": "found by an inspection",
+     "expected_text": "not found"
+    },
+    "symptoms": [],
+    "next_step": "Read what was found in the evidence; `pgbot explain-finding \u003cid\u003e` says how to check and fix it. It ends with the next inspection that no longer finds it."
    }
   ],
   "state": {
@@ -423,7 +445,12 @@
      "opened_at": "2026-01-15T12:01:00Z",
      "observed": 1,
      "peak": 1,
-     "expected": 1
+     "expected": 1,
+     "role": "independent",
+     "message": "critical_finding/connection_saturation@1768478460000",
+     "told": "critical",
+     "lead": "critical_finding/connection_saturation/1",
+     "told_next_step": "Read what was found in the evidence; `pgbot explain-finding \u003cid\u003e` says how to check and fix it. It ends with the next inspection that no longer finds it."
     }
    ],
    "baselines": []

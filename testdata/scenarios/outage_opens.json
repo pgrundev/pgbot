@@ -77,7 +77,29 @@
     "next_step": "From the collector's host, check the server, the network path and the login.",
     "observed_text": "connection failed",
     "expected_text": "connection accepted",
-    "quality": "partial: 0% of the interval observed"
+    "quality": "partial: 0% of the interval observed",
+    "role": "independent",
+    "message": "source_unreachable/@1768478460000"
+   }
+  ],
+  "notices": [
+   {
+    "action": "new",
+    "message": "source_unreachable/@1768478460000",
+    "severity": "critical",
+    "lead": {
+     "kind": "source_unreachable",
+     "key": "",
+     "episode": 1,
+     "title": "Database unreachable",
+     "role": "independent",
+     "severity": "critical",
+     "active": true,
+     "observed_text": "connection failed",
+     "expected_text": "connection accepted"
+    },
+    "symptoms": [],
+    "next_step": "From the collector's host, check the server, the network path and the login."
    }
   ],
   "state": {
@@ -103,7 +125,12 @@
      "opened_at": "2026-01-15T12:01:00Z",
      "observed": 1,
      "peak": 1,
-     "expected": 1
+     "expected": 1,
+     "role": "independent",
+     "message": "source_unreachable/@1768478460000",
+     "told": "critical",
+     "lead": "source_unreachable//1",
+     "told_next_step": "From the collector's host, check the server, the network path and the login."
     }
    ],
    "baselines": []

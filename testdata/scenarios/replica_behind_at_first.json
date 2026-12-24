@@ -85,6 +85,7 @@
  "result": {
   "evaluated": true,
   "transitions": [],
+  "notices": [],
   "state": {
    "last_end": "2026-01-15T12:01:00Z",
    "observed_seconds": 60,

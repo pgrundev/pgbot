@@ -7,6 +7,17 @@ separately by `model.SchemaVersion` (currently 1.8.0).
 
 ## [Unreleased]
 
+### Added: one cause, one message
+- A forgotten transaction that blocks 50 clients opened three incidents, and the one about
+  connections advised to look for idle ones. `monitor run` now links incidents by session,
+  statement and time: each has a `role` (cause, symptom, independent) and `links` with evidence for
+  and against, confidence and alternatives. The next step shown is that of the cause.
+- `evaluate` answers `notices` for `incidents` (version 1.2.0): one message for each problem, which
+  is updated when its cause is found later. stderr of `monitor run` follows them.
+- The transaction of a root blocker opens its own incident, as the cause. Before, it was hidden
+  while it blocked somebody.
+- A statement that does not wait for locks is judged also while others do.
+
 ### Changed: waiting for a block is I/O
 - When several sessions need the same block, one reads it and the others wait. PostgreSQL
   reports them as `IPC:BufferIO` (`BufferIo` from 17 on), and pgbot counted them as neither

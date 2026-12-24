@@ -1,0 +1,4863 @@
+{
+ "name": "forgotten_transaction_is_the_cause",
+ "summary": "The transaction has been idle for more than five minutes. The same message names it as the cause.",
+ "request": {
+  "evaluate_schema_version": "1.0.0",
+  "id": "forgotten_transaction_is_the_cause",
+  "kind": "incidents",
+  "input": {
+   "now": "2026-01-15T12:02:01Z",
+   "batch": {
+    "telemetry_schema_version": "1.0.0",
+    "batch_id": "00000000-0000-4000-8000-000000000002",
+    "collector_id": "",
+    "epoch": "00000000-0000-4000-8000-000000000000",
+    "seq": 2,
+    "target": {
+     "fingerprint": "scenario00000001",
+     "database": "shop",
+     "version_num": 170002
+    },
+    "mode": "",
+    "start": "2026-01-15T12:01:00Z",
+    "end": "2026-01-15T12:02:00Z",
+    "sent_at": "2026-01-15T12:02:01Z",
+    "coverage": {
+     "wall_seconds": 60,
+     "covered_seconds": 60,
+     "expected_polls": 0,
+     "polls": 6
+    },
+    "collectors": [
+     {
+      "name": "activity",
+      "status": "ok"
+     }
+    ],
+    "metrics": [
+     {
+      "name": "pg_connections_max",
+      "kind": "gauge",
+      "unit": "connections",
+      "at": "2026-01-15T12:01:55Z",
+      "value": 200
+     },
+     {
+      "name": "pg_connections_usable",
+      "kind": "gauge",
+      "unit": "connections",
+      "at": "2026-01-15T12:01:55Z",
+      "value": 197
+     },
+     {
+      "name": "pg_connections_used",
+      "kind": "gauge",
+      "unit": "connections",
+      "at": "2026-01-15T12:01:55Z",
+      "value": 175
+     },
+     {
+      "name": "pg_deadlocks",
+      "kind": "delta",
+      "unit": "deadlocks",
+      "at": "2026-01-15T12:01:55Z",
+      "interval_seconds": 60,
+      "value": 0
+     },
+     {
+      "name": "pg_replication_lag",
+      "kind": "gauge",
+      "unit": "bytes",
+      "at": "2026-01-15T12:01:55Z",
+      "value": 4096
+     },
+     {
+      "name": "pg_up",
+      "kind": "gauge",
+      "unit": "bool",
+      "at": "2026-01-15T12:01:55Z",
+      "value": 1
+     },
+     {
+      "name": "pg_longest_idle_in_transaction",
+      "kind": "gauge",
+      "unit": "seconds",
+      "at": "2026-01-15T12:01:55Z",
+      "value": 329
+     },
+     {
+      "name": "pg_longest_transaction",
+      "kind": "gauge",
+      "unit": "seconds",
+      "at": "2026-01-15T12:01:55Z",
+      "value": 330
+     }
+    ],
+    "sessions": [
+     {
+      "pid": 4100,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "idle in transaction",
+      "xact_seconds": 330,
+      "query_seconds": 329,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4201,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4202,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4203,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4204,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4205,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4206,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4207,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4208,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4209,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4210,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4211,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4212,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4213,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4214,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4215,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4216,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4217,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4218,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4219,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4220,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4221,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4222,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4223,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4224,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4225,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4226,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4227,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4228,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4229,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4230,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4231,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4232,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4233,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4234,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4235,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4236,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4237,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4238,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4239,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4240,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4241,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4242,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4243,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4244,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4245,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4246,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4247,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4248,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4249,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4250,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4251,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4252,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4253,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4254,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4255,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4256,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4257,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4258,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4259,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4260,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4261,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4262,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4263,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4264,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4265,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4266,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4267,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4268,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4269,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4270,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4271,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4272,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4273,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4274,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4275,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4276,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4277,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4278,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4279,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4280,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4281,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4282,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4283,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4284,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4285,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4286,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4287,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4288,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4289,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4290,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4291,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4292,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4293,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4294,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4295,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4296,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4297,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4298,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4299,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4300,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4301,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4302,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4303,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4304,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4305,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4306,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4307,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4308,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4309,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4310,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4311,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4312,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4313,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4314,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4315,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4316,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4317,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4318,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4319,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4320,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4321,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4322,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4323,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4324,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4325,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4326,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4327,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4328,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4329,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4330,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4331,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4332,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4333,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4334,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4335,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4336,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4337,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4338,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4339,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4340,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4341,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4342,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4343,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4344,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4345,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4346,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4347,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4348,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4349,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4350,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4351,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4352,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4353,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4354,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4355,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4356,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4357,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4358,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4359,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     },
+     {
+      "pid": 4360,
+      "backend_start": "2026-01-15T11:00:00Z",
+      "at": "2026-01-15T12:01:55Z",
+      "state": "active",
+      "wait_class": "Lock",
+      "wait_event": "Lock:transactionid",
+      "xact_seconds": 325,
+      "query_seconds": 325,
+      "query_id": "1002"
+     }
+    ],
+    "blocking": [
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4201,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4202,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4203,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4204,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4205,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4206,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4207,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4208,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4209,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4210,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4211,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4212,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4213,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4214,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4215,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4216,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4217,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4218,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4219,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4220,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4221,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4222,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4223,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4224,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4225,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4226,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4227,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4228,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4229,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4230,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4231,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4232,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4233,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4234,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4235,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4236,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4237,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4238,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4239,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4240,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4241,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4242,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4243,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4244,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4245,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4246,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4247,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4248,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4249,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4250,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4251,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4252,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4253,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4254,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4255,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4256,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4257,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4258,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4259,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4260,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4261,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4262,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4263,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4264,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4265,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4266,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4267,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4268,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4269,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4270,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4271,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4272,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4273,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4274,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4275,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4276,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4277,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4278,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4279,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4280,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4281,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4282,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4283,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4284,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4285,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4286,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4287,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4288,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4289,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4290,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4291,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4292,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4293,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4294,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4295,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4296,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4297,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4298,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4299,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4300,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4301,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4302,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4303,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4304,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4305,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4306,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4307,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4308,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4309,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4310,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4311,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4312,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4313,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4314,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4315,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4316,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4317,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4318,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4319,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4320,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4321,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4322,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4323,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4324,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4325,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4326,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4327,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4328,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4329,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4330,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4331,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4332,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4333,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4334,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4335,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4336,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4337,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4338,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4339,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4340,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4341,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4342,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4343,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4344,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4345,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4346,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4347,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4348,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4349,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4350,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4351,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4352,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4353,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4354,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4355,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4356,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4357,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4358,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4359,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     },
+     {
+      "at": "2026-01-15T12:01:55Z",
+      "waiter_pid": 4360,
+      "waiter_backend_start": "2026-01-15T11:00:00Z",
+      "blocker_pid": 4100,
+      "blocker_backend_start": "2026-01-15T11:00:00Z",
+      "wait_seconds": 325,
+      "lock_type": "transactionid"
+     }
+    ]
+   },
+   "state": {
+    "last_end": "2026-01-15T12:01:00Z",
+    "observed_seconds": 60,
+    "signals": [
+     {
+      "kind": "connection_saturation",
+      "key": "",
+      "breach_seconds": 60,
+      "clear_seconds": 0,
+      "quiet_seconds": 0
+     },
+     {
+      "kind": "sustained_blocking",
+      "key": "4100@1768474800000000",
+      "breach_seconds": 60,
+      "clear_seconds": 0,
+      "quiet_seconds": 0
+     }
+    ],
+    "incidents": [
+     {
+      "kind": "connection_saturation",
+      "key": "",
+      "active": true,
+      "severity": "warn",
+      "episode": 1,
+      "title": "Connections near the limit",
+      "opened_at": "2026-01-15T12:01:00Z",
+      "observed": 0.8883248730964467,
+      "peak": 0.8883248730964467,
+      "expected": 0.85,
+      "role": "symptom",
+      "links": [
+       {
+        "relation": "caused_by",
+        "kind": "sustained_blocking",
+        "key": "4100@1768474800000000",
+        "episode": 1,
+        "title": "160 sessions blocked by backend 4100, idle in transaction",
+        "rule": "blocked_connections",
+        "since": "2026-01-15T12:01:00Z",
+        "confidence": "high",
+        "evidence_for": [
+         "160 of the 175 connections in use wait behind this root blocker. Without them 15 of 197 would be in use."
+        ],
+        "evidence_against": [
+         "15 connections in use do not wait behind it."
+        ],
+        "alternatives": [
+         "The pools may open more connections than the server allows; that shows when nothing is blocked."
+        ],
+        "numbers": {
+         "blocked": 160,
+         "connections_usable": 197,
+         "connections_used": 175
+        }
+       }
+      ],
+      "next_step": "Find the application that opened the transaction and neither committed nor rolled back.",
+      "message": "sustained_blocking/4100@1768474800000000@1768478460000",
+      "told": "warn",
+      "lead": "sustained_blocking/4100@1768474800000000/1",
+      "told_next_step": "Find the application that opened the transaction and neither committed nor rolled back."
+     },
+     {
+      "kind": "sustained_blocking",
+      "key": "4100@1768474800000000",
+      "active": true,
+      "severity": "warn",
+      "episode": 1,
+      "title": "160 sessions blocked by backend 4100, idle in transaction",
+      "opened_at": "2026-01-15T12:01:00Z",
+      "observed": 55,
+      "peak": 55,
+      "expected": 30,
+      "role": "cause",
+      "links": [
+       {
+        "relation": "explains",
+        "kind": "connection_saturation",
+        "key": "",
+        "episode": 1,
+        "title": "Connections near the limit",
+        "rule": "blocked_connections",
+        "since": "2026-01-15T12:01:00Z"
+       }
+      ],
+      "next_step": "Find the application that opened the transaction and neither committed nor rolled back.",
+      "message": "sustained_blocking/4100@1768474800000000@1768478460000",
+      "told": "warn",
+      "lead": "sustained_blocking/4100@1768474800000000/1",
+      "told_next_step": "Find the application that opened the transaction and neither committed nor rolled back."
+     }
+    ],
+    "baselines": []
+   }
+  }
+ },
+ "result": {
+  "evaluated": true,
+  "transitions": [
+   {
+    "action": "updated",
+    "kind": "connection_saturation",
+    "key": "",
+    "episode": 1,
+    "severity": "warn",
+    "title": "Connections near the limit",
+    "unit": "ratio",
+    "observed": 0.8883248730964467,
+    "peak": 0.8883248730964467,
+    "expected": 0.85,
+    "at": "2026-01-15T12:02:00Z",
+    "opened_at": "2026-01-15T12:01:00Z",
+    "coverage": 1,
+    "evidence": {
+     "blocked_by_one_root": 160,
+     "connections_max": 200,
+     "connections_usable": 197,
+     "connections_used": 175
+    },
+    "next_step": "Find the application that opened the transaction and neither committed nor rolled back.",
+    "observed_text": "89%",
+    "expected_text": "below 85%",
+    "quality": "good: 100% of the interval observed",
+    "role": "symptom",
+    "links": [
+     {
+      "relation": "caused_by",
+      "kind": "sustained_blocking",
+      "key": "4100@1768474800000000",
+      "episode": 1,
+      "title": "160 sessions blocked by backend 4100, idle in transaction",
+      "rule": "blocked_connections",
+      "since": "2026-01-15T12:01:00Z",
+      "confidence": "high",
+      "evidence_for": [
+       "160 of the 175 connections in use wait behind this root blocker. Without them 15 of 197 would be in use."
+      ],
+      "evidence_against": [
+       "15 connections in use do not wait behind it."
+      ],
+      "alternatives": [
+       "The pools may open more connections than the server allows; that shows when nothing is blocked."
+      ],
+      "numbers": {
+       "blocked": 160,
+       "connections_usable": 197,
+       "connections_used": 175
+      }
+     }
+    ],
+    "message": "sustained_blocking/4100@1768474800000000@1768478460000"
+   },
+   {
+    "action": "escalated",
+    "kind": "sustained_blocking",
+    "key": "4100@1768474800000000",
+    "episode": 1,
+    "severity": "critical",
+    "title": "160 sessions blocked by backend 4100, idle in transaction",
+    "unit": "seconds",
+    "observed": 325,
+    "peak": 325,
+    "expected": 30,
+    "at": "2026-01-15T12:02:00Z",
+    "opened_at": "2026-01-15T12:01:00Z",
+    "coverage": 1,
+    "evidence": {
+     "cycle": false,
+     "edges": [
+      {
+       "blocker": {
+        "backend_start": "2026-01-15T11:00:00Z",
+        "last_query_id": "1002",
+        "pid": 4100,
+        "state": "idle in transaction",
+        "xact_seconds": 330
+       },
+       "lock_type": "transactionid",
+       "wait_seconds": 325,
+       "waiter": {
+        "backend_start": "2026-01-15T11:00:00Z",
+        "last_query_id": "1002",
+        "pid": 4201,
+        "state": "active",
+        "xact_seconds": 325
+       }
+      },
+      {
+       "blocker": {
+        "backend_start": "2026-01-15T11:00:00Z",
+        "last_query_id": "1002",
+        "pid": 4100,
+        "state": "idle in transaction",
+        "xact_seconds": 330
+       },
+       "lock_type": "transactionid",
+       "wait_seconds": 325,
+       "waiter": {
+        "backend_start": "2026-01-15T11:00:00Z",
+        "last_query_id": "1002",
+        "pid": 4202,
+        "state": "active",
+        "xact_seconds": 325
+       }
+      },
+      {
+       "blocker": {
+        "backend_start": "2026-01-15T11:00:00Z",
+        "last_query_id": "1002",
+        "pid": 4100,
+        "state": "idle in transaction",
+        "xact_seconds": 330
+       },
+       "lock_type": "transactionid",
+       "wait_seconds": 325,
+       "waiter": {
+        "backend_start": "2026-01-15T11:00:00Z",
+        "last_query_id": "1002",
+        "pid": 4203,
+        "state": "active",
+        "xact_seconds": 325
+       }
+      },
+      {
+       "blocker": {
+        "backend_start": "2026-01-15T11:00:00Z",
+        "last_query_id": "1002",
+        "pid": 4100,
+        "state": "idle in transaction",
+        "xact_seconds": 330
+       },
+       "lock_type": "transactionid",
+       "wait_seconds": 325,
+       "waiter": {
+        "backend_start": "2026-01-15T11:00:00Z",
+        "last_query_id": "1002",
+        "pid": 4204,
+        "state": "active",
+        "xact_seconds": 325
+       }
+      },
+      {
+       "blocker": {
+        "backend_start": "2026-01-15T11:00:00Z",
+        "last_query_id": "1002",
+        "pid": 4100,
+        "state": "idle in transaction",
+        "xact_seconds": 330
+       },
+       "lock_type": "transactionid",
+       "wait_seconds": 325,
+       "waiter": {
+        "backend_start": "2026-01-15T11:00:00Z",
+        "last_query_id": "1002",
+        "pid": 4205,
+        "state": "active",
+        "xact_seconds": 325
+       }
+      },
+      {
+       "blocker": {
+        "backend_start": "2026-01-15T11:00:00Z",
+        "last_query_id": "1002",
+        "pid": 4100,
+        "state": "idle in transaction",
+        "xact_seconds": 330
+       },
+       "lock_type": "transactionid",
+       "wait_seconds": 325,
+       "waiter": {
+        "backend_start": "2026-01-15T11:00:00Z",
+        "last_query_id": "1002",
+        "pid": 4206,
+        "state": "active",
+        "xact_seconds": 325
+       }
+      },
+      {
+       "blocker": {
+        "backend_start": "2026-01-15T11:00:00Z",
+        "last_query_id": "1002",
+        "pid": 4100,
+        "state": "idle in transaction",
+        "xact_seconds": 330
+       },
+       "lock_type": "transactionid",
+       "wait_seconds": 325,
+       "waiter": {
+        "backend_start": "2026-01-15T11:00:00Z",
+        "last_query_id": "1002",
+        "pid": 4207,
+        "state": "active",
+        "xact_seconds": 325
+       }
+      },
+      {
+       "blocker": {
+        "backend_start": "2026-01-15T11:00:00Z",
+        "last_query_id": "1002",
+        "pid": 4100,
+        "state": "idle in transaction",
+        "xact_seconds": 330
+       },
+       "lock_type": "transactionid",
+       "wait_seconds": 325,
+       "waiter": {
+        "backend_start": "2026-01-15T11:00:00Z",
+        "last_query_id": "1002",
+        "pid": 4208,
+        "state": "active",
+        "xact_seconds": 325
+       }
+      },
+      {
+       "blocker": {
+        "backend_start": "2026-01-15T11:00:00Z",
+        "last_query_id": "1002",
+        "pid": 4100,
+        "state": "idle in transaction",
+        "xact_seconds": 330
+       },
+       "lock_type": "transactionid",
+       "wait_seconds": 325,
+       "waiter": {
+        "backend_start": "2026-01-15T11:00:00Z",
+        "last_query_id": "1002",
+        "pid": 4209,
+        "state": "active",
+        "xact_seconds": 325
+       }
+      },
+      {
+       "blocker": {
+        "backend_start": "2026-01-15T11:00:00Z",
+        "last_query_id": "1002",
+        "pid": 4100,
+        "state": "idle in transaction",
+        "xact_seconds": 330
+       },
+       "lock_type": "transactionid",
+       "wait_seconds": 325,
+       "waiter": {
+        "backend_start": "2026-01-15T11:00:00Z",
+        "last_query_id": "1002",
+        "pid": 4210,
+        "state": "active",
+        "xact_seconds": 325
+       }
+      },
+      {
+       "blocker": {
+        "backend_start": "2026-01-15T11:00:00Z",
+        "last_query_id": "1002",
+        "pid": 4100,
+        "state": "idle in transaction",
+        "xact_seconds": 330
+       },
+       "lock_type": "transactionid",
+       "wait_seconds": 325,
+       "waiter": {
+        "backend_start": "2026-01-15T11:00:00Z",
+        "last_query_id": "1002",
+        "pid": 4211,
+        "state": "active",
+        "xact_seconds": 325
+       }
+      },
+      {
+       "blocker": {
+        "backend_start": "2026-01-15T11:00:00Z",
+        "last_query_id": "1002",
+        "pid": 4100,
+        "state": "idle in transaction",
+        "xact_seconds": 330
+       },
+       "lock_type": "transactionid",
+       "wait_seconds": 325,
+       "waiter": {
+        "backend_start": "2026-01-15T11:00:00Z",
+        "last_query_id": "1002",
+        "pid": 4212,
+        "state": "active",
+        "xact_seconds": 325
+       }
+      },
+      {
+       "blocker": {
+        "backend_start": "2026-01-15T11:00:00Z",
+        "last_query_id": "1002",
+        "pid": 4100,
+        "state": "idle in transaction",
+        "xact_seconds": 330
+       },
+       "lock_type": "transactionid",
+       "wait_seconds": 325,
+       "waiter": {
+        "backend_start": "2026-01-15T11:00:00Z",
+        "last_query_id": "1002",
+        "pid": 4213,
+        "state": "active",
+        "xact_seconds": 325
+       }
+      },
+      {
+       "blocker": {
+        "backend_start": "2026-01-15T11:00:00Z",
+        "last_query_id": "1002",
+        "pid": 4100,
+        "state": "idle in transaction",
+        "xact_seconds": 330
+       },
+       "lock_type": "transactionid",
+       "wait_seconds": 325,
+       "waiter": {
+        "backend_start": "2026-01-15T11:00:00Z",
+        "last_query_id": "1002",
+        "pid": 4214,
+        "state": "active",
+        "xact_seconds": 325
+       }
+      },
+      {
+       "blocker": {
+        "backend_start": "2026-01-15T11:00:00Z",
+        "last_query_id": "1002",
+        "pid": 4100,
+        "state": "idle in transaction",
+        "xact_seconds": 330
+       },
+       "lock_type": "transactionid",
+       "wait_seconds": 325,
+       "waiter": {
+        "backend_start": "2026-01-15T11:00:00Z",
+        "last_query_id": "1002",
+        "pid": 4215,
+        "state": "active",
+        "xact_seconds": 325
+       }
+      },
+      {
+       "blocker": {
+        "backend_start": "2026-01-15T11:00:00Z",
+        "last_query_id": "1002",
+        "pid": 4100,
+        "state": "idle in transaction",
+        "xact_seconds": 330
+       },
+       "lock_type": "transactionid",
+       "wait_seconds": 325,
+       "waiter": {
+        "backend_start": "2026-01-15T11:00:00Z",
+        "last_query_id": "1002",
+        "pid": 4216,
+        "state": "active",
+        "xact_seconds": 325
+       }
+      },
+      {
+       "blocker": {
+        "backend_start": "2026-01-15T11:00:00Z",
+        "last_query_id": "1002",
+        "pid": 4100,
+        "state": "idle in transaction",
+        "xact_seconds": 330
+       },
+       "lock_type": "transactionid",
+       "wait_seconds": 325,
+       "waiter": {
+        "backend_start": "2026-01-15T11:00:00Z",
+        "last_query_id": "1002",
+        "pid": 4217,
+        "state": "active",
+        "xact_seconds": 325
+       }
+      },
+      {
+       "blocker": {
+        "backend_start": "2026-01-15T11:00:00Z",
+        "last_query_id": "1002",
+        "pid": 4100,
+        "state": "idle in transaction",
+        "xact_seconds": 330
+       },
+       "lock_type": "transactionid",
+       "wait_seconds": 325,
+       "waiter": {
+        "backend_start": "2026-01-15T11:00:00Z",
+        "last_query_id": "1002",
+        "pid": 4218,
+        "state": "active",
+        "xact_seconds": 325
+       }
+      },
+      {
+       "blocker": {
+        "backend_start": "2026-01-15T11:00:00Z",
+        "last_query_id": "1002",
+        "pid": 4100,
+        "state": "idle in transaction",
+        "xact_seconds": 330
+       },
+       "lock_type": "transactionid",
+       "wait_seconds": 325,
+       "waiter": {
+        "backend_start": "2026-01-15T11:00:00Z",
+        "last_query_id": "1002",
+        "pid": 4219,
+        "state": "active",
+        "xact_seconds": 325
+       }
+      },
+      {
+       "blocker": {
+        "backend_start": "2026-01-15T11:00:00Z",
+        "last_query_id": "1002",
+        "pid": 4100,
+        "state": "idle in transaction",
+        "xact_seconds": 330
+       },
+       "lock_type": "transactionid",
+       "wait_seconds": 325,
+       "waiter": {
+        "backend_start": "2026-01-15T11:00:00Z",
+        "last_query_id": "1002",
+        "pid": 4220,
+        "state": "active",
+        "xact_seconds": 325
+       }
+      },
+      {
+       "blocker": {
+        "backend_start": "2026-01-15T11:00:00Z",
+        "last_query_id": "1002",
+        "pid": 4100,
+        "state": "idle in transaction",
+        "xact_seconds": 330
+       },
+       "lock_type": "transactionid",
+       "wait_seconds": 325,
+       "waiter": {
+        "backend_start": "2026-01-15T11:00:00Z",
+        "last_query_id": "1002",
+        "pid": 4221,
+        "state": "active",
+        "xact_seconds": 325
+       }
+      },
+      {
+       "blocker": {
+        "backend_start": "2026-01-15T11:00:00Z",
+        "last_query_id": "1002",
+        "pid": 4100,
+        "state": "idle in transaction",
+        "xact_seconds": 330
+       },
+       "lock_type": "transactionid",
+       "wait_seconds": 325,
+       "waiter": {
+        "backend_start": "2026-01-15T11:00:00Z",
+        "last_query_id": "1002",
+        "pid": 4222,
+        "state": "active",
+        "xact_seconds": 325
+       }
+      },
+      {
+       "blocker": {
+        "backend_start": "2026-01-15T11:00:00Z",
+        "last_query_id": "1002",
+        "pid": 4100,
+        "state": "idle in transaction",
+        "xact_seconds": 330
+       },
+       "lock_type": "transactionid",
+       "wait_seconds": 325,
+       "waiter": {
+        "backend_start": "2026-01-15T11:00:00Z",
+        "last_query_id": "1002",
+        "pid": 4223,
+        "state": "active",
+        "xact_seconds": 325
+       }
+      },
+      {
+       "blocker": {
+        "backend_start": "2026-01-15T11:00:00Z",
+        "last_query_id": "1002",
+        "pid": 4100,
+        "state": "idle in transaction",
+        "xact_seconds": 330
+       },
+       "lock_type": "transactionid",
+       "wait_seconds": 325,
+       "waiter": {
+        "backend_start": "2026-01-15T11:00:00Z",
+        "last_query_id": "1002",
+        "pid": 4224,
+        "state": "active",
+        "xact_seconds": 325
+       }
+      },
+      {
+       "blocker": {
+        "backend_start": "2026-01-15T11:00:00Z",
+        "last_query_id": "1002",
+        "pid": 4100,
+        "state": "idle in transaction",
+        "xact_seconds": 330
+       },
+       "lock_type": "transactionid",
+       "wait_seconds": 325,
+       "waiter": {
+        "backend_start": "2026-01-15T11:00:00Z",
+        "last_query_id": "1002",
+        "pid": 4225,
+        "state": "active",
+        "xact_seconds": 325
+       }
+      },
+      {
+       "blocker": {
+        "backend_start": "2026-01-15T11:00:00Z",
+        "last_query_id": "1002",
+        "pid": 4100,
+        "state": "idle in transaction",
+        "xact_seconds": 330
+       },
+       "lock_type": "transactionid",
+       "wait_seconds": 325,
+       "waiter": {
+        "backend_start": "2026-01-15T11:00:00Z",
+        "last_query_id": "1002",
+        "pid": 4226,
+        "state": "active",
+        "xact_seconds": 325
+       }
+      },
+      {
+       "blocker": {
+        "backend_start": "2026-01-15T11:00:00Z",
+        "last_query_id": "1002",
+        "pid": 4100,
+        "state": "idle in transaction",
+        "xact_seconds": 330
+       },
+       "lock_type": "transactionid",
+       "wait_seconds": 325,
+       "waiter": {
+        "backend_start": "2026-01-15T11:00:00Z",
+        "last_query_id": "1002",
+        "pid": 4227,
+        "state": "active",
+        "xact_seconds": 325
+       }
+      },
+      {
+       "blocker": {
+        "backend_start": "2026-01-15T11:00:00Z",
+        "last_query_id": "1002",
+        "pid": 4100,
+        "state": "idle in transaction",
+        "xact_seconds": 330
+       },
+       "lock_type": "transactionid",
+       "wait_seconds": 325,
+       "waiter": {
+        "backend_start": "2026-01-15T11:00:00Z",
+        "last_query_id": "1002",
+        "pid": 4228,
+        "state": "active",
+        "xact_seconds": 325
+       }
+      },
+      {
+       "blocker": {
+        "backend_start": "2026-01-15T11:00:00Z",
+        "last_query_id": "1002",
+        "pid": 4100,
+        "state": "idle in transaction",
+        "xact_seconds": 330
+       },
+       "lock_type": "transactionid",
+       "wait_seconds": 325,
+       "waiter": {
+        "backend_start": "2026-01-15T11:00:00Z",
+        "last_query_id": "1002",
+        "pid": 4229,
+        "state": "active",
+        "xact_seconds": 325
+       }
+      },
+      {
+       "blocker": {
+        "backend_start": "2026-01-15T11:00:00Z",
+        "last_query_id": "1002",
+        "pid": 4100,
+        "state": "idle in transaction",
+        "xact_seconds": 330
+       },
+       "lock_type": "transactionid",
+       "wait_seconds": 325,
+       "waiter": {
+        "backend_start": "2026-01-15T11:00:00Z",
+        "last_query_id": "1002",
+        "pid": 4230,
+        "state": "active",
+        "xact_seconds": 325
+       }
+      },
+      {
+       "blocker": {
+        "backend_start": "2026-01-15T11:00:00Z",
+        "last_query_id": "1002",
+        "pid": 4100,
+        "state": "idle in transaction",
+        "xact_seconds": 330
+       },
+       "lock_type": "transactionid",
+       "wait_seconds": 325,
+       "waiter": {
+        "backend_start": "2026-01-15T11:00:00Z",
+        "last_query_id": "1002",
+        "pid": 4231,
+        "state": "active",
+        "xact_seconds": 325
+       }
+      },
+      {
+       "blocker": {
+        "backend_start": "2026-01-15T11:00:00Z",
+        "last_query_id": "1002",
+        "pid": 4100,
+        "state": "idle in transaction",
+        "xact_seconds": 330
+       },
+       "lock_type": "transactionid",
+       "wait_seconds": 325,
+       "waiter": {
+        "backend_start": "2026-01-15T11:00:00Z",
+        "last_query_id": "1002",
+        "pid": 4232,
+        "state": "active",
+        "xact_seconds": 325
+       }
+      },
+      {
+       "blocker": {
+        "backend_start": "2026-01-15T11:00:00Z",
+        "last_query_id": "1002",
+        "pid": 4100,
+        "state": "idle in transaction",
+        "xact_seconds": 330
+       },
+       "lock_type": "transactionid",
+       "wait_seconds": 325,
+       "waiter": {
+        "backend_start": "2026-01-15T11:00:00Z",
+        "last_query_id": "1002",
+        "pid": 4233,
+        "state": "active",
+        "xact_seconds": 325
+       }
+      },
+      {
+       "blocker": {
+        "backend_start": "2026-01-15T11:00:00Z",
+        "last_query_id": "1002",
+        "pid": 4100,
+        "state": "idle in transaction",
+        "xact_seconds": 330
+       },
+       "lock_type": "transactionid",
+       "wait_seconds": 325,
+       "waiter": {
+        "backend_start": "2026-01-15T11:00:00Z",
+        "last_query_id": "1002",
+        "pid": 4234,
+        "state": "active",
+        "xact_seconds": 325
+       }
+      },
+      {
+       "blocker": {
+        "backend_start": "2026-01-15T11:00:00Z",
+        "last_query_id": "1002",
+        "pid": 4100,
+        "state": "idle in transaction",
+        "xact_seconds": 330
+       },
+       "lock_type": "transactionid",
+       "wait_seconds": 325,
+       "waiter": {
+        "backend_start": "2026-01-15T11:00:00Z",
+        "last_query_id": "1002",
+        "pid": 4235,
+        "state": "active",
+        "xact_seconds": 325
+       }
+      },
+      {
+       "blocker": {
+        "backend_start": "2026-01-15T11:00:00Z",
+        "last_query_id": "1002",
+        "pid": 4100,
+        "state": "idle in transaction",
+        "xact_seconds": 330
+       },
+       "lock_type": "transactionid",
+       "wait_seconds": 325,
+       "waiter": {
+        "backend_start": "2026-01-15T11:00:00Z",
+        "last_query_id": "1002",
+        "pid": 4236,
+        "state": "active",
+        "xact_seconds": 325
+       }
+      },
+      {
+       "blocker": {
+        "backend_start": "2026-01-15T11:00:00Z",
+        "last_query_id": "1002",
+        "pid": 4100,
+        "state": "idle in transaction",
+        "xact_seconds": 330
+       },
+       "lock_type": "transactionid",
+       "wait_seconds": 325,
+       "waiter": {
+        "backend_start": "2026-01-15T11:00:00Z",
+        "last_query_id": "1002",
+        "pid": 4237,
+        "state": "active",
+        "xact_seconds": 325
+       }
+      },
+      {
+       "blocker": {
+        "backend_start": "2026-01-15T11:00:00Z",
+        "last_query_id": "1002",
+        "pid": 4100,
+        "state": "idle in transaction",
+        "xact_seconds": 330
+       },
+       "lock_type": "transactionid",
+       "wait_seconds": 325,
+       "waiter": {
+        "backend_start": "2026-01-15T11:00:00Z",
+        "last_query_id": "1002",
+        "pid": 4238,
+        "state": "active",
+        "xact_seconds": 325
+       }
+      },
+      {
+       "blocker": {
+        "backend_start": "2026-01-15T11:00:00Z",
+        "last_query_id": "1002",
+        "pid": 4100,
+        "state": "idle in transaction",
+        "xact_seconds": 330
+       },
+       "lock_type": "transactionid",
+       "wait_seconds": 325,
+       "waiter": {
+        "backend_start": "2026-01-15T11:00:00Z",
+        "last_query_id": "1002",
+        "pid": 4239,
+        "state": "active",
+        "xact_seconds": 325
+       }
+      },
+      {
+       "blocker": {
+        "backend_start": "2026-01-15T11:00:00Z",
+        "last_query_id": "1002",
+        "pid": 4100,
+        "state": "idle in transaction",
+        "xact_seconds": 330
+       },
+       "lock_type": "transactionid",
+       "wait_seconds": 325,
+       "waiter": {
+        "backend_start": "2026-01-15T11:00:00Z",
+        "last_query_id": "1002",
+        "pid": 4240,
+        "state": "active",
+        "xact_seconds": 325
+       }
+      },
+      {
+       "blocker": {
+        "backend_start": "2026-01-15T11:00:00Z",
+        "last_query_id": "1002",
+        "pid": 4100,
+        "state": "idle in transaction",
+        "xact_seconds": 330
+       },
+       "lock_type": "transactionid",
+       "wait_seconds": 325,
+       "waiter": {
+        "backend_start": "2026-01-15T11:00:00Z",
+        "last_query_id": "1002",
+        "pid": 4241,
+        "state": "active",
+        "xact_seconds": 325
+       }
+      },
+      {
+       "blocker": {
+        "backend_start": "2026-01-15T11:00:00Z",
+        "last_query_id": "1002",
+        "pid": 4100,
+        "state": "idle in transaction",
+        "xact_seconds": 330
+       },
+       "lock_type": "transactionid",
+       "wait_seconds": 325,
+       "waiter": {
+        "backend_start": "2026-01-15T11:00:00Z",
+        "last_query_id": "1002",
+        "pid": 4242,
+        "state": "active",
+        "xact_seconds": 325
+       }
+      },
+      {
+       "blocker": {
+        "backend_start": "2026-01-15T11:00:00Z",
+        "last_query_id": "1002",
+        "pid": 4100,
+        "state": "idle in transaction",
+        "xact_seconds": 330
+       },
+       "lock_type": "transactionid",
+       "wait_seconds": 325,
+       "waiter": {
+        "backend_start": "2026-01-15T11:00:00Z",
+        "last_query_id": "1002",
+        "pid": 4243,
+        "state": "active",
+        "xact_seconds": 325
+       }
+      },
+      {
+       "blocker": {
+        "backend_start": "2026-01-15T11:00:00Z",
+        "last_query_id": "1002",
+        "pid": 4100,
+        "state": "idle in transaction",
+        "xact_seconds": 330
+       },
+       "lock_type": "transactionid",
+       "wait_seconds": 325,
+       "waiter": {
+        "backend_start": "2026-01-15T11:00:00Z",
+        "last_query_id": "1002",
+        "pid": 4244,
+        "state": "active",
+        "xact_seconds": 325
+       }
+      },
+      {
+       "blocker": {
+        "backend_start": "2026-01-15T11:00:00Z",
+        "last_query_id": "1002",
+        "pid": 4100,
+        "state": "idle in transaction",
+        "xact_seconds": 330
+       },
+       "lock_type": "transactionid",
+       "wait_seconds": 325,
+       "waiter": {
+        "backend_start": "2026-01-15T11:00:00Z",
+        "last_query_id": "1002",
+        "pid": 4245,
+        "state": "active",
+        "xact_seconds": 325
+       }
+      },
+      {
+       "blocker": {
+        "backend_start": "2026-01-15T11:00:00Z",
+        "last_query_id": "1002",
+        "pid": 4100,
+        "state": "idle in transaction",
+        "xact_seconds": 330
+       },
+       "lock_type": "transactionid",
+       "wait_seconds": 325,
+       "waiter": {
+        "backend_start": "2026-01-15T11:00:00Z",
+        "last_query_id": "1002",
+        "pid": 4246,
+        "state": "active",
+        "xact_seconds": 325
+       }
+      },
+      {
+       "blocker": {
+        "backend_start": "2026-01-15T11:00:00Z",
+        "last_query_id": "1002",
+        "pid": 4100,
+        "state": "idle in transaction",
+        "xact_seconds": 330
+       },
+       "lock_type": "transactionid",
+       "wait_seconds": 325,
+       "waiter": {
+        "backend_start": "2026-01-15T11:00:00Z",
+        "last_query_id": "1002",
+        "pid": 4247,
+        "state": "active",
+        "xact_seconds": 325
+       }
+      },
+      {
+       "blocker": {
+        "backend_start": "2026-01-15T11:00:00Z",
+        "last_query_id": "1002",
+        "pid": 4100,
+        "state": "idle in transaction",
+        "xact_seconds": 330
+       },
+       "lock_type": "transactionid",
+       "wait_seconds": 325,
+       "waiter": {
+        "backend_start": "2026-01-15T11:00:00Z",
+        "last_query_id": "1002",
+        "pid": 4248,
+        "state": "active",
+        "xact_seconds": 325
+       }
+      },
+      {
+       "blocker": {
+        "backend_start": "2026-01-15T11:00:00Z",
+        "last_query_id": "1002",
+        "pid": 4100,
+        "state": "idle in transaction",
+        "xact_seconds": 330
+       },
+       "lock_type": "transactionid",
+       "wait_seconds": 325,
+       "waiter": {
+        "backend_start": "2026-01-15T11:00:00Z",
+        "last_query_id": "1002",
+        "pid": 4249,
+        "state": "active",
+        "xact_seconds": 325
+       }
+      },
+      {
+       "blocker": {
+        "backend_start": "2026-01-15T11:00:00Z",
+        "last_query_id": "1002",
+        "pid": 4100,
+        "state": "idle in transaction",
+        "xact_seconds": 330
+       },
+       "lock_type": "transactionid",
+       "wait_seconds": 325,
+       "waiter": {
+        "backend_start": "2026-01-15T11:00:00Z",
+        "last_query_id": "1002",
+        "pid": 4250,
+        "state": "active",
+        "xact_seconds": 325
+       }
+      }
+     ],
+     "edges_truncated": true,
+     "root": {
+      "backend_start": "2026-01-15T11:00:00Z",
+      "last_query_id": "1002",
+      "pid": 4100,
+      "state": "idle in transaction",
+      "xact_seconds": 330
+     },
+     "waiters": 160
+    },
+    "next_step": "Find the application that opened the transaction and neither committed nor rolled back.",
+    "observed_text": "5m25s",
+    "expected_text": "below 30s",
+    "quality": "good: 100% of the interval observed",
+    "role": "symptom",
+    "links": [
+     {
+      "relation": "explains",
+      "kind": "connection_saturation",
+      "key": "",
+      "episode": 1,
+      "title": "Connections near the limit",
+      "rule": "blocked_connections",
+      "since": "2026-01-15T12:01:00Z"
+     },
+     {
+      "relation": "explains",
+      "kind": "long_transaction",
+      "key": "",
+      "episode": 1,
+      "title": "Transaction open for long",
+      "rule": "transaction_waits",
+      "since": "2026-01-15T12:02:00Z"
+     },
+     {
+      "relation": "caused_by",
+      "kind": "long_idle_transaction",
+      "key": "",
+      "episode": 1,
+      "title": "Transaction left idle",
+      "rule": "same_session",
+      "since": "2026-01-15T12:02:00Z",
+      "confidence": "high",
+      "evidence_for": [
+       "Backend 4100, started 2026-01-15T11:00:00Z, is the root blocker and holds the transaction that has been open for 5m30s, now idle."
+      ],
+      "alternatives": [
+       "The application may itself wait for something, such as another service, before it commits."
+      ],
+      "numbers": {
+       "longest_wait_seconds": 325,
+       "waiters": 160,
+       "xact_seconds": 330
+      }
+     }
+    ],
+    "message": "sustained_blocking/4100@1768474800000000@1768478460000"
+   },
+   {
+    "action": "opened",
+    "kind": "long_idle_transaction",
+    "key": "",
+    "episode": 1,
+    "severity": "warn",
+    "title": "Transaction left idle",
+    "unit": "seconds",
+    "observed": 329,
+    "peak": 329,
+    "expected": 300,
+    "at": "2026-01-15T12:02:00Z",
+    "opened_at": "2026-01-15T12:02:00Z",
+    "coverage": 1,
+    "evidence": {
+     "longest_seconds": 329,
+     "sessions": [
+      {
+       "backend_start": "2026-01-15T11:00:00Z",
+       "last_query_id": "1002",
+       "pid": 4100,
+       "state": "idle in transaction",
+       "xact_seconds": 330
+      }
+     ]
+    },
+    "next_step": "Find the application that opened the transaction and neither committed nor rolled back.",
+    "observed_text": "5m29s",
+    "expected_text": "below 5m0s",
+    "quality": "good: 100% of the interval observed",
+    "role": "cause",
+    "links": [
+     {
+      "relation": "explains",
+      "kind": "sustained_blocking",
+      "key": "4100@1768474800000000",
+      "episode": 1,
+      "title": "160 sessions blocked by backend 4100, idle in transaction",
+      "rule": "same_session",
+      "since": "2026-01-15T12:02:00Z"
+     }
+    ],
+    "message": "sustained_blocking/4100@1768474800000000@1768478460000"
+   },
+   {
+    "action": "opened",
+    "kind": "long_transaction",
+    "key": "",
+    "episode": 1,
+    "severity": "warn",
+    "title": "Transaction open for long",
+    "unit": "seconds",
+    "observed": 325,
+    "peak": 325,
+    "expected": 300,
+    "at": "2026-01-15T12:02:00Z",
+    "opened_at": "2026-01-15T12:02:00Z",
+    "coverage": 1,
+    "evidence": {
+     "longest_seconds": 325,
+     "sessions": [
+      {
+       "backend_start": "2026-01-15T11:00:00Z",
+       "last_query_id": "1002",
+       "pid": 4201,
+       "state": "active",
+       "xact_seconds": 325
+      },
+      {
+       "backend_start": "2026-01-15T11:00:00Z",
+       "last_query_id": "1002",
+       "pid": 4202,
+       "state": "active",
+       "xact_seconds": 325
+      },
+      {
+       "backend_start": "2026-01-15T11:00:00Z",
+       "last_query_id": "1002",
+       "pid": 4203,
+       "state": "active",
+       "xact_seconds": 325
+      },
+      {
+       "backend_start": "2026-01-15T11:00:00Z",
+       "last_query_id": "1002",
+       "pid": 4204,
+       "state": "active",
+       "xact_seconds": 325
+      },
+      {
+       "backend_start": "2026-01-15T11:00:00Z",
+       "last_query_id": "1002",
+       "pid": 4205,
+       "state": "active",
+       "xact_seconds": 325
+      },
+      {
+       "backend_start": "2026-01-15T11:00:00Z",
+       "last_query_id": "1002",
+       "pid": 4206,
+       "state": "active",
+       "xact_seconds": 325
+      },
+      {
+       "backend_start": "2026-01-15T11:00:00Z",
+       "last_query_id": "1002",
+       "pid": 4207,
+       "state": "active",
+       "xact_seconds": 325
+      },
+      {
+       "backend_start": "2026-01-15T11:00:00Z",
+       "last_query_id": "1002",
+       "pid": 4208,
+       "state": "active",
+       "xact_seconds": 325
+      },
+      {
+       "backend_start": "2026-01-15T11:00:00Z",
+       "last_query_id": "1002",
+       "pid": 4209,
+       "state": "active",
+       "xact_seconds": 325
+      },
+      {
+       "backend_start": "2026-01-15T11:00:00Z",
+       "last_query_id": "1002",
+       "pid": 4210,
+       "state": "active",
+       "xact_seconds": 325
+      }
+     ]
+    },
+    "next_step": "Find the application that opened the transaction and neither committed nor rolled back.",
+    "observed_text": "5m25s",
+    "expected_text": "below 5m0s",
+    "quality": "good: 100% of the interval observed",
+    "role": "symptom",
+    "links": [
+     {
+      "relation": "caused_by",
+      "kind": "sustained_blocking",
+      "key": "4100@1768474800000000",
+      "episode": 1,
+      "title": "160 sessions blocked by backend 4100, idle in transaction",
+      "rule": "transaction_waits",
+      "since": "2026-01-15T12:02:00Z",
+      "confidence": "high",
+      "evidence_for": [
+       "Backend 4201 has waited for a lock for 5m25s of the 5m25s its transaction has been open."
+      ],
+      "numbers": {
+       "wait_seconds": 325,
+       "xact_seconds": 325
+      }
+     }
+    ],
+    "message": "sustained_blocking/4100@1768474800000000@1768478460000"
+   }
+  ],
+  "notices": [
+   {
+    "action": "escalated",
+    "message": "sustained_blocking/4100@1768474800000000@1768478460000",
+    "severity": "critical",
+    "lead": {
+     "kind": "long_idle_transaction",
+     "key": "",
+     "episode": 1,
+     "title": "Transaction left idle",
+     "role": "cause",
+     "severity": "warn",
+     "active": true,
+     "observed_text": "5m29s",
+     "expected_text": "below 5m0s"
+    },
+    "symptoms": [
+     {
+      "kind": "sustained_blocking",
+      "key": "4100@1768474800000000",
+      "episode": 1,
+      "title": "160 sessions blocked by backend 4100, idle in transaction",
+      "role": "symptom",
+      "severity": "critical",
+      "active": true,
+      "observed_text": "5m25s",
+      "expected_text": "below 30s",
+      "confidence": "high"
+     },
+     {
+      "kind": "connection_saturation",
+      "key": "",
+      "episode": 1,
+      "title": "Connections near the limit",
+      "role": "symptom",
+      "severity": "warn",
+      "active": true,
+      "observed_text": "89%",
+      "expected_text": "below 85%",
+      "confidence": "high"
+     },
+     {
+      "kind": "long_transaction",
+      "key": "",
+      "episode": 1,
+      "title": "Transaction open for long",
+      "role": "symptom",
+      "severity": "warn",
+      "active": true,
+      "observed_text": "5m25s",
+      "expected_text": "below 5m0s",
+      "confidence": "high"
+     }
+    ],
+    "next_step": "Find the application that opened the transaction and neither committed nor rolled back.",
+    "cause_found": true
+   }
+  ],
+  "state": {
+   "last_end": "2026-01-15T12:02:00Z",
+   "observed_seconds": 120,
+   "signals": [
+    {
+     "kind": "connection_saturation",
+     "key": "",
+     "breach_seconds": 120,
+     "clear_seconds": 0,
+     "quiet_seconds": 0
+    },
+    {
+     "kind": "long_idle_transaction",
+     "key": "",
+     "breach_seconds": 60,
+     "clear_seconds": 0,
+     "quiet_seconds": 0
+    },
+    {
+     "kind": "long_transaction",
+     "key": "",
+     "breach_seconds": 60,
+     "clear_seconds": 0,
+     "quiet_seconds": 0
+    },
+    {
+     "kind": "sustained_blocking",
+     "key": "4100@1768474800000000",
+     "breach_seconds": 120,
+     "clear_seconds": 0,
+     "quiet_seconds": 0
+    }
+   ],
+   "incidents": [
+    {
+     "kind": "connection_saturation",
+     "key": "",
+     "active": true,
+     "severity": "warn",
+     "episode": 1,
+     "title": "Connections near the limit",
+     "opened_at": "2026-01-15T12:01:00Z",
+     "observed": 0.8883248730964467,
+     "peak": 0.8883248730964467,
+     "expected": 0.85,
+     "role": "symptom",
+     "links": [
+      {
+       "relation": "caused_by",
+       "kind": "sustained_blocking",
+       "key": "4100@1768474800000000",
+       "episode": 1,
+       "title": "160 sessions blocked by backend 4100, idle in transaction",
+       "rule": "blocked_connections",
+       "since": "2026-01-15T12:01:00Z",
+       "confidence": "high",
+       "evidence_for": [
+        "160 of the 175 connections in use wait behind this root blocker. Without them 15 of 197 would be in use."
+       ],
+       "evidence_against": [
+        "15 connections in use do not wait behind it."
+       ],
+       "alternatives": [
+        "The pools may open more connections than the server allows; that shows when nothing is blocked."
+       ],
+       "numbers": {
+        "blocked": 160,
+        "connections_usable": 197,
+        "connections_used": 175
+       }
+      }
+     ],
+     "next_step": "Find the application that opened the transaction and neither committed nor rolled back.",
+     "message": "sustained_blocking/4100@1768474800000000@1768478460000",
+     "told": "critical",
+     "lead": "long_idle_transaction//1",
+     "told_next_step": "Find the application that opened the transaction and neither committed nor rolled back."
+    },
+    {
+     "kind": "long_idle_transaction",
+     "key": "",
+     "active": true,
+     "severity": "warn",
+     "episode": 1,
+     "title": "Transaction left idle",
+     "opened_at": "2026-01-15T12:02:00Z",
+     "observed": 329,
+     "peak": 329,
+     "expected": 300,
+     "role": "cause",
+     "links": [
+      {
+       "relation": "explains",
+       "kind": "sustained_blocking",
+       "key": "4100@1768474800000000",
+       "episode": 1,
+       "title": "160 sessions blocked by backend 4100, idle in transaction",
+       "rule": "same_session",
+       "since": "2026-01-15T12:02:00Z"
+      }
+     ],
+     "message": "sustained_blocking/4100@1768474800000000@1768478460000",
+     "told": "critical",
+     "lead": "long_idle_transaction//1",
+     "told_next_step": "Find the application that opened the transaction and neither committed nor rolled back."
+    },
+    {
+     "kind": "long_transaction",
+     "key": "",
+     "active": true,
+     "severity": "warn",
+     "episode": 1,
+     "title": "Transaction open for long",
+     "opened_at": "2026-01-15T12:02:00Z",
+     "observed": 325,
+     "peak": 325,
+     "expected": 300,
+     "role": "symptom",
+     "links": [
+      {
+       "relation": "caused_by",
+       "kind": "sustained_blocking",
+       "key": "4100@1768474800000000",
+       "episode": 1,
+       "title": "160 sessions blocked by backend 4100, idle in transaction",
+       "rule": "transaction_waits",
+       "since": "2026-01-15T12:02:00Z",
+       "confidence": "high",
+       "evidence_for": [
+        "Backend 4201 has waited for a lock for 5m25s of the 5m25s its transaction has been open."
+       ],
+       "numbers": {
+        "wait_seconds": 325,
+        "xact_seconds": 325
+       }
+      }
+     ],
+     "message": "sustained_blocking/4100@1768474800000000@1768478460000",
+     "told": "critical",
+     "lead": "long_idle_transaction//1",
+     "told_next_step": "Find the application that opened the transaction and neither committed nor rolled back."
+    },
+    {
+     "kind": "sustained_blocking",
+     "key": "4100@1768474800000000",
+     "active": true,
+     "severity": "critical",
+     "episode": 1,
+     "title": "160 sessions blocked by backend 4100, idle in transaction",
+     "opened_at": "2026-01-15T12:01:00Z",
+     "observed": 325,
+     "peak": 325,
+     "expected": 30,
+     "role": "symptom",
+     "links": [
+      {
+       "relation": "explains",
+       "kind": "connection_saturation",
+       "key": "",
+       "episode": 1,
+       "title": "Connections near the limit",
+       "rule": "blocked_connections",
+       "since": "2026-01-15T12:01:00Z"
+      },
+      {
+       "relation": "explains",
+       "kind": "long_transaction",
+       "key": "",
+       "episode": 1,
+       "title": "Transaction open for long",
+       "rule": "transaction_waits",
+       "since": "2026-01-15T12:02:00Z"
+      },
+      {
+       "relation": "caused_by",
+       "kind": "long_idle_transaction",
+       "key": "",
+       "episode": 1,
+       "title": "Transaction left idle",
+       "rule": "same_session",
+       "since": "2026-01-15T12:02:00Z",
+       "confidence": "high",
+       "evidence_for": [
+        "Backend 4100, started 2026-01-15T11:00:00Z, is the root blocker and holds the transaction that has been open for 5m30s, now idle."
+       ],
+       "alternatives": [
+        "The application may itself wait for something, such as another service, before it commits."
+       ],
+       "numbers": {
+        "longest_wait_seconds": 325,
+        "waiters": 160,
+        "xact_seconds": 330
+       }
+      }
+     ],
+     "next_step": "Find the application that opened the transaction and neither committed nor rolled back.",
+     "message": "sustained_blocking/4100@1768474800000000@1768478460000",
+     "told": "critical",
+     "lead": "long_idle_transaction//1",
+     "told_next_step": "Find the application that opened the transaction and neither committed nor rolled back."
+    }
+   ],
+   "baselines": []
+  }
+ }
+}

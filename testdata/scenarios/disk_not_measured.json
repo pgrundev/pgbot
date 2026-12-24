@@ -103,7 +103,12 @@
       "opened_at": "2026-01-15T12:01:00Z",
       "observed": 1,
       "peak": 1,
-      "expected": 0.9
+      "expected": 0.9,
+      "role": "independent",
+      "message": "low_disk_space/data@1768478460000",
+      "told": "critical",
+      "lead": "low_disk_space/data/1",
+      "told_next_step": "Find what grows: WAL kept by a slot or by failing archiving, temporary files, server logs, or tables. Never delete files in pg_wal by hand."
      }
     ],
     "baselines": []
@@ -113,6 +118,7 @@
  "result": {
   "evaluated": true,
   "transitions": [],
+  "notices": [],
   "state": {
    "last_end": "2026-01-15T12:03:00Z",
    "observed_seconds": 180,
@@ -136,7 +142,12 @@
      "opened_at": "2026-01-15T12:01:00Z",
      "observed": 1,
      "peak": 1,
-     "expected": 0.9
+     "expected": 0.9,
+     "role": "independent",
+     "message": "low_disk_space/data@1768478460000",
+     "told": "critical",
+     "lead": "low_disk_space/data/1",
+     "told_next_step": "Find what grows: WAL kept by a slot or by failing archiving, temporary files, server logs, or tables. Never delete files in pg_wal by hand."
     }
    ],
    "baselines": []

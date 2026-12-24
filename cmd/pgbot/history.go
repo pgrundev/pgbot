@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/pgrundev/pgbot/internal/history"
+	"github.com/pgrundev/pgbot/internal/incident"
 	"github.com/pgrundev/pgbot/internal/render"
 	"github.com/spf13/cobra"
 )
@@ -283,8 +284,33 @@ func (p *historyPrinter) incidents(list []history.Incident) {
 		}
 		p.f("  %-8s %s\n    %s → %s\n", in.Severity, title, p.at(in.OpenedAt), end)
 		p.f("    last value: %s\n", in.ObservedText)
+		p.links(in.Links)
 		if in.ResolvedAt == nil {
 			p.f("    %s\n", in.NextStep)
+		}
+	}
+}
+
+// links prints what explains an incident, and why, or what it explains.
+func (p *historyPrinter) links(raw json.RawMessage) {
+	var links []incident.Link
+	if len(raw) == 0 || json.Unmarshal(raw, &links) != nil {
+		return
+	}
+	for _, l := range links {
+		if l.Relation == incident.Explains {
+			p.f("    explains: %s\n", l.Title)
+			continue
+		}
+		p.f("    probable cause (%s confidence): %s\n", l.Confidence, l.Title)
+		for _, x := range l.For {
+			p.f("      + %s\n", x)
+		}
+		for _, x := range l.Against {
+			p.f("      - %s\n", x)
+		}
+		for _, x := range l.Alternatives {
+			p.f("%s\n", p.st.Dim("      ? "+x))
 		}
 	}
 }

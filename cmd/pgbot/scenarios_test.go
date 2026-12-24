@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -42,7 +43,8 @@ type scenario struct {
 	Result  json.RawMessage  `json:"result"`
 	// want is what the scenario is about, written by hand: a wrong rule cannot
 	// pass by writing its own answer. For an analysis: "finding_id:severity", for
-	// incidents: "rule:severity:open" or "rule:severity:resolved"; for the others see
+	// incidents: "rule:severity:open" or "rule:severity:resolved", and where it matters
+	// "role:rule:role" and "tell:action:rule that leads the message"; for the others see
 	// check and historyFacts.
 	want []string
 	// only: nothing but want may be reported.
@@ -269,6 +271,33 @@ func incidentScenarios() (out []scenario) {
 		step{"sustained_blocking_unobserved", "Sessions could not be read: the blocking is neither over nor worse.", []string{"sustained_blocking:warn:open"}, unknown},
 		step{"sustained_blocking_escalates", "The same sessions wait for more than five minutes.", []string{"sustained_blocking:critical:open"}, blocked(330)},
 		step{"sustained_blocking_ends", "Sessions were read, and none waits.", []string{"sustained_blocking:critical:resolved"}, nil})
+	// One transaction holds a row that 160 clients want.
+	forgotten := func(age float64) func(*telemetry.Batch) {
+		return func(b *telemetry.Batch) {
+			at, began := b.End.Add(-5*time.Second), scenarioTime.Add(-time.Hour)
+			value("pg_connections_used", 175)(b)
+			b.Metrics = append(b.Metrics, measured(b, map[string]float64{"pg_longest_idle_in_transaction": age - 1, "pg_longest_transaction": age})...)
+			b.Sessions = []telemetry.SessionSample{{PID: 4100, BackendStart: began, At: at, State: "idle in transaction", QueryID: "1002", XactSeconds: age, QuerySeconds: age - 1}}
+			for pid := 4201; pid <= 4360; pid++ {
+				b.Sessions = append(b.Sessions, telemetry.SessionSample{PID: pid, BackendStart: began, At: at, State: "active", WaitClass: "Lock", WaitEvent: "Lock:transactionid", QueryID: "1002", XactSeconds: age - 5, QuerySeconds: age - 5})
+				b.Blocking = append(b.Blocking, telemetry.BlockEdge{At: at, WaiterPID: pid, WaiterBackendStart: began, BlockerPID: 4100, BlockerBackendStart: began, WaitSeconds: age - 5, LockType: "transactionid"})
+			}
+		}
+	}
+	transaction := followed(
+		step{"forgotten_transaction", "160 of 175 connections wait for one idle transaction: one message, with the blocking as the cause of the full connections.",
+			[]string{"sustained_blocking:warn:open", "connection_saturation:warn:open", "role:sustained_blocking:cause", "role:connection_saturation:symptom", "tell:new:sustained_blocking"}, forgotten(60)},
+		step{"forgotten_transaction_is_the_cause", "The transaction has been idle for more than five minutes. The same message names it as the cause.",
+			[]string{"long_idle_transaction:warn:open", "long_transaction:warn:open", "sustained_blocking:critical:open", "connection_saturation:warn:open",
+				"role:long_idle_transaction:cause", "role:long_transaction:symptom", "role:sustained_blocking:symptom", "role:connection_saturation:symptom", "tell:escalated:long_idle_transaction"}, forgotten(330)},
+		step{"forgotten_transaction_ends", "It was rolled back, and nobody waits any more.",
+			[]string{"long_idle_transaction:warn:resolved", "long_transaction:warn:resolved", "sustained_blocking:critical:resolved", "connection_saturation:warn:resolved", "tell:resolved:long_idle_transaction"},
+			func(b *telemetry.Batch) {
+				b.Metrics = append(b.Metrics, measured(b, map[string]float64{"pg_longest_idle_in_transaction": 0, "pg_longest_transaction": 1})...)
+			}})
+	unrelated := followed(step{"two_unrelated_problems", "Connections are near the limit, and two sessions wait for one idle transaction. Two are not 175, so there are two messages.",
+		[]string{"sustained_blocking:warn:open", "connection_saturation:warn:open", "role:sustained_blocking:independent", "role:connection_saturation:independent", "tell:new:sustained_blocking", "tell:new:connection_saturation"},
+		func(b *telemetry.Batch) { value("pg_connections_used", 175)(b); blocked(45)(b) }})
 	connections := followed(
 		step{"connections_high", "170 of the 197 slots open to ordinary roles were taken for a minute.", []string{"connection_saturation:warn:open"}, value("pg_connections_used", 170)})
 	lag := followed(
@@ -320,7 +349,7 @@ func incidentScenarios() (out []scenario) {
 	replica := []scenario{evaluation("replica_disconnected", "Two replicas were connected for hours, and for five minutes only one is.", "incidents", incident.Input{Now: b.SentAt, Batch: b,
 		State: &incident.State{LastEnd: &scenarioTime, ObservedSeconds: 7200, Baselines: []incident.Baseline{{Key: "replicas", Calls: 2, At: &scenarioTime}}}}, []string{"replica_disconnected:warn:open"}, true)}
 	nothing := followed(step{"no_evidence", "Nothing could be measured: no incident opens, and nothing is called healthy.", nil, unknown})
-	return slices.Concat(outage, blocking, connections, lag, full, slot, archiving, finding, uncovered, replica, nothing)
+	return slices.Concat(outage, blocking, transaction, unrelated, connections, lag, full, slot, archiving, finding, uncovered, replica, nothing)
 }
 
 func scenarios() []scenario {
@@ -566,6 +595,7 @@ func (s scenario) check(t *testing.T) {
 		Verdict, Performance string
 		Period               *timeline.Period
 		State                incident.State
+		Notices              []incident.Notice
 		Windows              *analysis.WindowPair `json:"query_windows"`
 	}
 	if err := json.Unmarshal(s.Result, &r); err != nil {
@@ -591,7 +621,13 @@ func (s scenario) check(t *testing.T) {
 		}
 		got = append(got, in.Kind+":"+in.Severity+":"+state)
 	}
-	n := len(got) // a gap is not a finding
+	n, want := len(got), 0 // a gap is not a finding, nor is a role or a message
+	for _, in := range r.State.Incidents {
+		got = append(got, "role:"+in.Kind+":"+in.Role)
+	}
+	for _, x := range r.Notices {
+		got = append(got, "tell:"+x.Action+":"+x.Lead.Kind)
+	}
 	for _, u := range r.NotChecked {
 		got = append(got, "unchecked:"+u.Area)
 	}
@@ -599,11 +635,14 @@ func (s scenario) check(t *testing.T) {
 		got = append(got, "verdict:"+r.Verdict, "performance:"+r.Performance)
 	}
 	for _, w := range s.want {
+		if !strings.HasPrefix(w, "role:") && !strings.HasPrefix(w, "tell:") {
+			want++
+		}
 		if !slices.Contains(got, w) {
 			t.Errorf("no %s in %s", w, got)
 		}
 	}
-	if s.only && n != len(s.want) {
+	if s.only && n != want {
 		t.Errorf("only %s was expected: %s", s.want, got)
 	}
 	t.Log(got)

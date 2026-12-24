@@ -59,7 +59,12 @@
       "opened_at": "2026-01-15T12:01:00Z",
       "observed": 1,
       "peak": 1,
-      "expected": 1
+      "expected": 1,
+      "role": "independent",
+      "message": "source_unreachable/@1768478460000",
+      "told": "critical",
+      "lead": "source_unreachable//1",
+      "told_next_step": "From the collector's host, check the server, the network path and the login."
      }
     ],
     "baselines": []
@@ -69,6 +74,7 @@
  "result": {
   "evaluated": true,
   "transitions": [],
+  "notices": [],
   "state": {
    "last_end": "2026-01-15T12:02:00Z",
    "observed_seconds": 0,
@@ -92,7 +98,12 @@
      "opened_at": "2026-01-15T12:01:00Z",
      "observed": 1,
      "peak": 1,
-     "expected": 1
+     "expected": 1,
+     "role": "independent",
+     "message": "source_unreachable/@1768478460000",
+     "told": "critical",
+     "lead": "source_unreachable//1",
+     "told_next_step": "From the collector's host, check the server, the network path and the login."
     }
    ],
    "baselines": []

@@ -58,6 +58,18 @@ periodic inspection. One line goes to
 stderr when an incident opens, gets worse or ends; `pgbot history incidents` lists them with
 their evidence.
 
+- One problem is one message. When one open incident explains another, stderr names the cause and
+  lists what follows from it; a cause found later is told as `explained`, not as a new incident.
+  `pgbot history incidents` shows the reasons for and against, and what else it could be. Links
+  need the same session or the same statement at the same time:
+  - the root blocker is the session of the idle or long transaction, which then is the cause;
+  - sessions stuck behind one root are at least half of the connections in use;
+  - a slow or regressed statement spends most of its observed time waiting behind that root;
+  - one regressed statement accounts for at least half of the block reads or temporary blocks, with
+    what it needs more than usual.
+
+  In doubt incidents stay independent. One that goes on for five observed minutes after its
+  explanation ended becomes a problem, and a message, of its own.
 - A streak counts observed time only. A gap or missing data neither opens nor ends anything.
 - Between the warning value and the recovery value nothing changes, so a value that wavers
   does not open an incident twice. One that returns within a day is a new episode.

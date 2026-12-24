@@ -127,7 +127,29 @@
     "next_step": "Find what grows: WAL kept by a slot or by failing archiving, temporary files, server logs, or tables. Never delete files in pg_wal by hand.",
     "observed_text": "92%",
     "expected_text": "below 90%",
-    "quality": "good: 100% of the interval observed"
+    "quality": "good: 100% of the interval observed",
+    "role": "independent",
+    "message": "low_disk_space/data@1768478460000"
+   }
+  ],
+  "notices": [
+   {
+    "action": "new",
+    "message": "low_disk_space/data@1768478460000",
+    "severity": "warn",
+    "lead": {
+     "kind": "low_disk_space",
+     "key": "data",
+     "episode": 1,
+     "title": "Data disk nearly full",
+     "role": "independent",
+     "severity": "warn",
+     "active": true,
+     "observed_text": "92%",
+     "expected_text": "below 90%"
+    },
+    "symptoms": [],
+    "next_step": "Find what grows: WAL kept by a slot or by failing archiving, temporary files, server logs, or tables. Never delete files in pg_wal by hand."
    }
   ],
   "state": {
@@ -153,7 +175,12 @@
      "opened_at": "2026-01-15T12:01:00Z",
      "observed": 0.92,
      "peak": 0.92,
-     "expected": 0.9
+     "expected": 0.9,
+     "role": "independent",
+     "message": "low_disk_space/data@1768478460000",
+     "told": "warn",
+     "lead": "low_disk_space/data/1",
+     "told_next_step": "Find what grows: WAL kept by a slot or by failing archiving, temporary files, server logs, or tables. Never delete files in pg_wal by hand."
     }
    ],
    "baselines": []

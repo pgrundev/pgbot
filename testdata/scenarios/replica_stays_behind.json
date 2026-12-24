@@ -120,7 +120,29 @@
     "next_step": "Check the replica's host and network, and long queries there that delay replay.",
     "observed_text": "1.0 GB",
     "expected_text": "below 256 MB",
-    "quality": "good: 100% of the interval observed"
+    "quality": "good: 100% of the interval observed",
+    "role": "independent",
+    "message": "replication_lag/@1768478520000"
+   }
+  ],
+  "notices": [
+   {
+    "action": "new",
+    "message": "replication_lag/@1768478520000",
+    "severity": "warn",
+    "lead": {
+     "kind": "replication_lag",
+     "key": "",
+     "episode": 1,
+     "title": "Replica behind",
+     "role": "independent",
+     "severity": "warn",
+     "active": true,
+     "observed_text": "1.0 GB",
+     "expected_text": "below 256 MB"
+    },
+    "symptoms": [],
+    "next_step": "Check the replica's host and network, and long queries there that delay replay."
    }
   ],
   "state": {
@@ -146,7 +168,12 @@
      "opened_at": "2026-01-15T12:02:00Z",
      "observed": 1073741824,
      "peak": 1073741824,
-     "expected": 268435456
+     "expected": 268435456,
+     "role": "independent",
+     "message": "replication_lag/@1768478520000",
+     "told": "warn",
+     "lead": "replication_lag//1",
+     "told_next_step": "Check the replica's host and network, and long queries there that delay replay."
     }
    ],
    "baselines": []

@@ -130,11 +130,17 @@
       "active": true,
       "severity": "warn",
       "episode": 1,
-      "title": "2 sessions blocked by backend 4100",
+      "title": "2 sessions blocked by backend 4100, idle in transaction",
       "opened_at": "2026-01-15T12:01:00Z",
       "observed": 45,
       "peak": 45,
-      "expected": 30
+      "expected": 30,
+      "role": "independent",
+      "next_step": "Find the application that opened the transaction and neither committed nor rolled back.",
+      "message": "sustained_blocking/4100@1768474800000000@1768478460000",
+      "told": "warn",
+      "lead": "sustained_blocking/4100@1768474800000000/1",
+      "told_next_step": "Find the application that opened the transaction and neither committed nor rolled back."
      }
     ],
     "baselines": []
@@ -150,7 +156,7 @@
     "key": "4100@1768474800000000",
     "episode": 1,
     "severity": "critical",
-    "title": "2 sessions blocked by backend 4100",
+    "title": "2 sessions blocked by backend 4100, idle in transaction",
     "unit": "seconds",
     "observed": 330,
     "peak": 330,
@@ -199,10 +205,32 @@
      },
      "waiters": 2
     },
-    "next_step": "Open the blocking chain and decide what its root session should do. PGBot never ends sessions.",
+    "next_step": "Find the application that opened the transaction and neither committed nor rolled back.",
     "observed_text": "5m30s",
     "expected_text": "below 30s",
-    "quality": "good: 100% of the interval observed"
+    "quality": "good: 100% of the interval observed",
+    "role": "independent",
+    "message": "sustained_blocking/4100@1768474800000000@1768478460000"
+   }
+  ],
+  "notices": [
+   {
+    "action": "escalated",
+    "message": "sustained_blocking/4100@1768474800000000@1768478460000",
+    "severity": "critical",
+    "lead": {
+     "kind": "sustained_blocking",
+     "key": "4100@1768474800000000",
+     "episode": 1,
+     "title": "2 sessions blocked by backend 4100, idle in transaction",
+     "role": "independent",
+     "severity": "critical",
+     "active": true,
+     "observed_text": "5m30s",
+     "expected_text": "below 30s"
+    },
+    "symptoms": [],
+    "next_step": "Find the application that opened the transaction and neither committed nor rolled back."
    }
   ],
   "state": {
@@ -224,11 +252,17 @@
      "active": true,
      "severity": "critical",
      "episode": 1,
-     "title": "2 sessions blocked by backend 4100",
+     "title": "2 sessions blocked by backend 4100, idle in transaction",
      "opened_at": "2026-01-15T12:01:00Z",
      "observed": 330,
      "peak": 330,
-     "expected": 30
+     "expected": 30,
+     "role": "independent",
+     "next_step": "Find the application that opened the transaction and neither committed nor rolled back.",
+     "message": "sustained_blocking/4100@1768474800000000@1768478460000",
+     "told": "critical",
+     "lead": "sustained_blocking/4100@1768474800000000/1",
+     "told_next_step": "Find the application that opened the transaction and neither committed nor rolled back."
     }
    ],
    "baselines": []
