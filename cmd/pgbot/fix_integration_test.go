@@ -111,7 +111,16 @@ func TestIntegration_fixOutcome(t *testing.T) {
 		do(`DROP INDEX ` + index)
 		return r
 	}
-	if r := judge("useless", "note"); r.Verdict != outcome.NoChange || r.State != outcome.StateNotConfirmed || *r.Observed.Index.Scans != 0 {
+	r := judge("useless", "note")
+	// These are real times: on a busy machine they can vary too much for a verdict, and
+	// the engine says so. Then both sides are measured again. No other verdict gets a second try.
+	for range 2 {
+		if r.Verdict == outcome.Inconclusive && *r.Observed.Index.Scans == 0 {
+			before = measure(applied.Add(-24*time.Hour + 5*time.Minute))
+			r = judge("useless", "note")
+		}
+	}
+	if r.Verdict != outcome.NoChange || r.State != outcome.StateNotConfirmed || *r.Observed.Index.Scans != 0 {
 		t.Errorf("a useless index: %s %s", r.Verdict, r.State)
 	}
 	if r := judge("useful", "customer_id"); r.Verdict != outcome.Confirmed || r.Credit != outcome.CreditOnly || r.State != outcome.StateConfirmed || *r.Observed.Index.Scans < 100 {
