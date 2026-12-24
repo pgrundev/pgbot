@@ -6,6 +6,7 @@ import (
 	"math"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/pgrundev/pgbot/internal/telemetry"
 )
@@ -153,6 +154,42 @@ func TestConnectionsAndWaitersOfOneMoment(t *testing.T) {
 	s = play(t)
 	s.send(early(50, 60), connected(90))
 	s.tells("they were gone when the connections were counted", "new connection_saturation; new sustained_blocking")
+}
+
+// A collector before 0.13 stopped in the middle of a look: there the first waiter in
+// the queue has waiters and no blocker of its own.
+func TestHalfALookShowsNoRoot(t *testing.T) {
+	s := play(t)
+	s.send(func(b *telemetry.Batch) {
+		backend(1, "idle in transaction", 90, 89)(b)
+		look := func(back int, most int) {
+			for i := 49; i >= 0; i-- { // the last in the queue comes first
+				for _, blocker := range append(seq(100, 100+i), 1) {
+					if most--; most < 0 {
+						return
+					}
+					edge(100+i, blocker, 80)(b)
+					b.Blocking[len(b.Blocking)-1].At = b.End.Add(time.Duration(-back) * time.Second)
+				}
+			}
+		}
+		for _, back := range []int{50, 40, 30, 20} {
+			look(back, 1<<20)
+		}
+		look(10, collectorEdges-len(b.Blocking))
+		b.Coverage.DroppedItems = 2450
+	})
+	s.tells("one root", "new sustained_blocking")
+	if in := s.last.Notices[0].Lead; !strings.HasPrefix(in.Title, "50 sessions blocked by backend 1") {
+		t.Error(in.Title)
+	}
+}
+
+func seq(from, to int) (out []int) {
+	for ; from < to; from++ {
+		out = append(out, from)
+	}
+	return out
 }
 
 func TestUnrelatedProblemsStayTwo(t *testing.T) {

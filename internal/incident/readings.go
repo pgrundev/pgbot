@@ -208,11 +208,14 @@ func spilling(b *telemetry.Batch) []map[string]any {
 const (
 	maxRoots = 200 // chains one batch can open incidents for
 	maxEdges = 50  // of a chain, in its evidence
+
+	collectorEdges = 5000 // a collector's limit for one batch
 )
 
 // blocking reads one value per root blocker: many sessions stuck behind one are
 // one problem, two independent roots are two.
 func (s *step) blocking(b *telemetry.Batch) []reading {
+	b = wholeLooks(b)
 	chains := history.Chains(b.Blocking, b.Sessions)
 	// Whoever is seen waiting later on was only a link of a longer chain.
 	waitedAt := map[history.Session]time.Time{}
@@ -252,6 +255,27 @@ func (s *step) blocking(b *telemetry.Batch) []reading {
 	}
 	sort.SliceStable(out, func(i, j int) bool { return out[i].high > out[j].high })
 	return out[:min(len(out), maxRoots)]
+}
+
+// wholeLooks leaves out a look at the locks that a collector before 0.13 cut in the
+// middle at its limit: a waiter whose own blockers are missing looks like a root.
+func wholeLooks(b *telemetry.Batch) *telemetry.Batch {
+	if b.Coverage.DroppedItems == 0 || len(b.Blocking) < collectorEdges {
+		return b
+	}
+	last := b.Blocking[0].At
+	for _, e := range b.Blocking {
+		if e.At.After(last) {
+			last = e.At
+		}
+	}
+	whole := slices.DeleteFunc(slices.Clone(b.Blocking), func(e telemetry.BlockEdge) bool { return e.At.Equal(last) })
+	if len(whole) == 0 {
+		return b
+	}
+	c := *b
+	c.Blocking = whole
+	return &c
 }
 
 // chainEdges flattens a tree, the longest wait first.

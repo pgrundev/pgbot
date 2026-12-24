@@ -18,6 +18,14 @@ separately by `model.SchemaVersion` (currently 1.8.0).
   while it blocked somebody.
 - A statement that does not wait for locks is judged also while others do.
 
+### Fixed: a long lock queue has one root
+- Sessions that queue for one row wait for the holder and for everybody ahead, so the pairs grow
+  with the square of the queue. `monitor run` stopped at its limit in the middle of a look, and a
+  waiter whose blockers were cut off was reported as a second root blocker (from about 45 clients
+  in a minute, or 63 in one look). A look is now kept with every waiter and every root, or left
+  out whole and counted as dropped. Batches from older collectors are judged without the look
+  that was cut.
+
 ### Changed: waiting for a block is I/O
 - When several sessions need the same block, one reads it and the others wait. PostgreSQL
   reports them as `IPC:BufferIO` (`BufferIo` from 17 on), and pgbot counted them as neither

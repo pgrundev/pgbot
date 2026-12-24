@@ -18,7 +18,7 @@ import (
 	"github.com/pgrundev/pgbot/internal/sampler"
 )
 
-// One forgotten transaction and 50 clients on a real server: one message, which ends
+// One forgotten transaction and 70 clients on a real server: one message, which ends
 // up naming the transaction. The limits are short so that it does not take minutes.
 func TestIntegration_forgottenTransactionIsOneProblem(t *testing.T) {
 	dsn := os.Getenv("PGBOT_TEST_SUPERUSER_DSN")
@@ -46,7 +46,7 @@ func TestIntegration_forgottenTransactionIsOneProblem(t *testing.T) {
 	}
 	run(`DROP TABLE IF EXISTS pgbot_link_test`, `CREATE TABLE pgbot_link_test(id int PRIMARY KEY, n int)`, `INSERT INTO pgbot_link_test VALUES (1, 0)`)
 	run(`BEGIN`, `UPDATE pgbot_link_test SET n = 1`)
-	const clients = 50
+	const clients = 70 // 2,485 pairs in each look, more than the collector takes
 	done := make(chan error, clients)
 	for range clients {
 		c := open()
@@ -115,7 +115,7 @@ func TestIntegration_forgottenTransactionIsOneProblem(t *testing.T) {
 			opened++
 		}
 	}
-	if opened != 1 {
+	if opened != 1 || !strings.Contains(strings.Join(log, "\n"), "70 sessions blocked by backend ") {
 		t.Errorf("%d messages were opened:\n%s", opened, strings.Join(log, "\n"))
 	}
 	run(`DROP TABLE pgbot_link_test`)

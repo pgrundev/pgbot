@@ -43,6 +43,7 @@ const (
 
 	maxSessions = 100
 	maxEdges    = 5000
+	lookEdges   = 150 // of one look; a batch of the live mode has 30 looks
 	maxLogs     = 5000
 	maxPlans    = 50
 )

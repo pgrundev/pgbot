@@ -274,10 +274,15 @@ func (s *Sampler) blocking(rows []blockingRow, at time.Time) {
 	waiters := map[int]bool{}
 	for _, r := range rows {
 		waiters[r.WaiterPID] = true
-		if len(s.edges) >= maxEdges {
-			s.cover.DroppedItems++
-			continue
-		}
+	}
+	if len(rows) > lookEdges {
+		rows = blockingTree(rows)
+	}
+	if len(s.edges)+len(rows) > maxEdges { // half a look would show waiters as root blockers
+		s.cover.DroppedItems += int64(len(rows))
+		rows = nil
+	}
+	for _, r := range rows {
 		e := telemetry.BlockEdge{At: r.At, WaiterPID: r.WaiterPID, WaiterBackendStart: r.WaiterStart, BlockerPID: r.BlockerPID,
 			ForeignBlocker: r.Foreign, WaitSeconds: r.WaitS, LockType: r.LockType}
 		if r.BlockerStart != nil {
@@ -299,6 +304,44 @@ func (s *Sampler) blocking(rows []blockingRow, at time.Time) {
 		}
 	}
 	s.peak("pg_blocked_sessions", at, float64(len(waiters)))
+}
+
+// blockingTree leaves out the pairs that say nothing new: every waiter stays, with a
+// shortest way to each root blocker it waits for.
+func blockingTree(rows []blockingRow) []blockingRow {
+	behind := map[int][]int{} // blocker → rows
+	waits := map[int]bool{}
+	for i, r := range rows {
+		behind[r.BlockerPID] = append(behind[r.BlockerPID], i)
+		waits[r.WaiterPID] = true
+	}
+	keep, reached := make([]bool, len(rows)), map[int]bool{}
+	for _, r := range rows {
+		root := r.BlockerPID
+		if waits[root] || behind[root] == nil {
+			continue
+		}
+		seen := map[int]bool{root: true}
+		for queue := []int{root}; len(queue) > 0; queue = queue[1:] {
+			for _, i := range behind[queue[0]] {
+				if w := rows[i].WaiterPID; !seen[w] {
+					seen[w], reached[w], keep[i] = true, true, true
+					queue = append(queue, w)
+				}
+			}
+		}
+		behind[root] = nil // done
+	}
+	var out []blockingRow
+	for i, r := range rows {
+		if !keep[i] && !reached[r.WaiterPID] { // a circle has no root: one blocker each shows it
+			keep[i], reached[r.WaiterPID] = true, true
+		}
+		if keep[i] {
+			out = append(out, r)
+		}
+	}
+	return out
 }
 
 func deref(f *float64) float64 {
