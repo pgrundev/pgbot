@@ -322,17 +322,23 @@ func (b *builder) check() error {
 
 func (b *builder) subject() {
 	s, o, i := &b.out.Subject, &b.out.Observed, &b.out.Inferred
+	known := func(confidence float64) *float64 {
+		if confidence == 0 { // left out
+			return nil
+		}
+		return &confidence
+	}
 	switch f, a, in := b.in.Finding, b.in.Advice, b.in.Incident; {
 	case f != nil:
 		*s = Subject{Type: "finding", ID: f.ID, Object: clean(f.Object), Title: clean(f.Title), Severity: clean(f.Severity), NextStep: clean(f.Remediation)}
-		o.Facts, i.Summary, i.Confidence = b.lines("the evidence", f.Evidence), clean(f.Detail), &f.Confidence
+		o.Facts, i.Summary, i.Confidence = b.lines("the evidence", f.Evidence), clean(f.Detail), known(f.Confidence)
 		if id, ok := strings.CutPrefix(f.Object, "q:"); ok {
 			b.name(true, id)
 		}
 		b.tables(append([]string{f.Object}, f.Objects...)...)
 	case a != nil:
 		*s = Subject{Type: "advice", ID: clean(a.ID), Object: clean(a.Object), Title: clean(a.Title), Severity: clean(a.Severity), NextStep: clean(a.Action)}
-		i.Confidence = &a.Confidence
+		i.Confidence = known(a.Confidence)
 		for _, e := range a.Evidence {
 			o.Facts = append(o.Facts, fact(e))
 		}
@@ -435,7 +441,7 @@ func (b *builder) incident() {
 		}
 		i.Causes = append(i.Causes, Cause{Kind: clean(l.Kind), Key: clean(l.Key), Title: title, Rule: clean(l.Rule), Since: l.Since, Confidence: clean(l.Confidence),
 			For: b.lines("the evidence for the cause", l.For), Against: b.lines("the evidence against the cause", l.Against), Alternatives: b.lines("the other explanations", l.Alternatives)})
-		if l.Episode == 0 { // a change of the database, not an incident
+		if l.ToChange() {
 			b.tables(l.Key)
 		} else if x == nil {
 			b.unknown("what was observed of the cause, %s: its incident was not given", title)

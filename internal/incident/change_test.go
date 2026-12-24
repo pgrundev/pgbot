@@ -141,7 +141,7 @@ func TestALockGoesBeforeAChange(t *testing.T) {
 	if in.role() != RoleCause {
 		t.Error("it explains another incident: " + in.role())
 	}
-	in.Links = []Link{{Relation: CausedBy, Ref: Ref{Kind: Blocking, Episode: 1}}}
+	in.Links = []Link{{Relation: CausedBy, Ref: Ref{Kind: Blocking}}} // an episode that was left out does not make it a change
 	if in.role() != RoleSymptom || in.changeOf() != nil {
 		t.Error(in.role())
 	}

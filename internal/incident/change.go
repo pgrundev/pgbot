@@ -46,11 +46,14 @@ func (s *step) changed(in Input) {
 
 // changeOf is the link to the change that explains an incident; nil when there is none.
 func (in *Incident) changeOf() *Link {
-	if l := in.cause(); l != nil && l.Episode == 0 {
+	if l := in.cause(); l != nil && l.ToChange() {
 		return l
 	}
 	return nil
 }
+
+// ToChange reports whether the link names a change of the database, not an incident.
+func (l Link) ToChange() bool { return strings.HasPrefix(l.Kind, "schema.") }
 
 // indexCause: the statement got slower when an index was dropped. That needs the right
 // time, and a plan that used the index or, with less confidence, a statement that names

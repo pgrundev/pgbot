@@ -676,7 +676,7 @@ func (s scenario) check(t *testing.T) {
 	for _, in := range r.State.Incidents {
 		got = append(got, "role:"+in.Kind+":"+in.Role)
 		for _, l := range in.Links {
-			if l.Episode == 0 {
+			if l.ToChange() {
 				got = append(got, "change:"+l.Kind+":"+l.Key+":"+l.Confidence)
 			}
 		}

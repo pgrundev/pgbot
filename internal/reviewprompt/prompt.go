@@ -156,7 +156,7 @@ func proposed(w *writer, sql string) {
 // ForAdvice writes the brief for one recommendation.
 func ForAdvice(a advice.Advice, x Context) string {
 	w := &writer{}
-	head(w, a.Title, fmt.Sprintf("PGBot recommendation %s, rule %s, severity %s, confidence %.0f%%.", text(a.ID), text(a.Rule), text(a.Severity), a.Confidence*100), x)
+	head(w, a.Title, fmt.Sprintf("PGBot recommendation %s, rule %s, severity %s, confidence %s.", text(a.ID), text(a.Rule), text(a.Severity), sure(a.Confidence)), x)
 
 	basis := map[string]string{
 		advice.BasisWorkload: "Basis: collected statistics only. The planner has not confirmed it.",
@@ -256,7 +256,7 @@ func evidence(e advice.Evidence, text func(string) string) string {
 // page for what to check and what PGBot cannot see.
 func ForFinding(f model.Finding, x Context) string {
 	w := &writer{}
-	head(w, f.Title, fmt.Sprintf("PGBot finding %s, severity %s, confidence %.0f%%.", text(f.ID), text(f.Severity), f.Confidence*100), x)
+	head(w, f.Title, fmt.Sprintf("PGBot finding %s, severity %s, confidence %s.", text(f.ID), text(f.Severity), sure(f.Confidence)), x)
 	w.section("Evidence", append([]string{text(f.Detail)}, texts(f.Evidence)...)...)
 	x.known(w)
 	if f.Fix != nil {
@@ -293,4 +293,13 @@ func pageSection(page, title string) string {
 	}
 	body, _, _ := strings.Cut(rest, "\n## ")
 	return strings.TrimSpace(body)
+}
+
+// sure writes a confidence. No finding is given with none, so 0 means that the sender
+// left it out.
+func sure(confidence float64) string {
+	if confidence == 0 {
+		return "not known"
+	}
+	return fmt.Sprintf("%.0f%%", confidence*100)
 }
