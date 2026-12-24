@@ -8,7 +8,7 @@ set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1
 D=${DOCKER:-docker} PORT=${PORT:-25800} OUT=$(mktemp -d) L="--label pgbot.topology=$$"
 chmod 755 "$OUT"
-topology='TestIntegration_(physicalStandby|poolerSessionsAreLeftUntouched|detectPgDog|subscriptionErrors|advise|advisorTargets|olderConsumers|planningRuns|sqlExplainRuns|collation|placeholdersPlan|analyzeParity|blindRole|foreignKeyAdvice|indexAdvisorOn|vacuumAdvisor|docVerify|jitIs)'
+topology='TestIntegration_(physicalStandby|poolerSessionsAreLeftUntouched|detectPgDog|subscriptionErrors|advise|advisorTargets|olderConsumers|planningRuns|sqlExplainRuns|collation|placeholdersPlan|analyzeParity|blindRole|foreignKeyAdvice|indexAdvisorOn|vacuumAdvisor|docVerify|jitIs|failedArchiving)'
 [ -n "${QUICKSTART:-}" ] && topology="$topology|TestIntegration_quickstart" && export PGBOT_TEST_QUICKSTART=1
 
 one() {
@@ -18,7 +18,7 @@ one() {
   ready() { for _ in $(seq 90); do psql -qXAt "$1" -c 'SELECT 1' >/dev/null 2>&1 && return; sleep 1; done; echo "PostgreSQL $v: $2 did not start"; return 1; }
   printf 'FROM postgres:%s\nRUN apt-get update -qq && apt-get install -yqq --no-install-recommends postgresql-%s-hypopg >/dev/null && rm -rf /var/lib/apt/lists/*\n' "$v" "$v" | $D build -q -t "pgbot-topology:$v" - >/dev/null || return 1
   $D network create $L "$n" >/dev/null
-  local flags="-c shared_preload_libraries=pg_stat_statements -c wal_level=logical -c max_connections=200 -c max_replication_slots=20 -c max_wal_senders=20"
+  local flags="-c shared_preload_libraries=pg_stat_statements -c wal_level=logical -c archive_mode=on -c max_connections=200 -c max_replication_slots=20 -c max_wal_senders=20"
   run() { $D run -d --rm --network "$n" $L "$@" >/dev/null; }
   run --name "$n" --memory 1g -e POSTGRES_PASSWORD=pw -p 127.0.0.1:$p:5432 "pgbot-topology:$v" $flags
   ready "$a" "the server" && sleep 2 && ready "$a" "the server" || rc=1
