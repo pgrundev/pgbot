@@ -107,6 +107,9 @@ func TestIntegration_forgottenTransactionIsOneProblem(t *testing.T) {
 		}
 	}
 	if roles[incident.IdleInTx] != incident.RoleCause || roles[incident.Blocking] != incident.RoleSymptom || roles[incident.Saturation] != incident.RoleSymptom || len(messages) != 1 {
+		for _, in := range r.Incidents {
+			t.Logf("%s opened %s: %s", in.Kind, in.OpenedAt.Format(time.RFC3339Nano), in.Links)
+		}
 		t.Errorf("roles %v, %d messages\n%s", roles, len(messages), strings.Join(log, "\n"))
 	}
 	opened := 0

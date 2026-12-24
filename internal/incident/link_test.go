@@ -428,3 +428,20 @@ func TestACauseTwoLinksAwayJoinsTheMessage(t *testing.T) {
 		}
 	}
 }
+
+// On a busy server the last look at the locks can run into its time limit. The waiters
+// of the looks before it were seen all the same; that nobody waits was not.
+func TestALookAtTheLocksThatFailed(t *testing.T) {
+	failed := func(b *telemetry.Batch) {
+		b.Collectors = []telemetry.CollectorStatus{{Name: "activity", Status: telemetry.StatusError, Reason: "lock graph: statement timeout"}}
+	}
+	s := play(t)
+	s.send(forgotten(50, 50), failed)
+	s.tells("seen before the failure", "new sustained_blocking +connection_saturation")
+	s.send(forgotten(50, 330), failed)
+	s.tells("the cause as well", "escalated long_idle_transaction +sustained_blocking +connection_saturation +long_transaction (cause found)")
+	s.send(connected(90), failed)
+	if in := s.incident(Blocking); !in.Active || in.cause() == nil || in.cause().UnexplainedSeconds != 0 {
+		t.Errorf("nobody was seen waiting, and nobody looked: %+v", in)
+	}
+}

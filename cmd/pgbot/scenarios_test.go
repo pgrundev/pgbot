@@ -274,6 +274,11 @@ func incidentScenarios() (out []scenario) {
 		step{"sustained_blocking_unobserved", "Sessions could not be read: the blocking is neither over nor worse.", []string{"sustained_blocking:warn:open"}, unknown},
 		step{"sustained_blocking_escalates", "The same sessions wait for more than five minutes.", []string{"sustained_blocking:critical:open"}, blocked(330)},
 		step{"sustained_blocking_ends", "Sessions were read, and none waits.", []string{"sustained_blocking:critical:resolved"}, nil})
+	partly := followed(
+		step{"blocking_seen_before_a_failed_look", "Two sessions were seen waiting for 45 seconds; the last look at the locks ran into its time limit. What was seen counts.", []string{"sustained_blocking:warn:open"}, func(b *telemetry.Batch) {
+			blocked(45)(b)
+			b.Collectors = []telemetry.CollectorStatus{{Name: "activity", Status: telemetry.StatusError, Reason: "lock graph: statement timeout"}}
+		}})
 	// One transaction holds a row that 160 clients want.
 	forgotten := func(age float64) func(*telemetry.Batch) {
 		return func(b *telemetry.Batch) {
@@ -352,7 +357,7 @@ func incidentScenarios() (out []scenario) {
 	replica := []scenario{evaluation("replica_disconnected", "Two replicas were connected for hours, and for five minutes only one is.", "incidents", incident.Input{Now: b.SentAt, Batch: b,
 		State: &incident.State{LastEnd: &scenarioTime, ObservedSeconds: 7200, Baselines: []incident.Baseline{{Key: "replicas", Calls: 2, At: &scenarioTime}}}}, []string{"replica_disconnected:warn:open"}, true)}
 	nothing := followed(step{"no_evidence", "Nothing could be measured: no incident opens, and nothing is called healthy.", nil, unknown})
-	return slices.Concat(outage, blocking, transaction, unrelated, connections, lag, full, slot, archiving, finding, uncovered, replica, lostIndex(), nothing)
+	return slices.Concat(outage, blocking, partly, transaction, unrelated, connections, lag, full, slot, archiving, finding, uncovered, replica, lostIndex(), nothing)
 }
 
 // lostIndex is a statement that took 2 ms per call for an hour and takes 45 ms since its

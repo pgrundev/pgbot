@@ -200,7 +200,7 @@ func (f *facts) together(c *blockedBy) (n int, known bool) {
 		}
 		most = max(most, waiting)
 	}
-	if !known && f.cut { // later looks were left out for their size
+	if !known && (f.cut || !f.watched) { // later looks were left out for their size, or failed
 		return most, float64(most) <= f.used
 	}
 	return n, true
@@ -329,6 +329,17 @@ func (s *step) lead(in *Incident) *Incident {
 }
 
 func (s *step) explain(in *Incident) (verdict, Link) {
+	v, l := s.causeOf(in)
+	if v == no && !s.facts.watched {
+		switch in.Kind {
+		case Blocking, LongTx, Saturation, SlowQuery, QueryRegression: // what was not seen may be there
+			return unknown, l
+		}
+	}
+	return v, l
+}
+
+func (s *step) causeOf(in *Incident) (verdict, Link) {
 	switch in.Kind {
 	case Blocking:
 		return s.blockingCause(in)
@@ -371,7 +382,7 @@ func because(cause *Incident, rule, confidence string) Link {
 func (s *step) blockingCause(in *Incident) (verdict, Link) {
 	f := s.facts
 	i := slices.IndexFunc(f.chains, func(c *blockedBy) bool { return c.id == in.id() })
-	if !f.watched || i < 0 {
+	if i < 0 {
 		return unknown, Link{}
 	}
 	c := f.chains[i]
@@ -403,7 +414,7 @@ func (s *step) blockingCause(in *Incident) (verdict, Link) {
 // transactionCause: the oldest transaction is old because it waits for a lock.
 func (s *step) transactionCause() (verdict, Link) {
 	f := s.facts
-	if !f.watched || len(f.open) == 0 {
+	if len(f.open) == 0 {
 		return unknown, Link{}
 	}
 	x := f.open[0]
@@ -445,7 +456,7 @@ func (s *step) lockCause(in *Incident) (verdict, Link) {
 	f := s.facts
 	query, _, _ := strings.Cut(in.Key, "/")
 	total, locked := f.load[query], f.lock[query]
-	if !f.watched || total <= 0 {
+	if total <= 0 {
 		return unknown, Link{}
 	}
 	var most *blockedBy

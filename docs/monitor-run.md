@@ -75,7 +75,8 @@ their evidence.
   (high confidence), or at least the statement names the table (medium). It takes the inspection
   that sees the change, so the cause can come later than the incident; then it is told as
   `explained`. With `--no-store` or `--no-inspect` nobody sees such changes.
-- A streak counts observed time only. A gap or missing data neither opens nor ends anything.
+- A streak counts observed time only. A gap or missing data neither opens nor ends anything. Sessions that were seen
+  waiting count, also when a later look at the locks ran into its time limit.
 - Between the warning value and the recovery value nothing changes, so a value that wavers
   does not open an incident twice. One that returns within a day is a new episode.
 - "Usual" is learned from calm intervals, for each query and for WAL. The first half hour opens

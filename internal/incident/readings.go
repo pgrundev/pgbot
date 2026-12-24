@@ -94,11 +94,12 @@ func (s *step) readings(b *telemetry.Batch) []reading {
 		out = append(out, one(SourceDown, "", 0, nil))
 	}
 	out = append(out, connections(b)...)
-	blocked := false
+	// Whoever was seen waiting did wait, also if a later look failed: on a busy server
+	// the locks take long to read. Only that nobody waits takes a batch that looked.
+	chains := s.blocking(b)
+	blocked := len(chains) > 0
+	out = append(out, chains...)
 	if watched(b) {
-		chains := s.blocking(b)
-		blocked = len(chains) > 0
-		out = append(out, chains...)
 		for _, k := range s.known(Blocking) { // a root not seen by a batch that looked blocks nobody
 			if !slices.ContainsFunc(chains, func(r reading) bool { return r.id == k }) {
 				out = append(out, reading{id: k})
