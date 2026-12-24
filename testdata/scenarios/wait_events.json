@@ -1,0 +1,147 @@
+{
+ "name": "wait_events",
+ "summary": "What sessions wait for, by the names of different versions. A type stands in for an event without an entry, and an unknown name is said to be unknown.",
+ "request": {
+  "evaluate_schema_version": "1.0.0",
+  "id": "wait_events",
+  "kind": "wait_events",
+  "input": {
+   "events": [
+    {
+     "type": "IO",
+     "event": "DataFileRead"
+    },
+    {
+     "type": "IO",
+     "event": "WALSync"
+    },
+    {
+     "type": "IO",
+     "event": "WalSync"
+    },
+    {
+     "type": "IPC",
+     "event": "BufferIo"
+    },
+    {
+     "type": "Lock",
+     "event": "transactionid"
+    },
+    {
+     "type": "LWLock",
+     "event": "LockManager"
+    },
+    {
+     "type": "Client",
+     "event": "ClientRead"
+    },
+    {
+     "type": "IO",
+     "event": "SlruRead"
+    },
+    {
+     "type": "Activity",
+     "event": "AutovacuumMain"
+    },
+    {
+     "type": ""
+    },
+    {
+     "type": "Quantum",
+     "event": "Foam"
+    }
+   ]
+  }
+ },
+ "result": {
+  "events": [
+   {
+    "type": "IO",
+    "event": "DataFileRead",
+    "class": "IO",
+    "matched": "event",
+    "meaning": "The session reads a block of a table or an index that is not in shared_buffers. It can come from the cache of the operating system or from storage.",
+    "next_step": "Find the statements that read the most blocks and look at their plans: an index, or fewer rows, saves reads. If the plans are good, compare shared_buffers and the storage with the size of the data in use."
+   },
+   {
+    "type": "IO",
+    "event": "WALSync",
+    "class": "IO",
+    "matched": "event",
+    "meaning": "The session waits until WAL is safely on storage.",
+    "next_step": "Every commit waits for this. Group small transactions, and measure how long the storage takes to sync. synchronous_commit = off is faster but can lose the last commits in a crash."
+   },
+   {
+    "type": "IO",
+    "event": "WalSync",
+    "class": "IO",
+    "matched": "event",
+    "meaning": "The session waits until WAL is safely on storage.",
+    "next_step": "Every commit waits for this. Group small transactions, and measure how long the storage takes to sync. synchronous_commit = off is faster but can lose the last commits in a crash."
+   },
+   {
+    "type": "IPC",
+    "event": "BufferIo",
+    "class": "IO",
+    "matched": "event",
+    "meaning": "The session needs a block that another session is reading or writing at this moment.",
+    "next_step": "This is storage time, seen by several sessions at once. Find the statements that read the most blocks and look at their plans: an index, or fewer rows, saves reads. If the plans are good, compare shared_buffers and the storage with the size of the data in use."
+   },
+   {
+    "type": "Lock",
+    "event": "transactionid",
+    "class": "Lock",
+    "matched": "event",
+    "meaning": "The session wants to change a row that another open transaction has changed.",
+    "next_step": "Find the session that holds the lock and what it is doing. If it is idle in a transaction, the application forgot to commit or roll back."
+   },
+   {
+    "type": "LWLock",
+    "event": "LockManager",
+    "class": "LWLock",
+    "matched": "event",
+    "meaning": "The session waits for the table of locks in shared memory.",
+    "next_step": "Usual causes are many partitions or indexes for each statement and many sessions at once. Prune partitions while planning, use prepared statements, and run fewer sessions at once with a pooler."
+   },
+   {
+    "type": "Client",
+    "event": "ClientRead",
+    "class": "Client",
+    "matched": "event",
+    "meaning": "The server waits for the next command or for data from the application.",
+    "next_step": "In an open transaction this keeps locks: look for the application's work between its statements. Otherwise it is idle."
+   },
+   {
+    "type": "IO",
+    "event": "SlruRead",
+    "class": "IO",
+    "matched": "type",
+    "meaning": "The session waits for storage.",
+    "next_step": "Find the statements behind it and look at how many blocks they read and write."
+   },
+   {
+    "type": "Activity",
+    "event": "AutovacuumMain",
+    "class": "Activity",
+    "matched": "type",
+    "meaning": "A process of the server waits for work.",
+    "idle": true
+   },
+   {
+    "type": "",
+    "class": "",
+    "matched": "type",
+    "meaning": "The session was active and reported no wait. It may be using the CPU or waiting for one: PostgreSQL does not say.",
+    "next_step": "Find the statements with the most time without a wait. More such sessions than the server has CPUs suggests that CPU is short; only the operating system can confirm it."
+   },
+   {
+    "type": "Quantum",
+    "event": "Foam",
+    "class": "Quantum",
+    "matched": "unknown",
+    "meaning": "This pgbot does not know this wait. It may come from a newer PostgreSQL.",
+    "next_step": "Look the name up in pg_wait_events (PostgreSQL 17 and later) or in the documentation of your version."
+   }
+  ]
+ }
+}

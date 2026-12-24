@@ -43,6 +43,7 @@ request got a result.
 | `verify_request` | the request document that asks a runner to test a recommendation |
 | `history` | a past period from the rows a store kept: coverage, gaps, load, waits, statements, blocking, plans, metric series |
 | `fix_outcome` | whether an applied fix helped in production, from the rows before and after it: verdict, reasons and what else changed |
+| `wait_events` | what a wait event of `pg_stat_activity` means and what to look at next; `matched` says whether the event, only its type, or nothing is known, and `idle` that the process waits for work |
 | `query_windows` | which two periods of a kept history to compare statements over, then, from their rows, the `query_windows` of an `analysis` |
 
 `pgbot evaluate --describe` is the complete list for the version you have.

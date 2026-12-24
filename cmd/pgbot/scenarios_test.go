@@ -24,6 +24,7 @@ import (
 	"github.com/pgrundev/pgbot/internal/telemetry"
 	"github.com/pgrundev/pgbot/internal/timeline"
 	"github.com/pgrundev/pgbot/internal/verdict"
+	"github.com/pgrundev/pgbot/internal/waitevent"
 )
 
 // The scenarios in testdata/scenarios are the shared examples of what PGBot
@@ -353,7 +354,16 @@ func incidentScenarios() (out []scenario) {
 }
 
 func scenarios() []scenario {
-	return slices.Concat(baseScenarios(), incidentScenarios(), fixScenarios())
+	return slices.Concat(baseScenarios(), incidentScenarios(), fixScenarios(), waitScenarios())
+}
+
+func waitScenarios() []scenario {
+	e := func(typ, event string) waitevent.Event { return waitevent.Event{Type: typ, Event: event} }
+	return []scenario{evaluation("wait_events", "What sessions wait for, by the names of different versions. A type stands in for an event without an entry, and an unknown name is said to be unknown.",
+		"wait_events", waitevent.Request{Events: []waitevent.Event{e("IO", "DataFileRead"), e("IO", "WALSync"), e("IO", "WalSync"), e("IPC", "BufferIo"), e("Lock", "transactionid"),
+			e("LWLock", "LockManager"), e("Client", "ClientRead"), e("IO", "SlruRead"), e("Activity", "AutovacuumMain"), e("", ""), e("Quantum", "Foam")}},
+		[]string{"DataFileRead:IO:event", "WALSync:IO:event", "WalSync:IO:event", "BufferIo:IO:event", "transactionid:Lock:event", "LockManager:LWLock:event", "ClientRead:Client:event",
+			"SlruRead:IO:type", "AutovacuumMain:Activity:type", "::type", "Foam:Quantum:unknown"}, false)}
 }
 
 func baseScenarios() []scenario {
@@ -606,6 +616,7 @@ func (s scenario) check(t *testing.T) {
 		State                incident.State
 		Notices              []incident.Notice
 		Windows              *analysis.WindowPair `json:"query_windows"`
+		Events               []waitevent.Explanation
 	}
 	if err := json.Unmarshal(s.Result, &r); err != nil {
 		t.Fatal(err)
@@ -613,6 +624,9 @@ func (s scenario) check(t *testing.T) {
 	var got []string
 	for _, f := range r.Findings {
 		got = append(got, f.ID+":"+f.Severity)
+	}
+	for _, e := range r.Events {
+		got = append(got, e.Event.Event+":"+e.Class+":"+e.Matched)
 	}
 	for _, a := range r.Advice {
 		got = append(got, "advice:"+a.Rule)

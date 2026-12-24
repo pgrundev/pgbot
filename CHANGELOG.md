@@ -35,6 +35,11 @@ separately by `model.SchemaVersion` (currently 1.8.0).
   returns is `reopened`. A proposed index or setting is marked applied when an inspection sees it.
 - `evaluate` answers the same question for other stores: the kind `fix_outcome`.
 
+### Added: what a wait event means
+- `evaluate` kind `wait_events`: a sentence on what the session waits for and what to look at next,
+  for the common events of PostgreSQL 14 to 19. Others are explained by their type, and a name
+  pgbot does not know is said to be unknown.
+
 ### Changed: waiting for a block is I/O
 - When several sessions need the same block, one reads it and the others wait. PostgreSQL
   reports them as `IPC:BufferIO` (`BufferIo` from 17 on), and pgbot counted them as neither

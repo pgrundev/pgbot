@@ -106,7 +106,7 @@ Served by `pgbot mcp`.
 | `workbook` | Optimization workbooks in the local store |
 | `evaluate` | Judge evidence you already have, by the same rules as every other PGBot interface: the answer of `pgbot evaluate` |
 
-## Kinds of evaluation (9)
+## Kinds of evaluation (10)
 
 Asked with `pgbot evaluate` or the MCP tool of that name; see [evaluate.md](evaluate.md).
 
@@ -121,6 +121,7 @@ Asked with `pgbot evaluate` or the MCP tool of that name; see [evaluate.md](eval
 | `verify` | 1.0.0 | verdict and performance outcome of one tested change, from a runner's recorded timings and checks |
 | `verify_plan` | 1.0.0 | policy and sample sizes of a test, to be fixed before anything is measured |
 | `verify_request` | 1.0.0 | request document that asks a runner to test a recommendation, with its digest |
+| `wait_events` | 1.0.0 | what sessions wait for and what to look at next, for the wait events of pg_stat_activity |
 
 ## Findings (70)
 
