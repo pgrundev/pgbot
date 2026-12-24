@@ -15,6 +15,7 @@ import (
 	"github.com/pgrundev/pgbot/internal/evaluate"
 	"github.com/pgrundev/pgbot/internal/history"
 	"github.com/pgrundev/pgbot/internal/incident"
+	"github.com/pgrundev/pgbot/internal/model"
 	"github.com/pgrundev/pgbot/internal/sampler"
 	"github.com/pgrundev/pgbot/internal/telemetry"
 	"github.com/pgrundev/pgbot/internal/watch"
@@ -89,6 +90,22 @@ func recordBatches() (out []*telemetry.Batch) {
 		b.Queries = []telemetry.QueryDelta{{QueryID: "1001", TopLevel: true, Calls: 500, TotalMS: 500 * slow, Rows: 500}, {QueryID: "1002", TopLevel: true, Calls: calls, TotalMS: float64(calls), Rows: calls}}
 		v["pg_statement_calls"] = float64(500 + calls)
 		b.Metrics = measured(b, v)
+		labelled(b, "host_fs_total", "fs", "data", 100<<30)
+		free := 40.0
+		if in(33, 36) {
+			free = 3
+		}
+		labelled(b, "host_fs_available", "fs", "data", free*(1<<30))
+		switch i { // inspections; between them nothing is known about findings
+		case 10, 91:
+			inspection(nil)(b)
+		case 32, 38:
+			inspection(damaged)(b)
+		case 48:
+			inspection(func(c *model.Context) { damaged(c); unarchived(c) })(b)
+		case 58:
+			inspection(func(c *model.Context) { c.Checksums = nil })(b)
+		}
 		out = append(out, b)
 		if i == 30 { // an old batch, sent again: nobody is connected in it
 			late := *out[7]
@@ -139,6 +156,13 @@ func TestIncidentsAreTheSameInHistoryAndEvaluate(t *testing.T) {
 			t.Fatal(err)
 		}
 		in := map[string]any{"now": b.SentAt, "batch": json.RawMessage(line)}
+		if b.Snapshot != nil {
+			var c struct{ Findings json.RawMessage }
+			if err := json.Unmarshal(b.Snapshot, &c); err != nil {
+				t.Fatal(err)
+			}
+			in["findings"], in["follow_findings"] = c.Findings, true
+		}
 		if state != nil {
 			in["state"] = state
 		}

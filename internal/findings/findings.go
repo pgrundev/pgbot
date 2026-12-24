@@ -7,6 +7,7 @@ package findings
 import (
 	"fmt"
 	"math"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -74,13 +75,6 @@ const (
 
 	// Query slowdown vs the baseline (the "what changed" finding).
 	querySlowdownMinMs = 10.0 // the new mean must be ≥ 10ms, so micro-queries aren't noise
-
-	// Replication-slot WAL retention. An inactive slot pins WAL from its restart
-	// point; the retained log grows until the consumer reconnects or the slot is
-	// dropped — a classic way to fill the data disk. Small brief-reconnect gaps
-	// aren't worth flagging, so warn only once retention is material.
-	slotRetainWarnBytes int64 = 512 << 20 // 512 MiB retained by an inactive slot
-	slotRetainCritBytes int64 = 8 << 30   // 8 GiB → serious disk-fill risk
 
 	// Config-tuning thresholds (the `pgbot tune` findings).
 	tuneForcedCheckpointFrac = 0.30 // >30% of checkpoints forced by WAL → max_wal_size too small
@@ -1547,6 +1541,14 @@ func horizonRemediation(source string) string {
 	}
 }
 
+// standbysRead reports whether the list of standbys is one: an empty list that
+// nobody could read does not mean that no standby is connected.
+func standbysRead(c *model.Context) bool {
+	r := c.Replication
+	return r != nil && r.Exactness != model.ExactnessUnavailable &&
+		!slices.ContainsFunc(r.Unavailable, func(s string) bool { return strings.HasPrefix(s, "standby positions") })
+}
+
 // failoverReadiness answers "if I promote right now, what do I lose, and will
 // writes hang?" — sync-standby consistency, time-based replay lag, a vanished
 // standby, and standby recovery conflicts.
@@ -1554,13 +1556,11 @@ func failoverReadiness(c *model.Context, add func(model.Finding), tun Tunables) 
 	// sync_rep_degraded — the important one. Not visible in any latency graph.
 	sc := settingParam(c, "synchronous_commit")
 	required := requiredSyncStandbys(settingParam(c, "synchronous_standby_names"))
-	if required > 0 && (sc == "on" || sc == "remote_write" || sc == "remote_apply") {
+	if required > 0 && (sc == "on" || sc == "remote_write" || sc == "remote_apply") && standbysRead(c) {
 		got := 0
-		if c.Replication != nil {
-			for _, r := range c.Replication.Replicas {
-				if r.SyncState == "sync" || r.SyncState == "quorum" {
-					got++
-				}
+		for _, r := range c.Replication.Replicas {
+			if r.SyncState == "sync" || r.SyncState == "quorum" {
+				got++
 			}
 		}
 		if got < required {
@@ -2110,7 +2110,7 @@ func replicationSlotRisk(c *model.Context, add func(model.Finding)) {
 		// unreserved: PostgreSQL may remove WAL this slot needs at the next checkpoint,
 		// however little it is.
 		losing := s.WALStatus == "unreserved"
-		if !lost && !losing && s.RetainedBytes < slotRetainWarnBytes {
+		if !lost && !losing && s.RetainedBytes < SlotRetainWarnBytes {
 			continue
 		}
 		sev := model.SeverityWarn
@@ -2125,7 +2125,7 @@ func replicationSlotRisk(c *model.Context, add func(model.Finding)) {
 			sev = model.SeverityCritical
 			score = 88
 			note = "inactive, and past max_slot_wal_keep_size: the next checkpoint can remove WAL its consumer still needs"
-		case s.RetainedBytes >= slotRetainCritBytes:
+		case s.RetainedBytes >= SlotRetainCritBytes:
 			sev = model.SeverityCritical
 			score = 85
 		}
@@ -2390,8 +2390,11 @@ func configSanity(c *model.Context, add func(model.Finding)) {
 }
 
 // cloudProvider reports whether pgbot detected a managed (SSD-backed) platform.
-func cloudProvider(c *model.Context) bool {
-	switch c.Server.Provider {
+func cloudProvider(c *model.Context) bool { return ManagedProvider(c.Server.Provider) }
+
+// ManagedProvider reports whether a detected provider runs the server itself.
+func ManagedProvider(provider string) bool {
+	switch provider {
 	case "rds", "aurora", "cloudsql", "azure", "supabase", "neon":
 		return true
 	}

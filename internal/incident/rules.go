@@ -16,7 +16,7 @@ import (
 )
 
 // SchemaVersion versions the documents of this package.
-const SchemaVersion = "1.0.0"
+const SchemaVersion = "1.1.0"
 
 // Rule kinds.
 const (
@@ -35,6 +35,11 @@ const (
 	Deadlocks       = "deadlocks"
 	ReplicationLag  = "replication_lag"
 	FreezeRisk      = "freeze_risk"
+	DiskSpace       = "low_disk_space"
+	ArchiveFailures = "wal_archiving_failed"
+	SlotWAL         = "slot_retains_wal"
+	ReplicaGone     = "replica_disconnected"
+	CriticalFinding = "critical_finding"
 )
 
 // Units of rule values.
@@ -49,6 +54,9 @@ const (
 	unitRate      = "times usual rate"
 	unitMillis    = "milliseconds"
 	unitDeadlocks = "deadlocks"
+	unitFailures  = "failed attempts"
+	unitReplicas  = "replicas"
+	unitFindings  = "findings"
 )
 
 // Rule is a rule in effect. A value at or above Threshold is a breach, one at or
@@ -124,6 +132,27 @@ var defaults = []Rule{
 	{Kind: FreezeRisk, Title: "Transaction ID age high", Description: "Age of the oldest unfrozen transaction or multixact ID.",
 		NextStep: "Find what holds back vacuum: a long transaction, an unused replication slot, or autovacuum turned off.",
 		Severity: model.SeverityWarn, Unit: unitXIDs, Threshold: findings.XIDAgeWarn, Recover: 9e8, Critical: at(findings.XIDAgeCrit)},
+	// At 100% PostgreSQL cannot write WAL and stops. A share says little about a very
+	// large disk, but what is left there also goes faster.
+	{Kind: DiskSpace, Title: "Disk nearly full", Description: "Used share of the file system with the data directory, and of the one with WAL. Needs host metrics.",
+		NextStep: "Find what grows: WAL kept by a slot or by failing archiving, temporary files, server logs, or tables. Never delete files in pg_wal by hand.",
+		Severity: model.SeverityWarn, Unit: unitRatio, Threshold: 0.90, Recover: 0.87, Critical: at(0.95), ForSeconds: 60, RecoverForSeconds: 60},
+	// One failed attempt may be a blip, so it takes two batches in a row, or an
+	// inspection that saw no success since. PostgreSQL tries again every minute: ten
+	// minutes without a failure are several attempts that worked, or nothing to archive.
+	{Kind: ArchiveFailures, Title: "WAL archiving fails", Description: "Failed attempts to archive a WAL file.",
+		NextStep: "Read the error in the server log and check the target of archive_command: rights, space, network. Until it works, WAL piles up and point-in-time recovery has a hole.",
+		Severity: model.SeverityCritical, Unit: unitFailures, Threshold: 1, ForSeconds: 90, RecoverForSeconds: 600},
+	{Kind: SlotWAL, Title: "Unused slot keeps WAL", Description: "WAL that the furthest-behind inactive replication slot keeps on disk.",
+		NextStep: "Find the consumer of the slot and start it again. Drop the slot only when nothing needs it any more.",
+		Severity: model.SeverityWarn, Unit: unitBytes, Threshold: findings.SlotRetainWarnBytes, Recover: 256 << 20, Critical: at(findings.SlotRetainCritBytes), ForSeconds: 120, RecoverForSeconds: 60},
+	// A replica that restarts or loses its connection is back within minutes.
+	{Kind: ReplicaGone, Title: "Replica disconnected", Description: "Connected replicas fewer than usual. Usual is a number that held for an hour.",
+		NextStep: "Check the replica's host, its log and the network. If it was removed on purpose, this ends by itself after a day.",
+		Severity: model.SeverityWarn, Unit: unitReplicas, Threshold: 1, ForSeconds: 300, RecoverForSeconds: 60, ColdStart: replicaSeconds},
+	{Kind: CriticalFinding, Title: "Critical finding", Description: "A critical finding of the periodic inspection that no other rule covers, one incident for each finding and object.",
+		NextStep: "Read what was found in the evidence; `pgbot explain-finding <id>` says how to check and fix it. It ends with the next inspection that no longer finds it.",
+		Severity: model.SeverityCritical, Unit: unitFindings, Threshold: 1},
 }
 
 func init() {
@@ -222,6 +251,8 @@ func (r Rule) problem() string {
 		return "A threshold against a baseline must be above 1 times."
 	case r.Kind == SignalLoss && r.Threshold < 60:
 		return "Signal loss needs at least 60 seconds."
+	case r.Kind == CriticalFinding && r.Threshold != 1:
+		return "A finding is there or not; this rule has no other threshold than 1."
 	case perQuery(r.Kind) && r.MinCalls < 1:
 		return "At least one call is needed to judge a query."
 	}
@@ -276,6 +307,20 @@ func text(v float64, unit string) string {
 		if v == 1 {
 			return "1 deadlock"
 		}
+	case unitFailures:
+		if v == 1 {
+			return "1 failed attempt"
+		}
+	case unitReplicas:
+		switch v {
+		case 0:
+			return "as many replicas as usual"
+		case 1:
+			return "1 replica fewer than usual"
+		}
+		return fmt.Sprintf("%.0f replicas fewer than usual", v)
+	case unitFindings:
+		return "found by an inspection"
 	}
 	return fmt.Sprintf("%.4g %s", v, unit)
 }

@@ -59,7 +59,8 @@ func (w *Watcher) Write(_ context.Context, e sampler.Envelope) error {
 }
 
 func (w *Watcher) evaluate(b *telemetry.Batch, step *history.IncidentStep) ([]incident.Transition, error) {
-	in := incident.Input{Now: time.Now(), Batch: b, Rules: w.Rules, Findings: findings(b.Snapshot)}
+	in := incident.Input{Now: time.Now(), Batch: b, Rules: w.Rules}
+	in.Findings, in.FollowFindings = findings(b.Snapshot)
 	if step.State != nil {
 		in.State = new(incident.State)
 		if err := json.Unmarshal(step.State, in.State); err != nil {
@@ -108,15 +109,15 @@ func (w *Watcher) evaluate(b *telemetry.Batch, step *history.IncidentStep) ([]in
 	return out.Transitions, nil
 }
 
-// findings are those of the batch's inspection, if it has one that can be read.
-func findings(snapshot json.RawMessage) []incident.Finding {
+// findings are those of the batch's inspection; ok when it has one that can be read.
+func findings(snapshot json.RawMessage) (list []incident.Finding, ok bool) {
 	var c struct {
 		Findings []incident.Finding `json:"findings"`
 	}
 	if json.Unmarshal(snapshot, &c) != nil {
-		return nil
+		return nil, false
 	}
-	return c.Findings
+	return c.Findings, c.Findings != nil
 }
 
 func line(t incident.Transition) string {

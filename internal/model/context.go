@@ -70,7 +70,10 @@ type Context struct {
 	ReplicaIdentity *ReplicaIdentity `json:"replica_identity,omitempty"`
 	// Security is who can read past row level security, and functions that can be misled.
 	Security *Security `json:"security,omitempty"`
-	Deltas   *Deltas   `json:"deltas,omitempty"` // vs baseline; nil on first run
+	// SchemaRead says that the catalog was read, which index_invalid is computed from.
+	// The catalog itself is not in this document.
+	SchemaRead bool    `json:"schema_read,omitempty"`
+	Deltas     *Deltas `json:"deltas,omitempty"` // vs baseline; nil on first run
 	// Set (with Deltas nil) when a stats reset / restart between runs makes any
 	// comparison fiction — e.g. serverless scale-to-zero. See T2.
 	DeltaSuppressedReason string       `json:"delta_suppressed_reason,omitempty"`
@@ -766,6 +769,8 @@ type Sequences struct {
 	// NarrowIdentity is the structural (schema-scoped) half: int2/int4 columns
 	// backed by a sequence, detectable regardless of current value (D3-0).
 	NarrowIdentity []NarrowIdentityColumn `json:"narrow_identity,omitempty"`
+	// NarrowIdentityRead tells an empty list from one that could not be read.
+	NarrowIdentityRead bool `json:"narrow_identity_read,omitempty"`
 }
 
 // NarrowIdentityColumn is a sequence-backed column whose integer type will wrap
@@ -791,11 +796,14 @@ type SequenceUsage struct {
 }
 
 // VacuumHorizon lists what pins the xmin horizon — the reason dead tuples aren't
-// being reclaimed. Holders are ordered oldest-xmin first.
+// being reclaimed. Holders are ordered oldest-xmin first, at most MaxHorizonHolders.
 type VacuumHorizon struct {
 	Section
 	Holders []HorizonHolder `json:"holders,omitempty"`
 }
+
+// MaxHorizonHolders is the LIMIT of the horizon query.
+const MaxHorizonHolders = 10
 
 // HorizonHolder is one thing holding back the vacuum horizon. Source is one of
 // backend | replication_slot | standby_feedback | prepared_xact.
@@ -1024,8 +1032,11 @@ type Finding struct {
 	// For the renderers of this process only.
 	NewNames []string `json:"-"` // the new rows as people read them, one per NewObjects entry
 	RowBytes []int64  `json:"-"` // the size behind each row of Objects, where the text adds them up
-	AllBytes int64    `json:"-"` // that sum, as the text has it
-	NewBytes int64    `json:"-"` // the part of it that is new against the base
+	// RowSeverities are the severities of the rows in Objects where they differ, so that
+	// ignoring the worst row lowers Severity. They stay in the process.
+	RowSeverities []string `json:"-"`
+	AllBytes      int64    `json:"-"` // that sum, as the text has it
+	NewBytes      int64    `json:"-"` // the part of it that is new against the base
 }
 
 // Fix is a statement for review. PGBot never runs it.

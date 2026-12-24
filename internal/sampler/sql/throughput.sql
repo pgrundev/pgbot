@@ -16,7 +16,9 @@ SELECT clock_timestamp()            AS at,
        ck.requested                 AS ckpt_requested,
        coalesce(ar.failed_count, 0) AS archive_failed,
        ar.stats_reset               AS archive_reset,
-       (SELECT count(*)::int FROM pg_stat_replication)      AS replicas,
+       -- A running base backup is no replica, and it is gone when it is done.
+       (SELECT count(*)::int FROM pg_stat_replication
+          WHERE coalesce(application_name, '') <> 'pg_basebackup') AS replicas,
        CASE WHEN pos.standby
             THEN coalesce(pg_wal_lsn_diff(pg_last_wal_receive_lsn(), pg_last_wal_replay_lsn()), 0)
             ELSE (SELECT coalesce(max(pg_wal_lsn_diff(pos.lsn, replay_lsn)), 0) FROM pg_stat_replication)

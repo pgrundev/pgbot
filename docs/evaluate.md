@@ -55,6 +55,21 @@ the last answer. The answer lists `transitions` (`opened`, `recurred`, `escalate
 
 - Send every batch once, in order. An old or repeated one is not evaluated; `skipped` says why.
 - Missing evidence is unknown: it neither opens nor resolves an incident.
+- `findings` are shown beside the evidence of other incidents. To have critical ones open and end
+  incidents of their own (`critical_finding`), and to let an inspection speak for
+  `wal_archiving_failed`, send all of this with the batch that carries the inspection:
+  - `follow_findings: true`;
+  - the inspection itself, unchanged, in `batch.snapshot`: it shows which parts were read;
+  - in `findings`, **every** finding of that inspection, also those that are not critical or are
+    suppressed: `id`, `severity`, `suppressed`, and as in the snapshot `object`, `objects`,
+    `title`, `evidence` and `remediation`. One that is left out counts as gone. Without `object`,
+    findings with the same id become one incident.
+
+  Without `follow_findings` nothing is concluded from findings, whatever else is sent. Leave it out
+  when the findings of an inspection are not known: an empty list says that there were none. Leave it
+  out also for batches without an inspection; an open incident then stays open.
+- A resolution has a `reason`: `recovered`, `rule_disabled`, `query_not_seen`, `became_usual`,
+  `suppressed` (the finding is still there and ignored) or `covered` (its own rule follows it again).
 - `state` may be kept in tables. Of the baselines, only those of the batch's queries (their keys
   begin with the query id and a slash) and the keys without a slash are needed; the answer
   returns what it was given and what it learned.

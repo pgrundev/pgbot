@@ -8,6 +8,14 @@
   "resolved_reason": "recovered"
  },
  {
+  "kind": "critical_finding",
+  "key": "checksum_failures",
+  "episode": 1,
+  "severity": "critical",
+  "observed": 0,
+  "resolved_reason": "recovered"
+ },
+ {
   "kind": "deadlocks",
   "key": "",
   "episode": 1,
@@ -21,6 +29,14 @@
   "episode": 1,
   "severity": "warn",
   "observed": 0,
+  "resolved_reason": "recovered"
+ },
+ {
+  "kind": "low_disk_space",
+  "key": "data",
+  "episode": 1,
+  "severity": "critical",
+  "observed": 0.6,
   "resolved_reason": "recovered"
  },
  {
@@ -78,6 +94,14 @@
   "severity": "warn",
   "observed": 45,
   "resolved_reason": ""
+ },
+ {
+  "kind": "wal_archiving_failed",
+  "key": "",
+  "episode": 1,
+  "severity": "critical",
+  "observed": 0,
+  "resolved_reason": "recovered"
  },
  {
   "kind": "wal_spike",

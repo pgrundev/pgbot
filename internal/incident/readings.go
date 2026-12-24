@@ -26,6 +26,8 @@ type reading struct {
 	evidence map[string]any
 	// sample is this interval as a baseline, for rules that accept a lasting change.
 	sample *Baseline
+	// certain: an inspection decided it, so there is no streak to wait for.
+	certain bool
 }
 
 func one(kind, key string, v float64, evidence map[string]any) reading {
@@ -38,9 +40,10 @@ type series struct {
 	at                  time.Time
 }
 
-func metric(b *telemetry.Batch, name string) (s series, ok bool) {
+// metric reads a metric over the batch; dim, a name and a value, picks one of its series.
+func metric(b *telemetry.Batch, name string, dim ...string) (s series, ok bool) {
 	for _, m := range b.Metrics {
-		if m.Name != name {
+		if m.Name != name || len(dim) == 2 && m.Dims[dim[0]] != dim[1] {
 			continue
 		}
 		if !ok {
@@ -116,6 +119,10 @@ func (s *step) readings(b *telemetry.Batch) []reading {
 	if okX || okM {
 		out = append(out, one(FreezeRisk, "", max(xid.last, mxid.last), map[string]any{"xid_age": xid.last, "mxid_age": mxid.last}))
 	}
+	out = append(out, disks(b)...)
+	out = append(out, s.archiving(b)...)
+	out = append(out, slots(b)...)
+	out = append(out, s.replicas(b)...)
 	out = append(out, throughput(b)...)
 	out = append(out, s.wal(b)...)
 	// While sessions queue for locks every statement is slower for that reason, and

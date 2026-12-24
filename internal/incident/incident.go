@@ -44,6 +44,8 @@ const (
 	RuleDisabled = "rule_disabled"
 	NotSeen      = "query_not_seen" // the query stopped running; its speed now is unknown
 	BecameUsual  = "became_usual"   // the rate stayed for a day and is the baseline now
+	Suppressed   = "suppressed"     // the finding is still there, and somebody chose to ignore it
+	Covered      = "covered"        // a rule of its own follows the finding again
 )
 
 // Why a batch was not evaluated.
@@ -59,8 +61,12 @@ type Input struct {
 	Batch    *telemetry.Batch `json:"batch,omitempty"`
 	Silence  *Silence         `json:"silence,omitempty"`
 	Findings []Finding        `json:"findings,omitempty"` // of the batch's inspection, shown beside the evidence
-	Rules    []Override       `json:"rules,omitempty"`    // later ones win
-	State    *State           `json:"state,omitempty"`    // from the last answer; nil at the start
+	// FollowFindings says that Findings are all findings of the inspection in
+	// Batch.Snapshot, with their objects. Only then do critical ones open incidents,
+	// and only then does a missing one mean that it is gone.
+	FollowFindings bool       `json:"follow_findings,omitempty"`
+	Rules          []Override `json:"rules,omitempty"` // later ones win
+	State          *State     `json:"state,omitempty"` // from the last answer; nil at the start
 }
 
 // Silence is how long no live batch has come.
@@ -74,6 +80,12 @@ type Finding struct {
 	ID         string `json:"id"`
 	Severity   string `json:"severity"`
 	Suppressed bool   `json:"suppressed,omitempty"`
+	// The rest is needed with FollowFindings only.
+	Object      string   `json:"object,omitempty"`
+	Objects     []string `json:"objects,omitempty"`
+	Title       string   `json:"title,omitempty"`
+	Evidence    []string `json:"evidence,omitempty"`
+	Remediation string   `json:"remediation,omitempty"`
 }
 
 // Result is the answer to one step.
@@ -103,8 +115,8 @@ type Signal struct {
 	QuietSeconds  float64 `json:"quiet_seconds"` // observed time without the query
 }
 
-// Incident is one problem of one group (a root blocker, a query). Key is "" where
-// a rule has a single group.
+// Incident is one problem of one group (a root blocker, a query, a file system, a
+// finding with its object). Key is "" where a rule has a single group.
 type Incident struct {
 	Kind       string     `json:"kind"`
 	Key        string     `json:"key"`
@@ -121,7 +133,8 @@ type Incident struct {
 
 // Baseline is what is usual, learned from calm intervals only. The key of a
 // query's baseline begins with the query id and a slash; the keys without a slash
-// are about the whole database: walKey, where Calls counts bytes, and callsKey.
+// are about the whole database: walKey, where Calls counts bytes, callsKey, and
+// replicaKey and risingKey, where Calls is a number of replicas.
 type Baseline struct {
 	Key     string     `json:"key"`
 	Calls   float64    `json:"calls"`
@@ -173,6 +186,8 @@ type step struct {
 	incidents map[id]*Incident
 	baselines map[string]*Baseline
 	findings  []map[string]string
+	given     []Finding   // with an inspection: all of its findings
+	seen      *inspection // nil: the batch says nothing about findings
 	out       []Transition
 }
 
@@ -226,6 +241,9 @@ func Evaluate(in Input) (*Result, error) {
 			if !f.Suppressed && rank(f.Severity) > 0 && len(s.findings) < 20 {
 				s.findings = append(s.findings, map[string]string{"id": f.ID, "severity": f.Severity})
 			}
+		}
+		if s.seen = inspected(in); s.seen != nil {
+			s.given = in.Findings
 		}
 		s.disabled()
 		s.batch(b, old.LastEnd)
@@ -315,10 +333,11 @@ func (s *step) known(kind string) []id {
 // disabled closes what belongs to a rule somebody turned off.
 func (s *step) disabled() {
 	for kind, rule := range s.rules {
-		if rule.Enabled {
-			continue
-		}
 		for _, k := range s.known(kind) {
+			// Whoever turned off the rule for a problem does not want it as a finding.
+			if rule.Enabled && (kind != CriticalFinding || !s.unwanted(findingOf(k.key))) {
+				continue
+			}
 			delete(s.signals, k)
 			if in := s.active(k); in != nil {
 				s.resolve(k, value(in.Observed), RuleDisabled)
@@ -347,8 +366,12 @@ func (s *step) batch(b *telemetry.Batch, last *time.Time) {
 			x.BreachSeconds, x.ClearSeconds, x.QuietSeconds = 0, 0, 0
 		}
 	}
-	for _, r := range s.readings(b) {
+	readings := s.readings(b)
+	for _, r := range readings {
 		s.judge(r)
+	}
+	if s.seen != nil {
+		s.criticals(b, readings)
 	}
 	s.unseen(b)
 }
@@ -381,13 +404,13 @@ func (s *step) judge(r reading) {
 	}
 	switch {
 	case in != nil && r.sample != nil && !calm && s.at.Sub(in.OpenedAt) >= usualAfter:
-		s.baselines[r.key] = r.sample
+		s.baselines[r.sample.Key] = r.sample
 		s.resolve(r.id, r.high, BecameUsual)
 	case in != nil && breach:
 		s.update(r, in)
-	case in != nil && calm && x.ClearSeconds >= float64(rule.RecoverForSeconds):
+	case in != nil && calm && (r.certain || x.ClearSeconds >= float64(rule.RecoverForSeconds)):
 		s.resolve(r.id, r.high, Recovered)
-	case in == nil && breach && x.BreachSeconds >= float64(rule.ForSeconds) && s.total >= float64(rule.ColdStart):
+	case in == nil && breach && (r.certain || x.BreachSeconds >= float64(rule.ForSeconds) && s.total >= float64(rule.ColdStart)):
 		s.open(r)
 	}
 }
@@ -441,8 +464,20 @@ func (s *step) emit(action string, in *Incident, reason string, evidence map[str
 		t.ObservedText, t.ExpectedText = fmt.Sprintf("the query did not run for %.0f observed hours; its speed now is not known", quietAfter.Hours()), ""
 	case reason == BecameUsual:
 		t.ObservedText, t.ExpectedText = t.ObservedText+" for a day, which is taken as usual from now on", ""
-	case in.Kind == Deadlocks:
+	case in.Kind == Deadlocks || in.Kind == ArchiveFailures:
 		t.ExpectedText = "none"
+	case in.Kind == ReplicaGone:
+		t.ExpectedText = "as many as usual"
+	case in.Kind == CriticalFinding:
+		t.ExpectedText = "not found"
+		switch reason {
+		case Recovered:
+			t.ObservedText = "not found any more"
+		case Suppressed:
+			t.ObservedText = "still found, and ignored from now on"
+		case Covered:
+			t.ObservedText = "followed by its own rule from now on"
+		}
 	case in.Kind == SourceDown:
 		t.ObservedText, t.ExpectedText = "connection failed", "connection accepted"
 		if reason == Recovered {

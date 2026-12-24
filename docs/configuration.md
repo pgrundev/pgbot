@@ -105,6 +105,16 @@ enabled = false
 | `deadlocks` | Deadlocks the server counted in one interval | 1 | - | at once |
 | `replication_lag` | WAL that the furthest-behind replica has not replayed | 256 MB | 4 GB | 120 s |
 | `freeze_risk` | Age of the oldest unfrozen transaction or multixact ID | 1 billion | 1.6 billion | at once |
+| `low_disk_space` | Used share of the file system with the data directory, and of the one with WAL | 90% | 95% | 60 s |
+| `wal_archiving_failed` | Failed attempts to archive a WAL file | - | 1 | 90 s |
+| `slot_retains_wal` | WAL that the furthest-behind inactive replication slot keeps on disk | 512 MB | 8 GB | 120 s |
+| `replica_disconnected` | Connected replicas fewer than usual; usual is a number that held for an hour | 1 | - | 300 s |
+| `critical_finding` | A critical finding of the periodic inspection that no other rule covers | - | yes | at once |
+
+`low_disk_space` needs host metrics (`pgbot monitor run --host`). `wal_archiving_failed` opens at once
+when an inspection sees that nothing was archived since the last failure, and is not judged on a
+managed provider. A finding whose own rule is turned off does not come back as `critical_finding`.
+A finding that an `[[ignore]]` rule suppresses opens no `critical_finding`, and ends one that is open.
 
 `signal_loss` is for programs that receive batches from elsewhere; a collector cannot notice
 its own silence. Use `pgbot monitor health` for that.

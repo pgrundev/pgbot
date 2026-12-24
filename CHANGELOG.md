@@ -49,7 +49,14 @@ separately by `model.SchemaVersion` (currently 1.8.0).
 - `pgbot monitor run` follows problems over time and keeps incidents in `history.db`. It
   logs one line when one opens, gets worse or ends, and `pgbot history incidents` lists
   them. Limits are set in `.pgbot.toml` (`[incidents.<kind>]`); `--config` names the file.
-- `pgbot evaluate` has two more kinds: `incidents` and `incident_rules`.
+- Rules for a disk nearly full, failing WAL archiving, WAL kept by an inactive slot, and a replica
+  that disconnected. Any other critical finding of the periodic inspection opens an incident of
+  its own (`critical_finding`), which ends only when a later inspection has read the same data.
+- `pgbot evaluate` has two more kinds: `incidents` and `incident_rules`. Critical findings are
+  followed when the caller sends `follow_findings`, see `docs/evaluate.md`.
+- The metric `pg_replicas` no longer counts a running `pg_basebackup`.
+- `--json` says whether the catalog and the narrow identity columns could be read (`schema_read`,
+  `sequences.narrow_identity_read`).
 - Batches carry `pg_connections_usable` and `backend_type` of sessions that are no clients.
   A receiver that checks metric names must know the new one before collectors are updated.
 
@@ -168,6 +175,8 @@ or the base report. The new failures are real.
   to the person at the terminal, and `inspect` keeps its own comparison file unchanged.
 - `pgbot analyze --stdin` applies the same rules to the document it reads, so its answer
   holds no such value even when an older collector sent it.
+- `sync_rep_degraded` no longer reports missing standbys, as critical, when the list of
+  standbys could not be read.
 - `vacuum_horizon_blocked` no longer blames a logical slot that holds only `catalog_xmin`
   for dead rows in user tables. It names the holder that does block them; if there is
   none, it is an `info` about the system catalogs. Near the wraparound limit it stays

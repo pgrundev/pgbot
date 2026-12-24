@@ -52,7 +52,9 @@ skipped are counted. On a serverless database, regular polling keeps the compute
 Every stored batch is evaluated on this machine. A problem that lasts opens an incident: an
 unreachable database, connections near the limit, blocking, transactions left open or idle,
 queries slower or called far more often than usual, slow queries, a low cache hit ratio, temporary
-files, unusual WAL volume, deadlocks, a replica behind, transaction ID age. One line goes to
+files, unusual WAL volume, deadlocks, a replica behind or gone, transaction ID age, a disk nearly
+full, WAL archiving that fails, WAL kept by an unused slot, and any other critical finding of the
+periodic inspection. One line goes to
 stderr when an incident opens, gets worse or ends; `pgbot history incidents` lists them with
 their evidence.
 
@@ -61,6 +63,14 @@ their evidence.
   does not open an incident twice. One that returns within a day is a new episode.
 - "Usual" is learned from calm intervals, for each query and for WAL. The first half hour opens
   no such incident. A higher rate of calls or WAL that has lasted a day becomes the usual one.
+- A replica is missed only when it was there: a number of replicas becomes the usual one after an
+  hour. One removed on purpose stops being missed after a day.
+- A critical finding opens one incident for each finding and object (a slot, a setting, a database).
+  A finding that lists tables or sequences is one incident with the list in its evidence. It ends
+  when a later inspection has read what the finding is computed from and does not find it; an
+  inspection that failed or could not read that part changes nothing, and without inspections
+  (`--no-inspect`) the incident stays open. Where a rule measures the same thing continuously, the
+  rule reports it; the finding speaks only when that rule has no data.
 - A regression ends as `query not seen` when the query has not run for six observed hours.
 - Limits are set in `.pgbot.toml` (`--config`), see
   [configuration.md](configuration.md#incident-rules). If evaluation fails, stderr says so

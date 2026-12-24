@@ -17,6 +17,7 @@ import (
 
 	"github.com/pgrundev/pgbot/internal/analysis"
 	"github.com/pgrundev/pgbot/internal/evaluate"
+	"github.com/pgrundev/pgbot/internal/findings"
 	"github.com/pgrundev/pgbot/internal/incident"
 	"github.com/pgrundev/pgbot/internal/model"
 	"github.com/pgrundev/pgbot/internal/telemetry"
@@ -162,6 +163,13 @@ func followed(steps ...struct {
 			step.batch(b)
 		}
 		in := incident.Input{Now: b.SentAt, Batch: b, State: state}
+		if b.Snapshot != nil {
+			var c struct{ Findings []incident.Finding }
+			if err := json.Unmarshal(b.Snapshot, &c); err != nil {
+				panic(err)
+			}
+			in.Findings, in.FollowFindings = c.Findings, true
+		}
 		out = append(out, evaluation(step.name, step.summary, "incidents", in, step.want, true))
 		r, err := incident.Evaluate(in)
 		if err != nil {
@@ -182,6 +190,43 @@ func measured(b *telemetry.Batch, values map[string]float64) (out []telemetry.Me
 		out = append(out, m)
 	}
 	return out
+}
+
+// labelled is one more value, of a metric with a dimension.
+func labelled(b *telemetry.Batch, name, dim, value string, v float64) {
+	m := measured(b, map[string]float64{name: v})[0]
+	m.Dims = map[string]string{dim: value}
+	b.Metrics = append(b.Metrics, m)
+}
+
+// inspection gives a batch a snapshot with the findings the engine has for it.
+func inspection(change func(c *model.Context)) func(b *telemetry.Batch) {
+	return func(b *telemetry.Batch) {
+		c := healthySnapshot()
+		c.CollectedAt = b.End.Add(-20 * time.Second)
+		if change != nil {
+			change(c)
+		}
+		c.Findings = findings.Compute(c)
+		if c.Findings == nil {
+			c.Findings = []model.Finding{}
+		}
+		raw, err := json.Marshal(c)
+		if err != nil {
+			panic(err)
+		}
+		b.Snapshot = raw
+	}
+}
+
+func damaged(c *model.Context) {
+	c.Checksums.Failures = []model.ChecksumFailure{{Database: "shop", Count: 3}}
+}
+
+// unarchived is a server whose archive_command fails, 42 times so far.
+func unarchived(c *model.Context) {
+	c.Settings.Params["archive_mode"] = "on"
+	*c.Archiver = model.Archiver{Section: c.Archiver.Section, ArchivedCount: 900, LastArchivedTime: ptr(scenarioTime.Add(-time.Hour)), FailedCount: 42, LastFailedTime: ptr(scenarioTime.Add(20 * time.Second)), HasArchiveCommand: true}
 }
 
 func incidentScenarios() (out []scenario) {
@@ -229,8 +274,53 @@ func incidentScenarios() (out []scenario) {
 	lag := followed(
 		step{"replica_behind_at_first", "A replica is 1 GB behind for one minute, which is too short to report.", nil, value("pg_replication_lag", 1<<30)},
 		step{"replica_stays_behind", "It is still 1 GB behind a minute later.", []string{"replication_lag:warn:open"}, value("pg_replication_lag", 1<<30)})
+	disk := func(used float64) func(*telemetry.Batch) {
+		return func(b *telemetry.Batch) {
+			labelled(b, "host_fs_total", "fs", "data", 200<<30)
+			labelled(b, "host_fs_available", "fs", "data", math.Round((1-used)*100)*(2<<30))
+		}
+	}
+	full := followed(
+		step{"disk_nearly_full", "The data disk is 92% full.", []string{"low_disk_space:warn:open"}, disk(0.92)},
+		step{"disk_full", "Nothing is left on the data disk.", []string{"low_disk_space:critical:open"}, disk(1)},
+		step{"disk_not_measured", "No host metrics came: the disk is not taken for empty.", []string{"low_disk_space:critical:open"}, nil},
+		step{"disk_has_room_again", "The data disk is 60% full.", []string{"low_disk_space:critical:resolved"}, disk(0.60)})
+	retained := func(b *telemetry.Batch) {
+		b.Metrics = append(b.Metrics, measured(b, map[string]float64{"pg_replicas": 0})...)
+		labelled(b, "pg_slot_retained_wal", "active", "true", 0)
+		labelled(b, "pg_slot_retained_wal", "active", "false", 40<<30)
+	}
+	slot := followed(
+		step{"slot_retains_wal_at_first", "An inactive slot keeps 40 GB of WAL for one minute: its consumer may only be restarting.", nil, retained},
+		step{"slot_retains_wal", "It is still inactive a minute later.", []string{"slot_retains_wal:critical:open"}, retained})
+	archiving := followed(
+		step{"archiving_fails", "Attempts to archive fail, and the inspection shows no success since: one incident, not two.", []string{"wal_archiving_failed:critical:open"}, inspection(unarchived)},
+		step{"archiving_not_read", "The next inspection could not read the archiver: nothing is known to be repaired.", []string{"wal_archiving_failed:critical:open"}, inspection(func(c *model.Context) {
+			c.Archiver = &model.Archiver{Section: model.Section{Exactness: model.ExactnessUnavailable, Reason: "permission denied"}}
+		})})
+	finding := followed(
+		step{"critical_finding", "The inspection finds damaged pages, which no other rule looks at.", []string{"critical_finding:critical:open"}, inspection(damaged)},
+		step{"critical_finding_failed_inspection", "The next inspection failed: the finding stays open.", []string{"critical_finding:critical:open"}, func(b *telemetry.Batch) {
+			b.Collectors = append(b.Collectors, telemetry.CollectorStatus{Name: "inspect", Status: telemetry.StatusError, Reason: "timeout"})
+		}},
+		step{"critical_finding_partial_inspection", "The one after it could not read the checksum counters: the finding stays open.", []string{"critical_finding:critical:open"}, inspection(func(c *model.Context) {
+			c.Checksums = &model.Checksums{Section: model.Section{Exactness: model.ExactnessUnavailable, Reason: "permission denied"}}
+		})},
+		step{"critical_finding_gone", "The counters were read, and they show no damage.", []string{"critical_finding:critical:resolved"}, inspection(nil)})
+	uncovered := followed(step{"critical_finding_without_metric", "The inspection counts 190 of 197 connections, and the batch has no metric of connections: the finding speaks for the rule.", []string{"critical_finding:critical:open"},
+		func(b *telemetry.Batch) {
+			b.Metrics = measured(b, map[string]float64{"pg_up": 1})
+			inspection(func(c *model.Context) { c.Limits.ConnectionsUsed = 190 })(b)
+		}})
+	// Two replicas were usual for hours; one has been missing for five minutes.
+	b := &telemetry.Batch{SchemaVersion: telemetry.SchemaVersion, BatchID: "00000000-0000-4000-8000-000000000001", Epoch: "00000000-0000-4000-8000-000000000000", Seq: 1, Start: scenarioTime, End: scenarioTime.Add(5 * time.Minute),
+		SentAt: scenarioTime.Add(301 * time.Second), Target: telemetry.Target{Fingerprint: "scenario00000001", Database: "shop", VersionNum: 170002}, Coverage: telemetry.Coverage{WallSeconds: 300, CoveredSeconds: 300, Polls: 30},
+		Collectors: []telemetry.CollectorStatus{{Name: "activity", Status: telemetry.StatusOK}}}
+	b.Metrics = measured(b, map[string]float64{"pg_up": 1, "pg_replicas": 1})
+	replica := []scenario{evaluation("replica_disconnected", "Two replicas were connected for hours, and for five minutes only one is.", "incidents", incident.Input{Now: b.SentAt, Batch: b,
+		State: &incident.State{LastEnd: &scenarioTime, ObservedSeconds: 7200, Baselines: []incident.Baseline{{Key: "replicas", Calls: 2, At: &scenarioTime}}}}, []string{"replica_disconnected:warn:open"}, true)}
 	nothing := followed(step{"no_evidence", "Nothing could be measured: no incident opens, and nothing is called healthy.", nil, unknown})
-	return slices.Concat(outage, blocking, connections, lag, nothing)
+	return slices.Concat(outage, blocking, connections, lag, full, slot, archiving, finding, uncovered, replica, nothing)
 }
 
 func scenarios() []scenario {

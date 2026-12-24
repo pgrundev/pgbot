@@ -110,8 +110,8 @@ Asked with `pgbot evaluate` or the MCP tool of that name; see [evaluate.md](eval
 |---|---|---|
 | `analysis` | 1.1.0 | findings and advice from an inspection; the document of `pgbot analyze --stdin` |
 | `history` | 1.0.0 | a past period from a store's grouped rows: coverage and gaps, load, waits, queries, one statement, blocking, logs, plans, metrics, host |
-| `incident_rules` | 1.0.0 | the incident rules in effect after overrides, and which overrides cannot be used |
-| `incidents` | 1.0.0 | one step of following a database: a telemetry batch, or the news that none came, and the state of the step before |
+| `incident_rules` | 1.1.0 | the incident rules in effect after overrides, and which overrides cannot be used |
+| `incidents` | 1.1.0 | one step of following a database: a telemetry batch, or the news that none came, and the state of the step before |
 | `query_windows` | 1.0.0 | the two periods of a store's history to compare statements over, then from their rows the query_windows of an analysis |
 | `verify` | 1.0.0 | verdict and performance outcome of one tested change, from a runner's recorded timings and checks |
 | `verify_plan` | 1.0.0 | policy and sample sizes of a test, to be fixed before anything is measured |
@@ -247,7 +247,7 @@ Given by the four advisors, `pgbot advise --kind index`, `query`, `vacuum` and `
 | `vacuum.overdue` | A table past its autovacuum threshold. |
 | `vacuum.trigger_too_late` | A table whose settings start autovacuum late for its size. |
 
-## Incident rules (15)
+## Incident rules (20)
 
 Evaluated by `pgbot monitor run`; the limits can be changed, see [configuration.md](configuration.md#incident-rules).
 
@@ -268,6 +268,11 @@ Evaluated by `pgbot monitor run`; the limits can be changed, see [configuration.
 | `deadlocks` | Deadlocks detected | warn | 1 deadlocks | – | 0 s | Deadlocks the server counted in one interval. |
 | `replication_lag` | Replica behind | warn | 268435456 bytes | 4294967296 | 120 s | WAL that the furthest-behind replica has not replayed. |
 | `freeze_risk` | Transaction ID age high | warn | 1000000000 transactions | 1600000000 | 0 s | Age of the oldest unfrozen transaction or multixact ID. |
+| `low_disk_space` | Disk nearly full | warn | 0.9 ratio | 0.95 | 60 s | Used share of the file system with the data directory, and of the one with WAL. Needs host metrics. |
+| `wal_archiving_failed` | WAL archiving fails | critical | 1 failed attempts | – | 90 s | Failed attempts to archive a WAL file. |
+| `slot_retains_wal` | Unused slot keeps WAL | warn | 536870912 bytes | 8589934592 | 120 s | WAL that the furthest-behind inactive replication slot keeps on disk. |
+| `replica_disconnected` | Replica disconnected | warn | 1 replicas | – | 300 s | Connected replicas fewer than usual. Usual is a number that held for an hour. |
+| `critical_finding` | Critical finding | critical | 1 findings | – | 0 s | A critical finding of the periodic inspection that no other rule covers, one incident for each finding and object. |
 
 ## Metrics (44)
 

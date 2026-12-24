@@ -532,6 +532,9 @@
         "security": {
           "$ref": "#/$defs/Security"
         },
+        "schema_read": {
+          "type": "boolean"
+        },
         "deltas": {
           "$ref": "#/$defs/Deltas"
         },
@@ -2143,6 +2146,9 @@
             "$ref": "#/$defs/NarrowIdentityColumn"
           },
           "type": "array"
+        },
+        "narrow_identity_read": {
+          "type": "boolean"
         }
       },
       "additionalProperties": false,

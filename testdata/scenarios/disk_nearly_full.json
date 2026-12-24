@@ -1,0 +1,162 @@
+{
+ "name": "disk_nearly_full",
+ "summary": "The data disk is 92% full.",
+ "request": {
+  "evaluate_schema_version": "1.0.0",
+  "id": "disk_nearly_full",
+  "kind": "incidents",
+  "input": {
+   "now": "2026-01-15T12:01:01Z",
+   "batch": {
+    "telemetry_schema_version": "1.0.0",
+    "batch_id": "00000000-0000-4000-8000-000000000001",
+    "collector_id": "",
+    "epoch": "00000000-0000-4000-8000-000000000000",
+    "seq": 1,
+    "target": {
+     "fingerprint": "scenario00000001",
+     "database": "shop",
+     "version_num": 170002
+    },
+    "mode": "",
+    "start": "2026-01-15T12:00:00Z",
+    "end": "2026-01-15T12:01:00Z",
+    "sent_at": "2026-01-15T12:01:01Z",
+    "coverage": {
+     "wall_seconds": 60,
+     "covered_seconds": 60,
+     "expected_polls": 0,
+     "polls": 6
+    },
+    "collectors": [
+     {
+      "name": "activity",
+      "status": "ok"
+     }
+    ],
+    "metrics": [
+     {
+      "name": "pg_connections_max",
+      "kind": "gauge",
+      "unit": "connections",
+      "at": "2026-01-15T12:00:55Z",
+      "value": 200
+     },
+     {
+      "name": "pg_connections_usable",
+      "kind": "gauge",
+      "unit": "connections",
+      "at": "2026-01-15T12:00:55Z",
+      "value": 197
+     },
+     {
+      "name": "pg_connections_used",
+      "kind": "gauge",
+      "unit": "connections",
+      "at": "2026-01-15T12:00:55Z",
+      "value": 34
+     },
+     {
+      "name": "pg_deadlocks",
+      "kind": "delta",
+      "unit": "deadlocks",
+      "at": "2026-01-15T12:00:55Z",
+      "interval_seconds": 60,
+      "value": 0
+     },
+     {
+      "name": "pg_replication_lag",
+      "kind": "gauge",
+      "unit": "bytes",
+      "at": "2026-01-15T12:00:55Z",
+      "value": 4096
+     },
+     {
+      "name": "pg_up",
+      "kind": "gauge",
+      "unit": "bool",
+      "at": "2026-01-15T12:00:55Z",
+      "value": 1
+     },
+     {
+      "name": "host_fs_total",
+      "kind": "gauge",
+      "unit": "bytes",
+      "at": "2026-01-15T12:00:55Z",
+      "value": 214748364800,
+      "dims": {
+       "fs": "data"
+      }
+     },
+     {
+      "name": "host_fs_available",
+      "kind": "gauge",
+      "unit": "bytes",
+      "at": "2026-01-15T12:00:55Z",
+      "value": 17179869184,
+      "dims": {
+       "fs": "data"
+      }
+     }
+    ]
+   }
+  }
+ },
+ "result": {
+  "evaluated": true,
+  "transitions": [
+   {
+    "action": "opened",
+    "kind": "low_disk_space",
+    "key": "data",
+    "episode": 1,
+    "severity": "warn",
+    "title": "Data disk nearly full",
+    "unit": "ratio",
+    "observed": 0.92,
+    "peak": 0.92,
+    "expected": 0.9,
+    "at": "2026-01-15T12:01:00Z",
+    "opened_at": "2026-01-15T12:01:00Z",
+    "coverage": 1,
+    "evidence": {
+     "available_bytes": 17179869184,
+     "file_system": "data",
+     "total_bytes": 214748364800
+    },
+    "next_step": "Find what grows: WAL kept by a slot or by failing archiving, temporary files, server logs, or tables. Never delete files in pg_wal by hand.",
+    "observed_text": "92%",
+    "expected_text": "below 90%",
+    "quality": "good: 100% of the interval observed"
+   }
+  ],
+  "state": {
+   "last_end": "2026-01-15T12:01:00Z",
+   "observed_seconds": 60,
+   "signals": [
+    {
+     "kind": "low_disk_space",
+     "key": "data",
+     "breach_seconds": 60,
+     "clear_seconds": 0,
+     "quiet_seconds": 0
+    }
+   ],
+   "incidents": [
+    {
+     "kind": "low_disk_space",
+     "key": "data",
+     "active": true,
+     "severity": "warn",
+     "episode": 1,
+     "title": "Data disk nearly full",
+     "opened_at": "2026-01-15T12:01:00Z",
+     "observed": 0.92,
+     "peak": 0.92,
+     "expected": 0.9
+    }
+   ],
+   "baselines": []
+  }
+ }
+}

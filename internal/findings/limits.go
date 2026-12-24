@@ -43,6 +43,12 @@ const (
 	ReplicaBehindWarnBytes     = 1 << 30
 	ReplicaBehindIncidentBytes = 256 << 20
 
+	// WAL kept for a replication slot nobody reads. A consumer that reconnects leaves
+	// some behind, so little of it is no news; at 8 GiB it is a serious part of many
+	// data disks, and it only grows.
+	SlotRetainWarnBytes = 512 << 20
+	SlotRetainCritBytes = 8 << 30
+
 	// Temporary files. work_mem_low is advice, worth giving at 1 MiB/s. Reports sort
 	// on disk all day at that rate, so an incident needs ten times as much.
 	TempSpillWarnBytesPerSec     = 1 << 20
