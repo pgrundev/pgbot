@@ -47,3 +47,33 @@ func WritesTo(text, table string) bool {
 	}
 	return false
 }
+
+// Names reports whether a statement reads from or writes to a table (schema.name). As
+// in WritesTo, a name without a schema counts and a text that is not understood names
+// nothing.
+func Names(text, table string) bool {
+	schema, name, ok := strings.Cut(table, ".")
+	ts, read := tokenize(text)
+	if !ok || !read {
+		return false
+	}
+	list := false // of FROM or USING
+	for i, t := range ts {
+		switch {
+		case t.is("from", "using"):
+			list = true
+		case t.is("select", "where", "set", "on", "group", "order", "having", "limit", "values", "returning"):
+			list = false
+		}
+		if at := i + 1; at < len(ts) && isIdent(ts[at]) && (t.is("from", "using", "join", "into", "update", "only", "copy") || list && t.is(",")) {
+			if at+2 < len(ts) && ts[at+1].is(".") {
+				if ts[at].s == schema && ts[at+2].s == name {
+					return true
+				}
+			} else if ts[at].s == name {
+				return true
+			}
+		}
+	}
+	return false
+}

@@ -44,6 +44,7 @@ request got a result.
 | `history` | a past period from the rows a store kept: coverage, gaps, load, waits, statements, blocking, plans, metric series |
 | `fix_outcome` | whether an applied fix helped in production, from the rows before and after it: verdict, reasons and what else changed |
 | `wait_events` | what a wait event of `pg_stat_activity` means and what to look at next; `matched` says whether the event, only its type, or nothing is known, and `idle` that the process waits for work |
+| `brief` | the text to paste into a coding agent about a finding, a recommendation or an incident, the parts it was made of, and what was missing |
 | `query_windows` | which two periods of a kept history to compare statements over, then, from their rows, the `query_windows` of an `analysis` |
 
 `pgbot evaluate --describe` is the complete list for the version you have.
@@ -170,6 +171,42 @@ like `query_windows`:
 - A fix without `applied_at` may be sent with `changes`; `applied` then says when an inspection saw
   the index or setting change. What is not known is listed in `observed.unknown`.
 - `--describe` shows every limit.
+
+## A brief for a coding agent
+
+`brief` writes what `pgbot prompt` and the MCP tool `review_brief` write, from what you have. No
+model is called and nothing is applied: the text goes to a person or a coding agent.
+
+| Input | |
+|---|---|
+| `finding`, `advice` or `incident` | the subject, as `analysis` and `incidents` return it. An incident may be a transition, an entry of `state` or one of `pgbot history --json`. Beside a finding or an advice it is shown with it |
+| `related_incidents` | the incidents that the `links` of `incident` name, for what was observed of them |
+| `snapshot` | the inspection, or its `schema_version` and the sections that matter: `server`, `indexes`, `tables`, `queries`, `not_checked` |
+| `statements` | `query_id` and `text`; more than the subject names does no harm |
+| `plan` | a captured plan: the plan document, or the record a batch carries |
+| `fix`, `fix_outcomes` | the fix on record and the answers of `fix_outcome` for it |
+| `unknown` | what you looked for and could not get, in your words |
+
+Only the subject is needed. The answer has:
+
+- `text`: Markdown.
+- `subject`: `type`, `id`, `key`, `object`, `title`, `severity`, `next_step`.
+- `observed`: `facts`, the recorded `evidence`, the facts of the `incident` and of the `related` ones.
+- `inferred`: `summary` and `confidence` of a finding, the `role` of an incident, its `causes` (each
+  with `confidence`, `evidence_for`, `evidence_against`, `alternatives`) and what it `explains`.
+  These are conclusions and never stand among the facts.
+- `statements`, `plan` (`tree`, `remarks`, `mode`) and `indexes`: those of the tables that the
+  subject, the plan, the statements and the fix name.
+- `fix` with each check so far, and `confirmation`: the statements that `fix_outcome` will compare,
+  the checks after 1 hour, 24 hours and 7 days, and in `record` the `pgbot fix add` command.
+- `unknown`: what was missing, one line each. It is never guessed.
+
+Statements, plans, evidence and names are cleaned again, whoever sends them: constants in quotes,
+comments, connection strings and control characters are removed, and nothing in them can open a
+heading or close a code block. A name that is not plain is not put into the command. Numbers in
+the sentences of a finding stay, because there they are measurements: send findings as the engine
+gave them. Lists are bounded (10 statements, 10 tables, 40 indexes, 5 links), and `unknown` says
+what was cut.
 
 ## Shared examples
 

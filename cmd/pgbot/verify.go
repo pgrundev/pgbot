@@ -11,12 +11,9 @@ import (
 	"text/tabwriter"
 	"time"
 
-	"github.com/pgrundev/pgbot/internal/analysis"
 	"github.com/pgrundev/pgbot/internal/conn"
-	"github.com/pgrundev/pgbot/internal/findings"
 	"github.com/pgrundev/pgbot/internal/model"
 	"github.com/pgrundev/pgbot/internal/render"
-	"github.com/pgrundev/pgbot/internal/reviewprompt"
 	"github.com/pgrundev/pgbot/internal/store"
 	"github.com/pgrundev/pgbot/internal/verifydoc"
 	"github.com/spf13/cobra"
@@ -310,16 +307,20 @@ func resultText(r *verifydoc.Result, sig string) string {
 
 // newPromptCmd writes a review brief. It calls no model.
 func newPromptCmd() *cobra.Command {
-	var storePath, fingerprint, object, out string
+	var storePath, historyPath, fingerprint, object, out string
 	cmd := &cobra.Command{
-		Use:   "prompt <advice-id|finding-id>",
-		Short: "Write a review brief for a recommendation or finding (no AI involved)",
+		Use:   "prompt <advice-id|finding-id|incident>",
+		Short: "Write a review brief for a recommendation, finding or incident (no AI involved)",
 		Long: "Prints Markdown for a colleague or a coding assistant: the evidence, what is not\n" +
-			"known, how to investigate, what not to do, acceptance tests and rollback. It reads\n" +
-			"the local store only. Constants and connection details are removed.",
+			"known, how to investigate, what not to do, how the fix will be confirmed, acceptance\n" +
+			"tests and rollback. It reads local files only: the latest stored inspection, and from\n" +
+			"the history of `pgbot monitor run` the incident with its cause, statements, captured\n" +
+			"plans and fixes on record. An incident is named by its kind, or KIND/KEY as\n" +
+			"`pgbot history incidents --json` shows them. Constants, connection details and the\n" +
+			"names of roles and applications are removed.",
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			s, err := reviewBrief(storePath, fingerprint, args[0], object)
+			s, err := reviewBrief(storePath, historyPath, fingerprint, args[0], object)
 			if err != nil {
 				return err
 			}
@@ -327,6 +328,7 @@ func newPromptCmd() *cobra.Command {
 		},
 	}
 	cmd.Flags().StringVar(&storePath, "store", "", "baseline DB path (default: XDG state dir)")
+	cmd.Flags().StringVar(&historyPath, "history", "", "history file (default ~/.local/state/pgbot/history.db)")
 	cmd.Flags().StringVar(&fingerprint, "fingerprint", "", "which database (fingerprint or unique prefix)")
 	cmd.Flags().StringVar(&object, "object", "", "which one, when a finding was reported for several objects")
 	cmd.Flags().StringVar(&out, "out", "", "new file to write (default: standard output)")
@@ -357,59 +359,4 @@ func latestSnapshot(st *store.Store, fp string) (*model.Context, error) {
 		return nil, err
 	}
 	return s.Context, nil
-}
-
-// reviewBrief finds the recommendation or finding in the local store and writes
-// its brief. Shared by the command and the MCP tool.
-func reviewBrief(storePath, fingerprint, id, object string) (string, error) {
-	st, err := store.Open(storePath)
-	if err != nil {
-		return "", err
-	}
-	defer st.Close()
-	fp, err := st.ResolveFingerprint(fingerprint)
-	if err != nil {
-		return "", err
-	}
-	if strings.HasPrefix(id, "adv_") {
-		rec, err := st.GetAdvice(fp, id)
-		if err != nil {
-			return "", err
-		}
-		c, err := latestSnapshot(st, rec.Fingerprint)
-		if err != nil {
-			return "", err
-		}
-		return reviewprompt.ForAdvice(rec.Advice, reviewprompt.FromSnapshot(c, rec.Advice.QueryID)), nil
-	}
-	c, err := latestSnapshot(st, fp)
-	if err != nil {
-		return "", err
-	}
-	if c == nil {
-		return "", errors.New("no stored run for this database — run `pgbot inspect` first")
-	}
-	// A stored run keeps the evidence, not the findings, and the schema apart.
-	if objs, err := st.LoadLatestSchema(c.Fingerprint); err == nil && objs != nil {
-		c.Schema = &model.SchemaFingerprint{Objects: objs}
-	}
-	if p, err := st.Previous(c.Fingerprint, c.CollectedAt, 15*time.Minute); err == nil && p != nil && c.DeltaSuppressedReason == "" {
-		c.Baseline = p.Context
-	}
-	c.Findings = findings.Compute(c)
-	c.NotChecked = analysis.NotChecked(c)
-	var hits []model.Finding
-	var objects []string
-	for _, f := range c.Findings {
-		if f.ID == id && (object == "" || object == f.Object) {
-			hits, objects = append(hits, f), append(objects, f.Object)
-		}
-	}
-	if len(hits) == 1 {
-		return reviewprompt.ForFinding(hits[0], reviewprompt.FromSnapshot(c, strings.TrimPrefix(hits[0].Object, "q:"))), nil
-	}
-	if len(hits) > 1 {
-		return "", fmt.Errorf("%s was reported for several objects; choose one with --object: %s", id, strings.Join(objects, ", "))
-	}
-	return "", fmt.Errorf("the latest stored run (%s) has no finding %q", c.CollectedAt.Format("2006-01-02 15:04"), id)
 }

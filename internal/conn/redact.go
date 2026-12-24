@@ -47,6 +47,28 @@ func ScrubQueryText(sql string) string {
 	})
 }
 
+var (
+	reProseLiteral = regexp.MustCompile(`(^|[^\pL\pN_'])((?:[EeBbXxNn]|[Uu]&)?)'((?:[^']|'')*)('|$)(::regclass\b)?`)
+	reProseDollar  = regexp.MustCompile(`(?s)\$(?:[A-Za-z_]\w*)?\$.*`)
+	// Words and sizes that PGBot's own sentences quote.
+	reProseOwn = regexp.MustCompile(`^(?:on|off|none|ddl|idle|temporarily|…|\?|\d+(?:\.\d+)?\s?(?:us|ms|s|min|h|d|B|kB|MB|GB|TB))$`)
+)
+
+// ScrubProse removes literals from a sentence that may quote SQL, or from SQL that
+// PGBot composed. Numbers stay: there they are measurements. Text cut inside a literal
+// is masked to its end, and so is everything from a dollar quote on. An apostrophe inside or after a word opens no literal.
+func ScrubProse(s string) string {
+	s = reProseDollar.ReplaceAllLiteralString(s, redactedBody)
+	s = reProseLiteral.ReplaceAllStringFunc(s, func(m string) string {
+		p := reProseLiteral.FindStringSubmatch(m)
+		if p[5] != "" || p[4] != "" && reProseOwn.MatchString(p[3]) {
+			return m
+		}
+		return p[1] + p[2] + "'?" + p[4]
+	})
+	return reEmail.ReplaceAllLiteralString(s, "?")
+}
+
 const redactedBody = "$REDACTED$"
 
 // scrubQuoted replaces comments (`-- ?`, `/* ? */`), string literals ('?') and

@@ -572,7 +572,7 @@ Every command takes the connection the same way — an argument, `$DATABASE_URL`
 | `plan import` · `list` · `show` · `diff` | keep and compare captured query plans, constants removed (offline) |
 | `workbook` | one query's optimization in one file: baseline, variants, plans, evidence (offline) |
 | `verify request` · `verify result` | exchange files with an external runner that tests a change on copies (offline) |
-| `prompt <advice-id\|finding-id>` | a review brief in Markdown, written without AI |
+| `prompt <advice-id\|finding-id\|incident>` | a review brief in Markdown, written without AI |
 | `sql explain "<SELECT …>"` | one query's plan, read in plain English — plan-only EXPLAIN, never executed (`--ai` for a prose reading) |
 | `ask "…"` · `explain` | a plain-language AI reading of the same deterministic findings |
 | `explain-finding <id>` | the catalogue page for a finding, offline |

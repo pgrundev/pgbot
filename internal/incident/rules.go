@@ -8,6 +8,7 @@
 package incident
 
 import (
+	"cmp"
 	"fmt"
 	"math"
 
@@ -163,6 +164,20 @@ func init() {
 
 // Defaults returns the documented rules.
 func Defaults() []Rule { return append([]Rule(nil), defaults...) }
+
+// RuleOf finds the documented rule of a kind.
+func RuleOf(kind string) (Rule, bool) {
+	for _, r := range defaults {
+		if r.Kind == kind {
+			return r, true
+		}
+	}
+	return Rule{}, false
+}
+
+// KindOf names the rule that follows a finding: one that measures the same, or the one
+// for critical findings.
+func KindOf(finding string) string { return cmp.Or(ownRule[finding], CriticalFinding) }
 
 // Override changes what people may change of a rule; nil keeps the level below.
 type Override struct {

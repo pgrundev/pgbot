@@ -40,6 +40,22 @@ separately by `model.SchemaVersion` (currently 1.8.0).
   for the common events of PostgreSQL 14 to 19. Others are explained by their type, and a name
   pgbot does not know is said to be unknown.
 
+### Added: a brief for every finding and incident
+- `evaluate` answers the kind `brief`: the text to paste into a coding agent, the parts it was
+  made of, and in `unknown` what was missing. It takes a finding, a recommendation or an incident,
+  and what else is known: the inspection, statements, a captured plan, a fix and its checks.
+- The brief now has the incident with its measured evidence, the inferred cause apart from it
+  (evidence for and against, confidence, other explanations), the captured plan, the existing
+  indexes of the affected tables, and how the fix will be confirmed, with the `pgbot fix add`
+  command that records it.
+- `pgbot prompt` and the MCP tool `review_brief` give the same, with what the history of
+  `pgbot monitor run` has. They also take an incident: `pgbot prompt sustained_blocking`.
+
+### Changed: a brief names no roles
+- `pgbot prompt` and `review_brief` replace role and application names and the constants in index
+  definitions, as `monitor run` does: the text is made to be handed on. SQL from which a constant
+  was removed says so.
+
 ### Changed: waiting for a block is I/O
 - When several sessions need the same block, one reads it and the others wait. PostgreSQL
   reports them as `IPC:BufferIO` (`BufferIo` from 17 on), and pgbot counted them as neither

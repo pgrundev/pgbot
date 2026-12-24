@@ -526,6 +526,16 @@ func (s *step) texts(in *Incident, reason string) (observed, expected string) {
 	return observed, expected
 }
 
+// Describe writes the last value of an incident and what was expected, for a caller that
+// kept only the state. Both are empty when the kind or the value is not known.
+func Describe(in Incident) (observed, expected string) {
+	r, ok := RuleOf(in.Kind)
+	if !ok || in.Observed == nil || in.Expected == nil {
+		return "", ""
+	}
+	return (&step{rules: map[string]Rule{in.Kind: r}}).texts(&in, in.Reason)
+}
+
 func quality(coverage *float64) string {
 	switch {
 	case coverage == nil:

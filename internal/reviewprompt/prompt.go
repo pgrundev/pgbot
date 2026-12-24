@@ -23,6 +23,8 @@ type Context struct {
 	CollectedAt       string
 	NotChecked        []model.Unchecked
 	QueryText         string // normalized statement the subject names
+
+	parts *Brief // what Build found out beside the subject
 }
 
 // FromSnapshot fills a Context for the subject's query ID ("" for none).
@@ -86,14 +88,19 @@ func visible(s string) string {
 	}, s)
 }
 
-// text makes one line of a value that may come from the database: no markup, no
-// line breaks, no connection details.
-func text(s string) string {
-	s = conn.RedactConnString(visible(strings.Join(strings.Fields(s), " ")))
+// clean makes one line of a value that may come from the database: no line breaks, no
+// connection details, no constants.
+func clean(s string) string {
+	s = conn.ScrubProse(conn.RedactConnString(visible(strings.Join(strings.Fields(s), " "))))
 	if len(s) > 600 {
 		s = strings.ToValidUTF8(s[:600], "") + "…"
 	}
-	return strings.NewReplacer("`", "'", "<", "&lt;", "#", "\\#", "[", "\\[").Replace(s)
+	return s
+}
+
+// text is clean without markup.
+func text(s string) string {
+	return strings.NewReplacer("`", "'", "<", "&lt;", "#", "\\#", "[", "\\[").Replace(clean(s))
 }
 
 func texts(in []string) (out []string) {
@@ -133,10 +140,23 @@ func query(w *writer, x Context) {
 	}
 }
 
+// proposed writes SQL that PGBot composed. An index definition can hold constants of the
+// application; without them the statement is not complete, and the reader is told.
+func proposed(w *writer, sql string) {
+	kept := conn.ScrubProse(sql)
+	if s := strings.ToUpper(strings.TrimSpace(sql)); strings.HasPrefix(s, "CREATE") {
+		kept = conn.ScrubStatement(sql)
+	}
+	if kept != sql {
+		fmt.Fprint(w, "\nConstants were removed from it. Take the definition from the database (pg_get_indexdef) before anything is dropped.\n")
+	}
+	w.code("sql", kept)
+}
+
 // ForAdvice writes the brief for one recommendation.
 func ForAdvice(a advice.Advice, x Context) string {
 	w := &writer{}
-	head(w, a.Title, fmt.Sprintf("PGBot recommendation %s, rule %s, severity %s, confidence %.0f%%.", a.ID, a.Rule, a.Severity, a.Confidence*100), x)
+	head(w, a.Title, fmt.Sprintf("PGBot recommendation %s, rule %s, severity %s, confidence %.0f%%.", text(a.ID), text(a.Rule), text(a.Severity), a.Confidence*100), x)
 
 	basis := map[string]string{
 		advice.BasisWorkload: "Basis: collected statistics only. The planner has not confirmed it.",
@@ -154,13 +174,13 @@ func ForAdvice(a advice.Advice, x Context) string {
 		ev = append(ev, fmt.Sprintf("Observed from %s to %s.", a.Window.From.UTC().Format("2006-01-02 15:04"), a.Window.To.UTC().Format("2006-01-02 15:04 UTC")))
 	}
 	for _, e := range a.Evidence {
-		ev = append(ev, evidence(e))
+		ev = append(ev, evidence(e, text))
 	}
 	w.section("Evidence", ev...)
-	query(w, x)
-	w.section("Missing context", append(append(texts(a.Limitations), texts(a.Assumptions)...), gaps(x)...)...)
+	x.known(w)
+	w.section("Missing context", append(append(texts(a.Limitations), texts(a.Assumptions)...), x.missing()...)...)
 
-	steps := []string{"Confirm the evidence is current: run `pgbot advise --kind " + a.Advisor + "` again and compare the numbers.", text(a.Action)}
+	steps := []string{"Confirm the evidence is current: run `pgbot advise --kind " + text(a.Advisor) + "` again and compare the numbers.", text(a.Action)}
 	if a.Command != "" {
 		steps = append(steps, "Compare the captured plans: `"+text(a.Command)+"`. It reads stored plans and runs no query.")
 	}
@@ -169,13 +189,14 @@ func ForAdvice(a advice.Advice, x Context) string {
 		"List at least one other explanation for the evidence and say what would tell the two apart.")...)
 	if a.SQL != "" {
 		fmt.Fprint(w, "\n## SQL to review\n\nNot executed by PGBot.\n")
-		w.code("sql", a.SQL)
+		proposed(w, a.SQL)
 	}
 	w.section("Risks", texts(a.Risks)...)
+	x.confirm(w)
 	w.section("Acceptance tests", acceptance(a)...)
 	if a.Rollback != "" {
 		fmt.Fprint(w, "\n## Rollback\n")
-		w.code("sql", a.Rollback)
+		proposed(w, a.Rollback)
 	} else {
 		w.section("Rollback", "No single command undoes this. Write down how to go back before changing anything.")
 	}
@@ -210,9 +231,11 @@ func acceptance(a advice.Advice) []string {
 	return out
 }
 
-func evidence(e advice.Evidence) string {
+func evidence(e advice.Evidence, text func(string) string) string {
 	s := text(e.Name) + ": "
-	num := func(v float64) string { return strings.TrimSpace(strconv.FormatFloat(v, 'g', 6, 64) + " " + e.Unit) }
+	num := func(v float64) string {
+		return strings.TrimSpace(strconv.FormatFloat(v, 'g', 6, 64) + " " + text(e.Unit))
+	}
 	if e.Value != nil {
 		if e.Baseline != nil {
 			s += num(*e.Baseline) + " before, "
@@ -224,7 +247,7 @@ func evidence(e advice.Evidence) string {
 	}
 	s += text(e.Text)
 	if e.Exactness != "" {
-		s += " (" + e.Exactness + ")"
+		s += " (" + text(e.Exactness) + ")"
 	}
 	return s
 }
@@ -233,28 +256,34 @@ func evidence(e advice.Evidence) string {
 // page for what to check and what PGBot cannot see.
 func ForFinding(f model.Finding, x Context) string {
 	w := &writer{}
-	head(w, f.Title, fmt.Sprintf("PGBot finding %s, severity %s, confidence %.0f%%.", f.ID, f.Severity, f.Confidence*100), x)
+	head(w, f.Title, fmt.Sprintf("PGBot finding %s, severity %s, confidence %.0f%%.", text(f.ID), text(f.Severity), f.Confidence*100), x)
 	w.section("Evidence", append([]string{text(f.Detail)}, texts(f.Evidence)...)...)
-	query(w, x)
+	x.known(w)
 	if f.Fix != nil {
 		fmt.Fprintf(w, "\n## Proposed SQL\n\nFor review; PGBot has not run it. Risk: %s.\n", text(f.Fix.Risk))
-		w.code("sql", f.Fix.SQL)
+		proposed(w, f.Fix.SQL)
 		w.section("Before running it", texts(f.Fix.Notes)...)
 	}
-	page, _ := docs.Findings.ReadFile("findings/" + f.ID + ".md")
-	w.section("Missing context", append(append(texts(f.Caveats), "The section \"What PGBot cannot see\" below."), gaps(x)...)...)
+	w.section("Missing context", append(append(texts(f.Caveats), "The section \"What PGBot cannot see\" below."), x.missing()...)...)
 	w.section("Proposed investigation", append([]string{text(f.Remediation)},
 		"Run the checks below and compare them with the evidence.",
 		"List at least one other explanation for the evidence and say what would tell the two apart.")...)
+	w.page(f.ID)
+	x.confirm(w)
+	w.section("Acceptance tests", "`pgbot inspect` no longer reports "+text(f.ID)+" under a comparable load.", "No new finding of the same or higher severity appears.")
+	w.section("Rollback", "Write down the reverse of every statement before it runs. If there is none, say so and get agreement first.")
+	return w.String()
+}
+
+// page adds what the catalogue says about a finding, if it has a page.
+func (w *writer) page(finding string) {
+	page, _ := docs.Findings.ReadFile("findings/" + finding + ".md")
 	for _, s := range [][2]string{{"How to verify it yourself", "Checks"}, {"How to fix it", "Known fixes"},
 		{"When to ignore it", "When to ignore it"}, {"What pgbot cannot see", "What PGBot cannot see"}} {
 		if body := pageSection(string(page), s[0]); body != "" {
 			fmt.Fprintf(w, "\n## %s\n\n%s\n", s[1], body)
 		}
 	}
-	w.section("Acceptance tests", "`pgbot inspect` no longer reports "+f.ID+" under a comparable load.", "No new finding of the same or higher severity appears.")
-	w.section("Rollback", "Write down the reverse of every statement before it runs. If there is none, say so and get agreement first.")
-	return w.String()
 }
 
 func pageSection(page, title string) string {

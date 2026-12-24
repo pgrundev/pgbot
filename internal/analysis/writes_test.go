@@ -28,3 +28,23 @@ func TestWritesTo(t *testing.T) {
 		t.Error("no table")
 	}
 }
+
+func TestNames(t *testing.T) {
+	for text, want := range map[string]bool{
+		"SELECT * FROM orders WHERE id = $1":                      true,
+		"SELECT 1 FROM public.orders o":                           true,
+		"SELECT 1 FROM customers c, orders o":                     true,
+		"SELECT 1 FROM a JOIN \"orders\" ON true":                 true,
+		"WITH x AS (SELECT 1 FROM orders) SELECT * FROM x":        true,
+		"UPDATE ONLY orders SET a = $1":                           true,
+		"DELETE FROM a USING orders WHERE a.id = orders.id":       true,
+		"SELECT id, orders FROM customers":                        false,
+		"SELECT 1 FROM archive.orders":                            false,
+		"SELECT orders.id FROM customers AS c WHERE c.orders = 1": false,
+		"SELECT 'open": false,
+	} {
+		if got := Names(text, "public.orders"); got != want {
+			t.Errorf("%s: %v", text, got)
+		}
+	}
+}

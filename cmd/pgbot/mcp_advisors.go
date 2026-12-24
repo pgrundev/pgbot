@@ -43,9 +43,9 @@ func advisorTools() []mcp.Tool {
 			InputSchema: obj([]string{}, map[string]any{"fingerprint": fp,
 				"all": map[string]any{"type": "boolean", "description": "Include dismissed and resolved ones."}})},
 		{Name: "review_brief", Handler: reviewBriefTool,
-			Description: "A Markdown review brief for one stored recommendation (adv_…) or one finding id: evidence, missing " +
-				"context, investigation, safety boundaries, acceptance tests, rollback. No connection." + data,
-			InputSchema: obj([]string{"id"}, map[string]any{"id": str("adv_… id, or a finding id such as unused_indexes."), "fingerprint": fp,
+			Description: "A Markdown review brief for one stored recommendation (adv_…), finding or incident: evidence, inferred cause, plan, " +
+				"existing indexes, missing context, investigation, safety boundaries, how the fix will be confirmed, acceptance tests, rollback. No connection." + data,
+			InputSchema: obj([]string{"id"}, map[string]any{"id": str("adv_… id, a finding id such as unused_indexes, or an incident as KIND or KIND/KEY."), "fingerprint": fp,
 				"object": str("Which one, when the finding was reported for several objects.")})},
 		{Name: "list_plans", Handler: listPlansTool,
 			Description: "Captured query plans in the local store, newest first. No connection." + data,
@@ -173,7 +173,7 @@ func reviewBriefTool(_ context.Context, args json.RawMessage) (string, error) {
 	if a.ID == "" {
 		return "", fmt.Errorf("id is required")
 	}
-	return reviewBrief("", a.Fingerprint, a.ID, a.Object)
+	return reviewBrief("", "", a.Fingerprint, a.ID, a.Object)
 }
 
 func listPlansTool(_ context.Context, args json.RawMessage) (string, error) {

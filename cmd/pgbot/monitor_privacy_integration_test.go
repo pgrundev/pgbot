@@ -326,6 +326,9 @@ func TestIntegration_nothingPrivateLeavesTheCollector(t *testing.T) {
 	if len(doc.Fixes) != 2 {
 		t.Errorf("%d fixes", len(doc.Fixes))
 	}
+	// A brief of everything there is to say, by the command and by evaluate from the
+	// terminal's own inspection, which has all details.
+	files["briefs"] = privateBriefs(t, flags.storePath, f.history, before)
 	for _, pattern := range []string{"h.db*", "spool/*", "spool/*/*"} {
 		paths, _ := filepath.Glob(filepath.Join(dir, pattern))
 		for _, p := range paths {
@@ -349,6 +352,41 @@ func TestIntegration_nothingPrivateLeavesTheCollector(t *testing.T) {
 			}
 		}
 	}
+}
+
+func privateBriefs(t *testing.T, storePath, historyPath string, before *model.Context) []byte {
+	t.Helper()
+	var out bytes.Buffer
+	h, err := history.OpenExisting(historyPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer h.Close() //nolint:errcheck // read only
+	r, err := h.Report(history.Options{From: time.Now().Add(-time.Hour), To: time.Now(), Section: "incidents"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, in := range r.Incidents {
+		s, err := reviewBrief(storePath, historyPath, before.Fingerprint, in.Kind+"/"+in.Key, "")
+		if err != nil {
+			t.Errorf("%s: %v", in.Kind, err)
+		}
+		out.WriteString(s)
+	}
+	for _, f := range before.Findings {
+		if s, err := reviewBrief(storePath, historyPath, before.Fingerprint, f.ID, f.Object); err == nil { // the newest run may not have it
+			out.WriteString(s)
+		}
+		input, _ := json.Marshal(map[string]any{"finding": f, "snapshot": before,
+			"statements": []map[string]string{{"query_id": strings.TrimPrefix(f.Object, "q:"), "text": "/* zq_marker */ SELECT 'zq_marker' FROM orders WHERE amount = 73918465"}}})
+		args, _ := json.Marshal(map[string]any{"kind": "brief", "input": json.RawMessage(input)})
+		s, err := evaluateTool(context.Background(), args)
+		out.WriteString(must(t, s, err))
+	}
+	if !strings.Contains(out.String(), "public.orders") {
+		t.Errorf("the briefs are too empty to prove anything: %d incidents, %d findings", len(r.Incidents), len(before.Findings))
+	}
+	return out.Bytes()
 }
 
 func appendTo(t *testing.T, path string, b []byte) {

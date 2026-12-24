@@ -189,6 +189,19 @@ func (s *Store) FindIncident(target, kind, key string) (*outcome.IncidentRef, er
 	return &outcome.IncidentRef{Kind: in.Kind, Key: in.Key, Episode: in.Episode}, nil
 }
 
+// Statements lists every statement whose text is kept.
+func (s *Store) Statements(target string) ([]outcome.Statement, error) {
+	texts, err := s.queryTexts(target)
+	if err != nil {
+		return nil, err
+	}
+	var out []outcome.Statement
+	for id, text := range texts {
+		out = append(out, outcome.Statement{QueryID: id, Text: text})
+	}
+	return out, nil
+}
+
 // JudgeFix makes one check of an applied fix from what is kept.
 func (s *Store) JudgeFix(target string, f *Fix, check string, now time.Time, changes *outcome.Changes) (*outcome.Report, error) {
 	q := outcome.Request{Now: now, Fix: f.Fix, Check: check, Changes: changes}
@@ -202,12 +215,8 @@ func (s *Store) JudgeFix(target string, f *Fix, check string, now time.Time, cha
 	if q.Kept.MinutesFrom, err = s.minutesFrom(target, now); err != nil {
 		return nil, err
 	}
-	texts, err := s.queryTexts(target)
-	if err != nil {
+	if q.Statements, err = s.Statements(target); err != nil {
 		return nil, err
-	}
-	for id, text := range texts {
-		q.Statements = append(q.Statements, outcome.Statement{QueryID: id, Text: text})
 	}
 	others, err := s.Fixes(target)
 	if err != nil {

@@ -354,7 +354,7 @@ func incidentScenarios() (out []scenario) {
 }
 
 func scenarios() []scenario {
-	return slices.Concat(baseScenarios(), incidentScenarios(), fixScenarios(), waitScenarios())
+	return slices.Concat(baseScenarios(), incidentScenarios(), fixScenarios(), waitScenarios(), briefScenarios())
 }
 
 func waitScenarios() []scenario {
@@ -597,8 +597,8 @@ func TestScenarios(t *testing.T) {
 
 // check holds the answer against what was written by hand.
 func (s scenario) check(t *testing.T) {
-	if s.Request.Kind == "fix_outcome" { // its verdict and state are those of a fix
-		got := fixFacts(t, s.Result)
+	if facts := map[string]func(*testing.T, []byte) []string{"fix_outcome": fixFacts, "brief": briefFacts}[s.Request.Kind]; facts != nil { // their fields mean something else
+		got := facts(t, s.Result)
 		for _, w := range s.want {
 			if !slices.Contains(got, w) {
 				t.Errorf("no %s in %s", w, got)

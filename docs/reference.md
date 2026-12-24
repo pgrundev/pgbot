@@ -55,7 +55,7 @@ Written by a test from the code itself; do not edit.
 | `pgbot plan import` | Sanitize and store one plan |
 | `pgbot plan list` | List stored plans, newest first |
 | `pgbot plan show` | Show one plan as a tree |
-| `pgbot prompt` | Write a review brief for a recommendation or finding (no AI involved) |
+| `pgbot prompt` | Write a review brief for a recommendation, finding or incident (no AI involved) |
 | `pgbot queries` | Top queries by total execution time (or --by-calls), from pg_stat_statements |
 | `pgbot report` | Full inspection as one self-contained HTML page: pgbot report > report.html |
 | `pgbot schema compare` | Structural differences between two servers' snapshots of the same schema (offline) |
@@ -99,20 +99,21 @@ Served by `pgbot mcp`.
 | `record_index_verdict` | Record an agent's code-search verdict for one index (found_in_code \| not_found_in_code \| inconclusive), keyed by the fingerprint from index_code_correlation |
 | `advise` | Run the deterministic advisors and return recommendations with evidence, confidence, basis (workload_evidence = statistics only, planner_validated = hypothetical estimate), risks, SQL to review and rollback |
 | `list_advice` | Stored recommendations and their state (new, changed, open, dismissed, reopened, resolved) from the local store |
-| `review_brief` | A Markdown review brief for one stored recommendation (adv_…) or one finding id: evidence, missing context, investigation, safety boundaries, acceptance tests, rollback |
+| `review_brief` | A Markdown review brief for one stored recommendation (adv_…), finding or incident: evidence, inferred cause, plan, existing indexes, missing context, investigation, safety boundaries, how the fix will be confirmed, acceptance tests, rollback |
 | `list_plans` | Captured query plans in the local store, newest first |
 | `show_plan` | One stored plan as a tree with remarks |
 | `diff_plans` | Compare two stored plans: structure change, time change, or evidence missing to tell |
 | `workbook` | Optimization workbooks in the local store |
 | `evaluate` | Judge evidence you already have, by the same rules as every other PGBot interface: the answer of `pgbot evaluate` |
 
-## Kinds of evaluation (10)
+## Kinds of evaluation (11)
 
 Asked with `pgbot evaluate` or the MCP tool of that name; see [evaluate.md](evaluate.md).
 
 | Kind | Version | What it judges |
 |---|---|---|
 | `analysis` | 1.1.0 | findings and advice from an inspection; the document of `pgbot analyze --stdin` |
+| `brief` | 1.0.0 | the text to give to a colleague or a coding agent about a finding, a recommendation or an incident, the parts it was made of, and what was missing; no model is called |
 | `fix_outcome` | 1.0.0 | whether an applied fix helped in production: first the periods and statements to read, then from their rows the verdict, the reasons and what else changed |
 | `history` | 1.0.0 | a past period from a store's grouped rows: coverage and gaps, load, waits, queries, one statement, blocking, logs, plans, metrics, host |
 | `incident_rules` | 1.2.0 | the incident rules in effect after overrides, and which overrides cannot be used |
