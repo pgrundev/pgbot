@@ -11,6 +11,7 @@ import (
 
 	"github.com/pgrundev/pgbot/internal/history"
 	"github.com/pgrundev/pgbot/internal/incident"
+	"github.com/pgrundev/pgbot/internal/outcome"
 	"github.com/pgrundev/pgbot/internal/sampler"
 	"github.com/pgrundev/pgbot/internal/telemetry"
 )
@@ -20,7 +21,9 @@ type Watcher struct {
 	History *history.Store
 	Rules   []incident.Override
 	Logf    func(format string, a ...any)
-	Changes ChangesFunc // for the fixes; see fixes.go
+	Changes ChangesFunc // for the fixes and for what explains an incident; see fixes.go
+
+	events map[string][]outcome.Change // of the last day by target, read again after each inspection
 
 	failure, fixFailure string
 }
@@ -30,14 +33,18 @@ type Watcher struct {
 func (w *Watcher) Write(_ context.Context, e sampler.Envelope) error {
 	defer w.followFixes(e.Batch)
 	var news []incident.Notice
-	err := func() (err error) {
+	known, err := w.known(e.Batch) // not inside the step, which holds the file
+	if err != nil {
+		w.Logf("incidents are evaluated without what changed in the database: %v", err)
+	}
+	err = func() (err error) {
 		defer func() {
 			if p := recover(); p != nil {
 				err = fmt.Errorf("internal error: %v", p)
 			}
 		}()
 		return w.History.Follow(e.Target.Fingerprint, func(step *history.IncidentStep) (err error) {
-			news, err = w.evaluate(e.Batch, step)
+			news, err = w.evaluate(e.Batch, known, step)
 			return err
 		})
 	}()
@@ -60,8 +67,44 @@ func (w *Watcher) Write(_ context.Context, e sampler.Envelope) error {
 	return nil
 }
 
-func (w *Watcher) evaluate(b *telemetry.Batch, step *history.IncidentStep) ([]incident.Notice, error) {
-	in := incident.Input{Now: time.Now(), Batch: b, Rules: w.Rules}
+// known is what can explain an incident by a change: the changes of the last day and,
+// if there is one the engine can use, the statements and plans on file.
+func (w *Watcher) known(b *telemetry.Batch) (in incident.Input, err error) {
+	target, now := b.Target.Fingerprint, b.End.UTC()
+	if _, read := w.events[target]; !read || len(b.Snapshot) > 0 { // only an inspection sees changes
+		c, err := w.changes(target, now.Add(-incident.ChangeWithin), now)
+		if err != nil {
+			return in, err
+		}
+		if w.events == nil {
+			w.events = map[string][]outcome.Change{}
+		}
+		w.events[target] = nil
+		if c != nil {
+			w.events[target] = c.Events
+		}
+	}
+	split := now
+	for _, c := range w.events[target] {
+		if c.Kind == incident.IndexDropped && now.Sub(c.Before) <= incident.ChangeWithin && c.After.Before(split) {
+			split = c.After
+		}
+	}
+	if split.Equal(now) {
+		return in, nil
+	}
+	if in.Statements, err = w.History.Statements(target); err != nil {
+		return incident.Input{}, err
+	}
+	if in.Plans, err = w.History.PlansAround(target, split, split, now.Add(time.Second)); err != nil {
+		return incident.Input{}, err
+	}
+	in.Changes = w.events[target]
+	return in, nil
+}
+
+func (w *Watcher) evaluate(b *telemetry.Batch, in incident.Input, step *history.IncidentStep) ([]incident.Notice, error) {
+	in.Now, in.Batch, in.Rules = time.Now(), b, w.Rules
 	in.Findings, in.FollowFindings = findings(b.Snapshot)
 	if step.State != nil {
 		in.State = new(incident.State)
@@ -149,6 +192,9 @@ func line(n incident.Notice) string {
 		if m.Active || n.Action == incident.NoticeResolved {
 			follows = append(follows, m.Title)
 		}
+	}
+	if n.Change != nil && n.Action != incident.NoticeResolved {
+		s += "; probable cause: " + n.Change.Title
 	}
 	if len(follows) > 0 {
 		s += "; it explains: " + strings.Join(follows, ", ")

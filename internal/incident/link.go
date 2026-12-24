@@ -15,7 +15,7 @@ import (
 const (
 	RoleCause       = "cause"       // it explains another incident
 	RoleSymptom     = "symptom"     // another incident explains it
-	RoleIndependent = "independent" // nothing links it, which is also the answer in doubt
+	RoleIndependent = "independent" // no other incident explains it, which is also the answer in doubt
 )
 
 // Relations of a link.
@@ -63,8 +63,9 @@ type Ref struct {
 	Title   string `json:"title"`
 }
 
-// Link is a conclusion, not an observation: that one incident explains another.
-// The reasons are given on the side of the symptom.
+// Link is a conclusion, not an observation: that one incident, or a change of the
+// database, explains another. The reasons are given on the side of the symptom. A change
+// has a kind like schema.index_dropped, its object as the key, and episode 0.
 type Link struct {
 	Relation string `json:"relation"`
 	Ref
@@ -96,9 +97,9 @@ func (in *Incident) cause() *Link {
 
 func (in *Incident) role() string {
 	switch {
-	case in.cause() != nil:
+	case in.cause() != nil && in.changeOf() == nil:
 		return RoleSymptom
-	case len(in.Links) > 0:
+	case slices.ContainsFunc(in.Links, func(l Link) bool { return l.Relation == Explains }):
 		return RoleCause
 	}
 	return RoleIndependent
@@ -272,10 +273,14 @@ func (s *step) join(in *Incident, l Link) {
 	cause := s.incidents[l.id()]
 	l.Relation, l.Since = CausedBy, s.at
 	in.Links = append(in.Links, l)
+	s.relinked[in.id()] = true
+	if cause == nil { // a change
+		return
+	}
 	if len(cause.Links) < maxLinks {
 		cause.Links = append(cause.Links, Link{Relation: Explains, Ref: in.ref(), Rule: l.Rule, Since: s.at})
 	}
-	s.relinked[in.id()], s.relinked[cause.id()] = true, true
+	s.relinked[cause.id()] = true
 }
 
 // unlink takes away an incident's cause, on both sides.
@@ -331,8 +336,16 @@ func (s *step) explain(in *Incident) (verdict, Link) {
 		return s.transactionCause()
 	case Saturation:
 		return s.saturationCause()
-	case SlowQuery, QueryRegression:
+	case SlowQuery:
 		return s.lockCause(in)
+	case QueryRegression:
+		if v, l := s.lockCause(in); v == yes {
+			return v, l
+		} else if x, change := s.indexCause(in); x == yes {
+			return x, change
+		} else {
+			return v, l
+		}
 	case LowCacheHit:
 		return s.statementCause(s.facts.blocksRead, "blocks read", "block reads",
 			func(q telemetry.QueryDelta) int64 { return q.SharedRead }, func(b *Baseline) float64 { return b.Reads })

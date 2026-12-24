@@ -119,8 +119,8 @@ Asked with `pgbot evaluate` or the MCP tool of that name; see [evaluate.md](eval
 | `brief` | 1.0.0 | the text to give to a colleague or a coding agent about a finding, a recommendation or an incident, the parts it was made of, and what was missing; no model is called |
 | `fix_outcome` | 1.0.0 | whether an applied fix helped in production: first the periods and statements to read, then from their rows the verdict, the reasons and what else changed |
 | `history` | 1.0.0 | a past period from a store's grouped rows: coverage and gaps, load, waits, queries, one statement, blocking, logs, plans, metrics, host |
-| `incident_rules` | 1.2.0 | the incident rules in effect after overrides, and which overrides cannot be used |
-| `incidents` | 1.2.0 | one step of following a database: a telemetry batch, or the news that none came, and the state of the step before |
+| `incident_rules` | 1.3.0 | the incident rules in effect after overrides, and which overrides cannot be used |
+| `incidents` | 1.3.0 | one step of following a database: a telemetry batch, or the news that none came, and the state of the step before |
 | `query_windows` | 1.0.0 | the two periods of a store's history to compare statements over, then from their rows the query_windows of an analysis |
 | `verify` | 1.0.0 | verdict and performance outcome of one tested change, from a runner's recorded timings and checks |
 | `verify_plan` | 1.0.0 | policy and sample sizes of a test, to be fixed before anything is measured |

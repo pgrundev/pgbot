@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/pgrundev/pgbot/internal/outcome"
 	"github.com/pgrundev/pgbot/internal/telemetry"
 )
 
@@ -67,6 +68,12 @@ type Input struct {
 	FollowFindings bool       `json:"follow_findings,omitempty"`
 	Rules          []Override `json:"rules,omitempty"` // later ones win
 	State          *State     `json:"state,omitempty"` // from the last answer; nil at the start
+	// What changed in the last day, and the texts and captured plans of the statements in
+	// the batch. With them an incident can name the change that explains it. All of it is
+	// optional; the events of the inspection in Batch.Snapshot are read as well.
+	Changes    []outcome.Change       `json:"changes,omitempty"`
+	Statements []outcome.Statement    `json:"statements,omitempty"`
+	Plans      []telemetry.PlanRecord `json:"plans,omitempty"`
 }
 
 // Silence is how long no live batch has come.
@@ -194,22 +201,25 @@ func byID(a, b id) int {
 
 // step is the evaluation of one input.
 type step struct {
-	at        time.Time
-	wall      float64 // length of the batch
-	seconds   float64 // of it, observed
-	total     float64 // observed in this database's life
-	coverage  *float64
-	rules     map[string]Rule
-	signals   map[id]*Signal
-	incidents map[id]*Incident
-	baselines map[string]*Baseline
-	findings  []map[string]string
-	given     []Finding   // with an inspection: all of its findings
-	seen      *inspection // nil: the batch says nothing about findings
-	facts     facts
-	breached  map[id]bool // in this batch
-	relinked  map[id]bool // incidents whose links changed
-	out       []Transition
+	at         time.Time
+	wall       float64 // length of the batch
+	seconds    float64 // of it, observed
+	total      float64 // observed in this database's life
+	coverage   *float64
+	rules      map[string]Rule
+	signals    map[id]*Signal
+	incidents  map[id]*Incident
+	baselines  map[string]*Baseline
+	findings   []map[string]string
+	given      []Finding   // with an inspection: all of its findings
+	seen       *inspection // nil: the batch says nothing about findings
+	facts      facts
+	changes    []outcome.Change
+	statements []outcome.Statement
+	plans      []telemetry.PlanRecord
+	breached   map[id]bool // in this batch
+	relinked   map[id]bool // incidents whose links changed
+	out        []Transition
 }
 
 // Evaluate judges one step.
@@ -270,6 +280,7 @@ func Evaluate(in Input) (*Result, error) {
 		if s.seen = inspected(in); s.seen != nil {
 			s.given = in.Findings
 		}
+		s.changed(in)
 		s.disabled()
 		s.batch(b, old.LastEnd)
 		// A clock that runs ahead must not make every later batch look old.
@@ -492,7 +503,12 @@ func (s *step) emit(action string, in *Incident, reason string, evidence map[str
 	s.out = append(s.out, t)
 }
 
-func (s *step) nextStep(in *Incident) string { return cmp.Or(in.NextStep, s.rules[in.Kind].NextStep) }
+func (s *step) nextStep(in *Incident) string {
+	if l := in.changeOf(); l != nil && in.Active {
+		return indexStep(l.Key)
+	}
+	return cmp.Or(in.NextStep, s.rules[in.Kind].NextStep)
+}
 
 // texts writes what was observed of an incident and what was expected.
 func (s *step) texts(in *Incident, reason string) (observed, expected string) {

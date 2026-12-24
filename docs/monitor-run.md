@@ -70,6 +70,11 @@ their evidence.
 
   In doubt incidents stay independent. One that goes on for five observed minutes after its
   explanation ended becomes a problem, and a message, of its own.
+- A dropped index is named as the probable cause of a statement that got slower, with the next step
+  about that index. The time has to fit, and a captured plan has to show that the statement used it
+  (high confidence), or at least the statement names the table (medium). It takes the inspection
+  that sees the change, so the cause can come later than the incident; then it is told as
+  `explained`. With `--no-store` or `--no-inspect` nobody sees such changes.
 - A streak counts observed time only. A gap or missing data neither opens nor ends anything.
 - Between the warning value and the recovery value nothing changes, so a value that wavers
   does not open an incident twice. One that returns within a day is a new episode.

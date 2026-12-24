@@ -18,6 +18,12 @@ separately by `model.SchemaVersion` (currently 1.8.0).
   while it blocked somebody.
 - A statement that does not wait for locks is judged also while others do.
 
+### Added: a slower query names the index it lost
+- When a statement gets slower because an index was dropped, the incident names the index, with the
+  evidence, the confidence and what else it could be. The next step is about that index. Before, it
+  only said to compare plans. `evaluate` kind `incidents` (version 1.3.0) takes `changes`,
+  `statements` and `plans` for it and answers `change` in the notice.
+
 ### Fixed: a long lock queue has one root
 - Sessions that queue for one row wait for the holder and for everybody ahead, so the pairs grow
   with the square of the queue. `monitor run` stopped at its limit in the middle of a look, and a

@@ -68,6 +68,19 @@ apart from `evidence`, which is measured: each has a `rule`, a `confidence`, `ev
 `evidence_against`, `alternatives` and the `numbers` behind them. Links to statements need
 `load` by `query_id` in the batch, and what a statement usually reads, which the baselines learn.
 
+A link can also name a change of the database: `kind` is then `schema.index_dropped`, `key` the index
+as `schema.table.index`, and `episode` 0. The incident keeps the role it has without it, and the
+notice names the change in `change`. For this, send what you have of the last day:
+
+- `changes`: `kind`, `object`, `occurred_after` and `occurred_before`, as in the `events` of an
+  inspection. Those of the inspection in the batch are read anyway;
+- `statements`: `query_id` and `text` of the statements in the batch;
+- `plans`: their captured plans from before the changes, as a batch carries them.
+
+A plan that used the index gives high confidence; a statement that names its table gives medium.
+Nothing is concluded if the statement was still fast without the index, was slow before, had a plan
+without it, or if two indexes of the table went and no plan tells which one it used.
+
 - Send every batch once, in order. An old or repeated one is not evaluated; `skipped` says why.
 - Missing evidence is unknown: it neither opens nor resolves an incident.
 - `findings` are shown beside the evidence of other incidents. To have critical ones open and end

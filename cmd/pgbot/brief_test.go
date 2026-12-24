@@ -47,6 +47,10 @@ func briefScenarios() []scenario {
 	of := func(kind string) *reviewprompt.Incident {
 		return &step.Transitions[slices.IndexFunc(step.Transitions, func(x reviewprompt.Incident) bool { return x.Kind == kind })]
 	}
+	lost := step.Transitions
+	answer(incidentScenarios(), "index_dropped", &step)
+	regressed := of(incident.QueryRegression)
+	step.Transitions = lost
 	update := []outcome.Statement{{QueryID: "1002", Text: "UPDATE orders SET status = $1 WHERE id = $2"}}
 
 	c := healthySnapshot()
@@ -67,6 +71,9 @@ func briefScenarios() []scenario {
 		evaluation("brief_incident_with_cause", "Two sessions could not work because a transaction was left open. The brief keeps what was measured apart from the cause that was concluded, and names what nobody gave it: a plan.", "brief",
 			reviewprompt.Input{Incident: of(incident.Blocking), Related: []reviewprompt.Incident{*of(incident.IdleInTx)}, Snapshot: healthySnapshot(), Statements: update},
 			[]string{"subject:incident:sustained_blocking", "cause:long_idle_transaction:high", "statement:1002", "index:orders_pkey", "confirm:1002", "unknown:the plan"}, false),
+		evaluation("brief_incident_with_lost_index", "A statement got slower when its index was dropped. The brief names the change, and lists the indexes that are left on that table.", "brief",
+			reviewprompt.Input{Incident: regressed, Snapshot: healthySnapshot(), Statements: []outcome.Statement{{QueryID: "2002", Text: "SELECT * FROM orders WHERE customer_id = $1"}}},
+			[]string{"subject:incident:query_regression", "cause:schema.index_dropped:high", "statement:2002", "index:orders_pkey", "confirm:2002", "unknown:the plan"}, false),
 		evaluation("brief_finding_with_fix", "A table read from end to end, with the captured plan, the indexes there are, and a fix that was confirmed after an hour.", "brief",
 			reviewprompt.Input{Finding: f, Snapshot: c, Statements: []outcome.Statement{{QueryID: "2002", Text: "SELECT * FROM orders WHERE customer_id = $1"}}, Plan: captured, Fix: &fix, Outcomes: []outcome.Report{judged}},
 			[]string{"subject:finding:seq_scan_heavy", "statement:2002", "plan:executed", "index:orders_pkey", "confirm:2002", "check:1h:confirmed", "check:24h:"}, false),

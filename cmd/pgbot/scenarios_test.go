@@ -21,6 +21,8 @@ import (
 	"github.com/pgrundev/pgbot/internal/findings"
 	"github.com/pgrundev/pgbot/internal/incident"
 	"github.com/pgrundev/pgbot/internal/model"
+	"github.com/pgrundev/pgbot/internal/outcome"
+	"github.com/pgrundev/pgbot/internal/plan"
 	"github.com/pgrundev/pgbot/internal/telemetry"
 	"github.com/pgrundev/pgbot/internal/timeline"
 	"github.com/pgrundev/pgbot/internal/verdict"
@@ -45,7 +47,7 @@ type scenario struct {
 	// want is what the scenario is about, written by hand: a wrong rule cannot
 	// pass by writing its own answer. For an analysis: "finding_id:severity", for
 	// incidents: "rule:severity:open" or "rule:severity:resolved", and where it matters
-	// "role:rule:role" and "tell:action:rule that leads the message"; for the others see
+	// "role:rule:role" and "tell:action:rule that leads the message" and "change:kind:object:confidence" of what explains it; for the others see
 	// check and historyFacts.
 	want []string
 	// only: nothing but want may be reported.
@@ -350,7 +352,33 @@ func incidentScenarios() (out []scenario) {
 	replica := []scenario{evaluation("replica_disconnected", "Two replicas were connected for hours, and for five minutes only one is.", "incidents", incident.Input{Now: b.SentAt, Batch: b,
 		State: &incident.State{LastEnd: &scenarioTime, ObservedSeconds: 7200, Baselines: []incident.Baseline{{Key: "replicas", Calls: 2, At: &scenarioTime}}}}, []string{"replica_disconnected:warn:open"}, true)}
 	nothing := followed(step{"no_evidence", "Nothing could be measured: no incident opens, and nothing is called healthy.", nil, unknown})
-	return slices.Concat(outage, blocking, transaction, unrelated, connections, lag, full, slot, archiving, finding, uncovered, replica, nothing)
+	return slices.Concat(outage, blocking, transaction, unrelated, connections, lag, full, slot, archiving, finding, uncovered, replica, lostIndex(), nothing)
+}
+
+// lostIndex is a statement that took 2 ms per call for an hour and takes 45 ms since its
+// index was dropped.
+func lostIndex() []scenario {
+	at := func(minutes int) time.Time { return scenarioTime.Add(time.Duration(minutes) * time.Minute) }
+	b := &telemetry.Batch{SchemaVersion: telemetry.SchemaVersion, BatchID: "00000000-0000-4000-8000-000000000001", Epoch: "00000000-0000-4000-8000-000000000000", Seq: 1, Start: at(0), End: at(1),
+		SentAt: at(1).Add(time.Second), Target: telemetry.Target{Fingerprint: "scenario00000001", Database: "shop", VersionNum: 170002}, Coverage: telemetry.Coverage{WallSeconds: 60, CoveredSeconds: 60, Polls: 6},
+		Collectors: []telemetry.CollectorStatus{{Name: "activity", Status: telemetry.StatusOK}, {Name: "statements", Status: telemetry.StatusOK}},
+		Queries:    []telemetry.QueryDelta{{QueryID: "2002", TopLevel: true, Calls: 600, TotalMS: 27_000, Rows: 7200, SharedHit: 1_200_000, SharedRead: 30_000}}}
+	b.Metrics = measured(b, map[string]float64{"pg_up": 1, "pg_statement_calls": 600})
+	raw, err := json.Marshal(scenarioPlan(`[{"Plan":{"Node Type":"Index Scan","Relation Name":"orders","Index Name":"orders_customer_id_idx","Index Cond":"(customer_id = 42)","Plan Rows":12}}]`, "2002", at(-30)))
+	if err != nil {
+		panic(err)
+	}
+	in := incident.Input{Now: b.SentAt, Batch: b,
+		State: &incident.State{LastEnd: ptr(at(0)), ObservedSeconds: 7200, Signals: []incident.Signal{{Kind: incident.QueryRegression, Key: "2002//true", BreachSeconds: 60}},
+			Baselines: []incident.Baseline{{Key: "2002//true", Calls: 30_000, TotalMS: 60_000, Seconds: 3000, At: ptr(at(-1))}}},
+		Changes:    []outcome.Change{{Kind: incident.IndexDropped, Object: "public.orders.orders_customer_id_idx", After: at(-10), Before: at(0).Add(20 * time.Second)}},
+		Statements: []outcome.Statement{{QueryID: "2002", Text: "SELECT * FROM orders WHERE customer_id = $1"}},
+		Plans:      []telemetry.PlanRecord{{PlanID: "plan_1", ObservedAt: at(-30), Source: plan.SourceAutoExplain, Mode: "estimated", QueryID: "2002", Linkage: "query_id", Plan: raw}}}
+	open := []string{"query_regression:critical:open", "role:query_regression:independent", "tell:new:query_regression"}
+	known := evaluation("index_dropped", "A statement got slower when an index was dropped that its plan had used. The incident names the change, and the next step is about the index.", "incidents", in,
+		append(slices.Clone(open), "change:schema.index_dropped:public.orders.orders_customer_id_idx:high"), true)
+	in.Changes[0].After, in.Changes[0].Before = at(-20), at(-10)
+	return []scenario{known, evaluation("index_dropped_before", "The same, but the statement was still fast after the index was gone: the index is not the cause, and none is named.", "incidents", in, open, true)}
 }
 
 func scenarios() []scenario {
@@ -647,6 +675,11 @@ func (s scenario) check(t *testing.T) {
 	n, want := len(got), 0 // a gap is not a finding, nor is a role or a message
 	for _, in := range r.State.Incidents {
 		got = append(got, "role:"+in.Kind+":"+in.Role)
+		for _, l := range in.Links {
+			if l.Episode == 0 {
+				got = append(got, "change:"+l.Kind+":"+l.Key+":"+l.Confidence)
+			}
+		}
 	}
 	for _, x := range r.Notices {
 		got = append(got, "tell:"+x.Action+":"+x.Lead.Kind)
@@ -658,7 +691,7 @@ func (s scenario) check(t *testing.T) {
 		got = append(got, "verdict:"+r.Verdict, "performance:"+r.Performance)
 	}
 	for _, w := range s.want {
-		if !strings.HasPrefix(w, "role:") && !strings.HasPrefix(w, "tell:") {
+		if !strings.HasPrefix(w, "role:") && !strings.HasPrefix(w, "tell:") && !strings.HasPrefix(w, "change:") {
 			want++
 		}
 		if !slices.Contains(got, w) {

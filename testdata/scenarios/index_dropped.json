@@ -1,0 +1,303 @@
+{
+ "name": "index_dropped",
+ "summary": "A statement got slower when an index was dropped that its plan had used. The incident names the change, and the next step is about the index.",
+ "request": {
+  "evaluate_schema_version": "1.0.0",
+  "id": "index_dropped",
+  "kind": "incidents",
+  "input": {
+   "now": "2026-01-15T12:01:01Z",
+   "batch": {
+    "telemetry_schema_version": "1.0.0",
+    "batch_id": "00000000-0000-4000-8000-000000000001",
+    "collector_id": "",
+    "epoch": "00000000-0000-4000-8000-000000000000",
+    "seq": 1,
+    "target": {
+     "fingerprint": "scenario00000001",
+     "database": "shop",
+     "version_num": 170002
+    },
+    "mode": "",
+    "start": "2026-01-15T12:00:00Z",
+    "end": "2026-01-15T12:01:00Z",
+    "sent_at": "2026-01-15T12:01:01Z",
+    "coverage": {
+     "wall_seconds": 60,
+     "covered_seconds": 60,
+     "expected_polls": 0,
+     "polls": 6
+    },
+    "collectors": [
+     {
+      "name": "activity",
+      "status": "ok"
+     },
+     {
+      "name": "statements",
+      "status": "ok"
+     }
+    ],
+    "metrics": [
+     {
+      "name": "pg_statement_calls",
+      "kind": "delta",
+      "unit": "calls",
+      "at": "2026-01-15T12:00:55Z",
+      "interval_seconds": 60,
+      "value": 600
+     },
+     {
+      "name": "pg_up",
+      "kind": "gauge",
+      "unit": "bool",
+      "at": "2026-01-15T12:00:55Z",
+      "value": 1
+     }
+    ],
+    "queries": [
+     {
+      "query_id": "2002",
+      "top_level": true,
+      "calls": 600,
+      "total_ms": 27000,
+      "rows": 7200,
+      "shared_blks_hit": 1200000,
+      "shared_blks_read": 30000,
+      "temp_blks": 0,
+      "wal_bytes": 0
+     }
+    ]
+   },
+   "state": {
+    "last_end": "2026-01-15T12:00:00Z",
+    "observed_seconds": 7200,
+    "signals": [
+     {
+      "kind": "query_regression",
+      "key": "2002//true",
+      "breach_seconds": 60,
+      "clear_seconds": 0,
+      "quiet_seconds": 0
+     }
+    ],
+    "incidents": null,
+    "baselines": [
+     {
+      "key": "2002//true",
+      "calls": 30000,
+      "total_ms": 60000,
+      "seconds": 3000,
+      "at": "2026-01-15T11:59:00Z"
+     }
+    ]
+   },
+   "changes": [
+    {
+     "kind": "schema.index_dropped",
+     "object": "public.orders.orders_customer_id_idx",
+     "occurred_after": "2026-01-15T11:50:00Z",
+     "occurred_before": "2026-01-15T12:00:20Z"
+    }
+   ],
+   "statements": [
+    {
+     "query_id": "2002",
+     "text": "SELECT * FROM orders WHERE customer_id = $1"
+    }
+   ],
+   "plans": [
+    {
+     "plan_id": "plan_1",
+     "observed_at": "2026-01-15T11:30:00Z",
+     "source": "auto_explain",
+     "mode": "estimated",
+     "query_id": "2002",
+     "linkage": "query_id",
+     "structure_hash": "",
+     "has_timing": false,
+     "has_buffers": false,
+     "plan": {
+      "plan_schema_version": "1.0.0",
+      "plan_id": "plan_c4f1f2ec5554e58a",
+      "structure_hash": "4758c8e8f0572d1e",
+      "observed_at": "2026-01-15T11:30:00Z",
+      "source": "auto_explain",
+      "mode": "estimated",
+      "version_num": 170002,
+      "query_id": "2002",
+      "linkage": "query_id",
+      "has_timing": false,
+      "has_buffers": false,
+      "nodes": 1,
+      "root": {
+       "type": "Index Scan",
+       "relation": "orders",
+       "index": "orders_customer_id_idx",
+       "index_cond": "(customer_id = ?)",
+       "plan_rows": 12
+      }
+     }
+    }
+   ]
+  }
+ },
+ "result": {
+  "evaluated": true,
+  "transitions": [
+   {
+    "action": "opened",
+    "kind": "query_regression",
+    "key": "2002//true",
+    "episode": 1,
+    "severity": "critical",
+    "title": "Query 2002 slower than usual",
+    "unit": "times baseline",
+    "observed": 22.5,
+    "peak": 22.5,
+    "expected": 2,
+    "at": "2026-01-15T12:01:00Z",
+    "opened_at": "2026-01-15T12:01:00Z",
+    "coverage": 1,
+    "evidence": {
+     "baseline_calls": 30000,
+     "baseline_mean_ms": 2,
+     "calls": 600,
+     "extra_ms": 25800,
+     "mean_ms": 45,
+     "query_id": "2002",
+     "reads_per_call": 50,
+     "rows_per_call": 12,
+     "temp_blocks": 0
+    },
+    "next_step": "Compare the query's captured plans from before and after the change.",
+    "observed_text": "22.5 times the usual time per call",
+    "expected_text": "below 2.0 times the usual time per call",
+    "quality": "good: 100% of the interval observed",
+    "role": "independent",
+    "links": [
+     {
+      "relation": "caused_by",
+      "kind": "schema.index_dropped",
+      "key": "public.orders.orders_customer_id_idx",
+      "episode": 0,
+      "title": "Index orders_customer_id_idx on public.orders was dropped",
+      "rule": "index_dropped",
+      "since": "2026-01-15T12:01:00Z",
+      "confidence": "high",
+      "evidence_for": [
+       "The index was there at 2026-01-15 11:50:00 UTC and gone at 2026-01-15 12:00:20 UTC.",
+       "The plan captured at 2026-01-15 11:30:00 UTC used it.",
+       "The statement last ran at its usual speed, 2 ms per call, in the interval that ended 2026-01-15 11:59:00 UTC."
+      ],
+      "alternatives": [
+       "Its data or its parameters may have changed at the same time; a test on a branch with the index tells."
+      ],
+      "numbers": {
+       "usual_ms": 2
+      }
+     }
+    ],
+    "message": "query_regression/2002//true@1768478460000"
+   }
+  ],
+  "notices": [
+   {
+    "action": "new",
+    "message": "query_regression/2002//true@1768478460000",
+    "severity": "critical",
+    "lead": {
+     "kind": "query_regression",
+     "key": "2002//true",
+     "episode": 1,
+     "title": "Query 2002 slower than usual",
+     "role": "independent",
+     "severity": "critical",
+     "active": true,
+     "observed_text": "22.5 times the usual time per call",
+     "expected_text": "below 2.0 times the usual time per call",
+     "confidence": "high"
+    },
+    "symptoms": [],
+    "next_step": "Find out whether dropping the index orders_customer_id_idx on public.orders was meant. If it was not, test creating it again on a branch first.",
+    "change": {
+     "kind": "schema.index_dropped",
+     "key": "public.orders.orders_customer_id_idx",
+     "episode": 0,
+     "title": "Index orders_customer_id_idx on public.orders was dropped"
+    }
+   }
+  ],
+  "state": {
+   "last_end": "2026-01-15T12:01:00Z",
+   "observed_seconds": 7260,
+   "signals": [
+    {
+     "kind": "query_regression",
+     "key": "2002//true",
+     "breach_seconds": 120,
+     "clear_seconds": 0,
+     "quiet_seconds": 0
+    }
+   ],
+   "incidents": [
+    {
+     "kind": "query_regression",
+     "key": "2002//true",
+     "active": true,
+     "severity": "critical",
+     "episode": 1,
+     "title": "Query 2002 slower than usual",
+     "opened_at": "2026-01-15T12:01:00Z",
+     "observed": 22.5,
+     "peak": 22.5,
+     "expected": 2,
+     "role": "independent",
+     "links": [
+      {
+       "relation": "caused_by",
+       "kind": "schema.index_dropped",
+       "key": "public.orders.orders_customer_id_idx",
+       "episode": 0,
+       "title": "Index orders_customer_id_idx on public.orders was dropped",
+       "rule": "index_dropped",
+       "since": "2026-01-15T12:01:00Z",
+       "confidence": "high",
+       "evidence_for": [
+        "The index was there at 2026-01-15 11:50:00 UTC and gone at 2026-01-15 12:00:20 UTC.",
+        "The plan captured at 2026-01-15 11:30:00 UTC used it.",
+        "The statement last ran at its usual speed, 2 ms per call, in the interval that ended 2026-01-15 11:59:00 UTC."
+       ],
+       "alternatives": [
+        "Its data or its parameters may have changed at the same time; a test on a branch with the index tells."
+       ],
+       "numbers": {
+        "usual_ms": 2
+       }
+      }
+     ],
+     "message": "query_regression/2002//true@1768478460000",
+     "told": "critical",
+     "lead": "query_regression/2002//true/1 schema.index_dropped/public.orders.orders_customer_id_idx",
+     "told_next_step": "Find out whether dropping the index orders_customer_id_idx on public.orders was meant. If it was not, test creating it again on a branch first."
+    }
+   ],
+   "baselines": [
+    {
+     "key": "2002//true",
+     "calls": 30000,
+     "total_ms": 60000,
+     "seconds": 3000,
+     "at": "2026-01-15T11:59:00Z"
+    },
+    {
+     "key": "statement_calls",
+     "calls": 600,
+     "total_ms": 0,
+     "seconds": 60,
+     "at": "2026-01-15T12:01:00Z"
+    }
+   ]
+  }
+ }
+}

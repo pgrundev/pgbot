@@ -26,7 +26,9 @@ type Notice struct {
 	// Symptoms are the other incidents of the message.
 	Symptoms []Member `json:"symptoms"`
 	NextStep string   `json:"next_step"`
-	// CauseFound: the message named another incident before.
+	// Change is what explains the lead, when that is a change and no incident.
+	Change *Ref `json:"change,omitempty"`
+	// CauseFound: the message named another incident before, or no change.
 	CauseFound bool `json:"cause_found,omitempty"`
 	// Correction: the next step people were given is not the right one any more. Where
 	// a sent message cannot be changed, this is worth another one.
@@ -108,7 +110,7 @@ func (s *step) finish() []Notice {
 		}
 		n := s.notice(m)
 		was, known := before[m]
-		found := leads[m] != "" && leads[m] != leadName(n.Lead)
+		found := leads[m] != "" && leads[m] != leadName(n)
 		switch {
 		case !known:
 			n.Action = NoticeNew
@@ -125,7 +127,7 @@ func (s *step) finish() []Notice {
 		}
 		for _, in := range s.incidents {
 			if in.Message == m {
-				in.Told, in.Lead, in.ToldStep = highest, leadName(n.Lead), n.NextStep
+				in.Told, in.Lead, in.ToldStep = highest, leadName(n), n.NextStep
 			}
 		}
 		out = append(out, n)
@@ -176,7 +178,13 @@ func (s *step) message(in *Incident) string {
 	return messageID(in)
 }
 
-func leadName(m Member) string { return fmt.Sprintf("%s/%s/%d", m.Kind, m.Key, m.Episode) }
+func leadName(n Notice) string {
+	name := fmt.Sprintf("%s/%s/%d", n.Lead.Kind, n.Lead.Key, n.Lead.Episode)
+	if n.Change != nil {
+		name += " " + n.Change.Kind + "/" + n.Change.Key
+	}
+	return name
+}
 
 func (s *step) notice(message string) Notice {
 	var all []*Incident
@@ -197,6 +205,9 @@ func (s *step) notice(message string) Notice {
 	n := Notice{Action: NoticeResolved, Message: message, Symptoms: []Member{}}
 	lead := s.lead(all[0])
 	n.Lead, n.NextStep = s.member(lead), s.nextStep(lead)
+	if l := lead.changeOf(); l != nil {
+		n.Change = &l.Ref
+	}
 	if !lead.Active && all[0].Active { // what is left has to be looked at by itself
 		n.NextStep = s.nextStep(all[0])
 	}
