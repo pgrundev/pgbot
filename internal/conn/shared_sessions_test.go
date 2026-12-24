@@ -1,24 +1,190 @@
 package conn
 
 import (
+	"bytes"
 	"context"
+	"encoding/binary"
 	"errors"
+	"io"
+	"net"
+	"net/url"
 	"os"
+	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
+	"syscall"
 	"testing"
 
 	"github.com/pgrundev/pggo"
 )
 
-func TestIsRefusedStartupParam(t *testing.T) {
-	if !isRefusedStartupParam(errors.New(`FATAL: unsupported startup parameter: default_transaction_read_only (SQLSTATE 08P01)`)) {
-		t.Error("PgBouncer's refusal not recognised")
+func TestMayBeRefusedParam(t *testing.T) {
+	pg := func(code, msg string) error {
+		return &pggo.ConnectError{Addr: "x:5432", Err: &pggo.PgError{Severity: "FATAL", Code: code, Message: msg}}
 	}
-	for _, e := range []error{nil, errors.New("password authentication failed"), errors.New("connection refused")} {
-		if isRefusedStartupParam(e) {
+	for _, e := range []error{
+		pg("08P01", "unsupported startup parameter: pgbot.direct"), // PgBouncer
+		pg("0A000", "Feature not supported: RDS Proxy currently doesn't support the option pgbot.direct"),
+		pg("XX000", "something a pooler of tomorrow says"),
+		pg("28P01", "startup parameter not allowed"), // its text wins over its code
+		&pggo.ConnectError{Err: io.EOF},              // hangs up without a word
+		&pggo.ConnectError{Err: &net.OpError{Op: "read", Err: syscall.ECONNRESET}},
+	} {
+		if !mayBeRefusedParam(e) {
+			t.Errorf("not tried again without the parameter: %v", e)
+		}
+	}
+	for _, e := range []error{
+		nil,
+		pg("28P01", "password authentication failed for user \"app\""),
+		pg("3D000", "database \"nope\" does not exist"),
+		pg("53300", "sorry, too many clients already"),
+		pg("57P03", "the database system is starting up"),
+		&pggo.ConnectError{Err: &net.OpError{Op: "dial", Err: syscall.ECONNREFUSED}},
+		&pggo.ConnectError{Err: &pggo.AuthError{Err: errors.New("server requested a password but none was provided")}},
+		&pggo.ConnectError{Err: &pggo.TLSError{Err: errors.New("server refused TLS")}},
+	} {
+		if mayBeRefusedParam(e) {
 			t.Errorf("%v misread as a refused startup parameter", e)
 		}
+	}
+}
+
+// refusingProxy forwards to a PostgreSQL server, but answers a startup message that
+// carries pgbot's parameter with answer (an ErrorResponse, or nil to hang up).
+// It counts the connections.
+func refusingProxy(t *testing.T, backend string, answer []byte) (addr string, seen *atomic.Int32) {
+	t.Helper()
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { l.Close() })
+	seen = &atomic.Int32{}
+	go func() {
+		for {
+			c, err := l.Accept()
+			if err != nil {
+				return
+			}
+			seen.Add(1)
+			go func() {
+				defer c.Close()
+				var msg []byte
+				for {
+					head := make([]byte, 8)
+					if _, err := io.ReadFull(c, head); err != nil {
+						return
+					}
+					rest := make([]byte, binary.BigEndian.Uint32(head)-8)
+					if _, err := io.ReadFull(c, rest); err != nil {
+						return
+					}
+					if binary.BigEndian.Uint32(head[4:]) != 80877103 { // not an SSLRequest
+						msg = append(head, rest...)
+						break
+					}
+					_, _ = c.Write([]byte{'N'})
+				}
+				if bytes.Contains(msg, []byte(sharedProbeParam)) {
+					_, _ = c.Write(answer)
+					return
+				}
+				if backend == "" {
+					// Just enough of a server for the driver to call it connected.
+					_, _ = c.Write([]byte("R\x00\x00\x00\x08\x00\x00\x00\x00" +
+						"S\x00\x00\x00\x19client_encoding\x00UTF8\x00" +
+						"S\x00\x00\x00\x17DateStyle\x00ISO, MDY\x00" +
+						"Z\x00\x00\x00\x05I"))
+					_, _ = io.Copy(io.Discard, c)
+					return
+				}
+				s, err := net.Dial("tcp", backend)
+				if err != nil {
+					return
+				}
+				defer s.Close()
+				_, _ = s.Write(msg)
+				go func() { _, _ = io.Copy(s, c); s.Close() }()
+				_, _ = io.Copy(c, s)
+			}()
+		}
+	}()
+	return l.Addr().String(), seen
+}
+
+func errorResponse(code, message string) []byte {
+	body := []byte("SFATAL\x00C" + code + "\x00M" + message + "\x00\x00")
+	return append(binary.BigEndian.AppendUint32([]byte{'E'}, uint32(len(body)+4)), body...)
+}
+
+var refusals = map[string][]byte{
+	"PgBouncer": errorResponse("08P01", "unsupported startup parameter: pgbot.direct"),
+	"RDS Proxy": errorResponse("0A000", "Feature not supported: RDS Proxy currently doesn't support this option"),
+	"no words":  nil,
+}
+
+func TestConnectMarkedThroughRefusingPooler(t *testing.T) {
+	try := func(answer []byte) (bool, int32, error) {
+		addr, seen := refusingProxy(t, "", answer)
+		cfg, err := pggo.ParseConfig("postgres://app@" + addr + "/app?sslmode=disable")
+		if err != nil {
+			t.Fatal(err)
+		}
+		c, shared, err := connectMarked(context.Background(), cfg)
+		if err == nil {
+			c.Close()
+		}
+		return shared, seen.Load(), err
+	}
+	for name, answer := range refusals {
+		if shared, seen, err := try(answer); err != nil || !shared || seen != 2 {
+			t.Errorf("%s: shared=%v attempts=%d err=%v", name, shared, seen, err)
+		}
+	}
+	// A wrong password is reported as it is, after one attempt.
+	if shared, seen, err := try(errorResponse("28P01", "password authentication failed")); err == nil || shared || seen != 1 {
+		t.Errorf("wrong password: shared=%v attempts=%d err=%v", shared, seen, err)
+	}
+}
+
+// Any pooler that refuses the parameter, in whatever words: pgbot connects, and
+// treats the sessions as shared.
+func TestIntegration_poolerRefusesInItsOwnWords(t *testing.T) {
+	d := os.Getenv("PGBOT_TEST_DSN")
+	if d == "" {
+		t.Skip("set PGBOT_TEST_DSN to run integration tests")
+	}
+	cfg, err := pggo.ParseConfig(d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	backend := net.JoinHostPort(cfg.Host, strconv.Itoa(cfg.Port))
+	for name, answer := range refusals {
+		t.Run(name, func(t *testing.T) {
+			addr, _ := refusingProxy(t, backend, answer)
+			u, err := url.Parse(d)
+			if err != nil {
+				t.Fatal(err)
+			}
+			u.Host = addr
+			q := u.Query()
+			q.Set("sslmode", "disable")
+			u.RawQuery = q.Encode()
+			target, err := Connect(context.Background(), u.String())
+			if err != nil {
+				t.Fatalf("connect: %v", err)
+			}
+			defer target.Close()
+			if !target.Pooler.Detected || !target.Pooler.SharedSessions {
+				t.Errorf("not treated as a pooler: %+v", target.Pooler)
+			}
+			var ro string
+			if err := target.Pool.QueryRow(context.Background(), "SELECT current_setting('default_transaction_read_only')").Scan(&ro); err != nil || ro != "off" {
+				t.Errorf("a session setting was left behind: default_transaction_read_only=%q, %v", ro, err)
+			}
+		})
 	}
 }
 

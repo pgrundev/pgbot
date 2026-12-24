@@ -5,10 +5,13 @@ package conn
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"io"
 	"net/url"
 	"os"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/pgrundev/pggo"
@@ -314,18 +317,11 @@ func applySessionSetup(ctx context.Context, c *pggo.Conn, caps Capabilities, pin
 // identifier, which needs elevated read access on some managed providers).
 func probe(ctx context.Context, cc *pggo.Config) (Capabilities, PoolerInfo, uint32, error) {
 	// PostgreSQL accepts any name with a dot as a startup parameter; only a pooler
-	// refuses one (PgBouncer by default) or drops it (ignore_startup_parameters).
+	// refuses one (PgBouncer by default, RDS Proxy) or drops it (ignore_startup_parameters).
 	// Either way the server connections behind this client are shared, and the
 	// session SETs in applySessionSetup would stay on them for the application
 	// to inherit: read-only sessions and a 15 s statement_timeout in the app.
-	marked := cc.Copy()
-	marked.RuntimeParams[sharedProbeParam] = "on"
-	shared := false
-	c, err := pggo.ConnectConfig(ctx, marked)
-	if err != nil && isRefusedStartupParam(err) {
-		shared = true
-		c, err = pggo.ConnectConfig(ctx, cc)
-	}
+	c, shared, err := connectMarked(ctx, cc)
 	if err != nil {
 		return Capabilities{}, PoolerInfo{}, 0, fmt.Errorf("connect: %w", err)
 	}
@@ -452,8 +448,39 @@ func (t *Target) ReadOnlyTx(ctx context.Context, fn func(*pggo.Tx) error) error 
 // default_transaction_read_only from PostgreSQL 14 on, and then looks like a server.
 const sharedProbeParam = "pgbot.direct"
 
-// isRefusedStartupParam: PgBouncer's FATAL for a startup parameter it doesn't
-// forward. PostgreSQL itself never says this.
-func isRefusedStartupParam(err error) bool {
-	return err != nil && strings.Contains(err.Error(), "unsupported startup parameter")
+// connectMarked connects with the startup parameter only a pooler refuses. If that
+// fails and the same connection works without it, the parameter was the reason:
+// something between pgbot and PostgreSQL refused it, and shared is true.
+func connectMarked(ctx context.Context, cc *pggo.Config) (c *pggo.Conn, shared bool, err error) {
+	marked := cc.Copy()
+	marked.RuntimeParams[sharedProbeParam] = "on"
+	c, err = pggo.ConnectConfig(ctx, marked)
+	if err == nil || ctx.Err() != nil || !mayBeRefusedParam(err) {
+		return c, false, err
+	}
+	c, err = pggo.ConnectConfig(ctx, cc)
+	return c, err == nil, err
+}
+
+// mayBeRefusedParam reports whether a failed connection is worth a second try
+// without the parameter. Every pooler refuses in its own words and with its own
+// SQLSTATE, or just hangs up, so this lists what is certainly something else: the
+// failures PostgreSQL itself reports at login, and those before the startup message.
+// A wrong password in particular is not sent twice: it can lock the account.
+func mayBeRefusedParam(err error) bool {
+	var pg *pggo.PgError
+	if errors.As(err, &pg) {
+		if strings.Contains(pg.Message, "startup parameter") || strings.Contains(pg.Message, sharedProbeParam) {
+			return true
+		}
+		switch pg.Code {
+		case "28P01", // wrong password
+			"3D000",                   // no such database
+			"53300",                   // no free connection slot
+			"57P01", "57P02", "57P03": // shutting down, crashed, starting up
+			return false
+		}
+		return true
+	}
+	return errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) || errors.Is(err, syscall.ECONNRESET)
 }

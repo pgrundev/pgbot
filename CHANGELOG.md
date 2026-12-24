@@ -286,6 +286,14 @@ server, or if you share, store or send pgbot's output.
   a function raises itself (`RAISE`) has no known form: only its literals and numbers
   are masked. `pgbot logs` without `--json` prints the server's lines unchanged, as before.
 
+### Fixed
+- Through a transaction pooler such as PgBouncer or PgDog, pgbot left its 15-second
+  statement timeout, and with older versions of PgBouncer its read-only mode, on server
+  connections that the application got next. Long statements of the application were
+  cancelled, or its writes refused. Behind a pooler pgbot now sets its limits for each of
+  its own transactions only. This also holds for a pooler that refuses pgbot's test
+  parameter in its own words or by closing the connection, such as Amazon RDS Proxy.
+
 ## [0.11.1] - 2026-11-24
 
 ### Fixed
