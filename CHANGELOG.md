@@ -51,6 +51,12 @@ separately by `model.SchemaVersion` (currently 1.8.0).
 - `pgbot prompt` and the MCP tool `review_brief` give the same, with what the history of
   `pgbot monitor run` has. They also take an incident: `pgbot prompt sustained_blocking`.
 
+### Added: an agent sees the history
+- Three read-only MCP tools over what `pgbot monitor run` recorded: `incidents`, `history` (load,
+  waits, queries, blocking, metrics) and `fix_outcome`. They open no connection, are limited to
+  50 rows a list and 64 KiB, and name in `left_out` what did not fit. Without a history they say
+  that nobody collected, not that nothing happened.
+
 ### Changed: a brief names no roles
 - `pgbot prompt` and `review_brief` replace role and application names and the constants in index
   definitions, as `monitor run` does: the text is made to be handed on. SQL from which a constant

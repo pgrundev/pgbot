@@ -79,7 +79,7 @@ Written by a test from the code itself; do not edit.
 | `pgbot workbook note` | Add a note or a link |
 | `pgbot workbook show` | Print a workbook as Markdown |
 
-## MCP tools (20)
+## MCP tools (23)
 
 Served by `pgbot mcp`.
 
@@ -105,6 +105,9 @@ Served by `pgbot mcp`.
 | `diff_plans` | Compare two stored plans: structure change, time change, or evidence missing to tell |
 | `workbook` | Optimization workbooks in the local store |
 | `evaluate` | Judge evidence you already have, by the same rules as every other PGBot interface: the answer of `pgbot evaluate` |
+| `incidents` | Open and recent incidents that `pgbot monitor run` recorded on this machine, the open ones first: severity, times, evidence (measured), role and links (inferred: what explains it, with evidence for and against), message and next step |
+| `history` | What `pgbot monitor run` recorded over a time range: database load, waits, statements, blocking trees and metrics, compared with the period before |
+| `fix_outcome` | The fixes on record in the local history, with every check of whether they helped in production (after 1h, 24h, 7d): confirmed, no_change, worse or inconclusive, the reasons, and which checks are still to come |
 
 ## Kinds of evaluation (11)
 

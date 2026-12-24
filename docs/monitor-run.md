@@ -116,6 +116,27 @@ goes to stderr when a verdict changes. If the problem returns after a fix was co
   `--no-inspect` they are not known, and only an index can still be confirmed.
 - The 7 day check needs a week of history from before the change.
 
+## Briefs and agents
+
+`pgbot prompt` takes an incident as well as a finding or a recommendation: `KIND`, or `KIND/KEY` for
+one of several, looking back 30 days. The brief holds what was measured, the inferred cause, a captured plan, the
+existing indexes and how the fix will be confirmed.
+
+`pgbot mcp` has three read-only tools over the same file. They open no connection and show what is
+on file:
+
+| Tool | Arguments | Default |
+|---|---|---|
+| `incidents` | `last`, `from`, `to`, `open_only`, `target` | 7 days |
+| `history` | `section` (`load`, `waits`, `queries`, `blocking`, `metrics`), `last`, `from`, `to`, `target` | one hour, all sections |
+| `fix_outcome` | `fix_id`, `target` | all fixes |
+
+- An answer has at most 50 rows in a list and 64 KiB, and fewer rows when they would not fit.
+  `left_out` says what is missing.
+- Without a history the answer is `available: false` with the reason, never an empty list.
+- They read the default file, `history.db`; one named with `--history` is not served.
+- The history was masked when it was written, by the code that masks what `--push` sends.
+
 ## What it adds to `inspect` and `advise`
 
 When a history exists for the target, `pgbot inspect` and `pgbot advise --kind query`

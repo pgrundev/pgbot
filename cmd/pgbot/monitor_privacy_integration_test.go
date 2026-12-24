@@ -329,6 +329,7 @@ func TestIntegration_nothingPrivateLeavesTheCollector(t *testing.T) {
 	// A brief of everything there is to say, by the command and by evaluate from the
 	// terminal's own inspection, which has all details.
 	files["briefs"] = privateBriefs(t, flags.storePath, f.history, before)
+	files["history tools"] = askHistoryTools(t, f.history)
 	for _, pattern := range []string{"h.db*", "spool/*", "spool/*/*"} {
 		paths, _ := filepath.Glob(filepath.Join(dir, pattern))
 		for _, p := range paths {
@@ -385,6 +386,32 @@ func privateBriefs(t *testing.T, storePath, historyPath string, before *model.Co
 	}
 	if !strings.Contains(out.String(), "public.orders") {
 		t.Errorf("the briefs are too empty to prove anything: %d incidents, %d findings", len(r.Incidents), len(before.Findings))
+	}
+	return out.Bytes()
+}
+
+// askHistoryTools reads a copy at the default path, the only one the tools serve.
+func askHistoryTools(t *testing.T, historyPath string) []byte {
+	t.Helper()
+	state := t.TempDir()
+	t.Setenv("XDG_STATE_HOME", state)
+	b, err := os.ReadFile(historyPath)
+	if err == nil {
+		err = os.Mkdir(filepath.Join(state, "pgbot"), 0o700)
+	}
+	if err == nil {
+		err = os.WriteFile(filepath.Join(state, "pgbot", "history.db"), b, 0o600)
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out bytes.Buffer
+	for name, part := range map[string]string{"incidents": "incidents", "history": "blocking", "fix_outcome": "fixes"} {
+		var doc map[string]any
+		out.WriteString(askTool(t, name, nil, &doc))
+		if rows, _ := doc[part].([]any); len(rows) == 0 && name != "incidents" { // seconds are too short for most incidents
+			t.Errorf("%s has no %s, which proves nothing", name, part)
+		}
 	}
 	return out.Bytes()
 }

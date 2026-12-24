@@ -25,10 +25,16 @@ diagnoses or act on the database.
 `advise` (`kind`: index, query, vacuum, plan or all). They return stable JSON.
 
 These read the local store only and open no connection: `list_advice` (stored
-recommendations and their state), `review_brief` (Markdown for one recommendation
-or finding), `list_plans`, `show_plan`, `diff_plans`, `workbook`, and `evaluate`. They take ids (`evaluate` takes the evidence itself),
-never file paths. (`history`, `logs`, `waits`, `activity`, `erd`, `report` and
+recommendations and their state), `review_brief` (Markdown for one recommendation,
+finding or incident), `list_plans`, `show_plan`, `diff_plans`, `workbook`, and `evaluate`. They take ids (`evaluate` takes the evidence itself),
+never file paths. (`logs`, `activity`, `erd`, `report` and
 everything that writes a local file are CLI-only.)
+
+What happened before now, if `pgbot monitor run` collects on this machine: `incidents`
+(open and recent; start with the one whose `role` is cause), `history` (load, waits,
+queries, blocking, metrics over a time range) and `fix_outcome` (did a recorded fix
+help). `available: false` means nobody collected, not that nothing happened. Say what
+was left out and what was not observed, and keep measured evidence apart from inferred links.
 
 **Otherwise run the CLI.** It needs a connection string for a read-capable role
 (ideally one with `pg_monitor`). Pick the command that matches the question:

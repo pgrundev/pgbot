@@ -1132,10 +1132,13 @@ on stdio, so an AI agent can call pgbot as a read-only tool. It exposes
 - `unused_indexes`, `top_queries`, `vacuum_health` — the CLI's focused views
 - `suggest_indexes` — planner-validated index recommendations (hypopg)
 - `advise` — the index, query, vacuum and plan advisors, and what they could not check
-- `list_advice`, `review_brief` — stored recommendations with their state, and a brief for one
+- `list_advice`, `review_brief` — stored recommendations with their state, and a brief for one,
+  or for a finding or an incident
 - `list_plans`, `show_plan`, `diff_plans`, `workbook` — plans and optimization evidence
-- `evaluate` — judge evidence you already have, by the same rules
   from the local store. They take ids only, never a file path
+- `incidents`, `history`, `fix_outcome` — what `pgbot monitor run` recorded on this machine:
+  problems and their causes, load over a time range, and whether a fix helped. No connection
+- `evaluate` — judge evidence you already have, by the same rules
 - `index_code_correlation` — grades each unused/redundant/invalid index
   (`catalog_proven` / `needs_code_check` / `inconclusive`) and, for the actionable
   ones, the exact identifiers to grep (all case conventions) with the instruction
