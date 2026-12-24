@@ -1358,6 +1358,55 @@
         "samples"
       ]
     },
+    "LockTotals": {
+      "properties": {
+        "exactness": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "stats_reset_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "by_type": {
+          "items": {
+            "$ref": "#/$defs/LockTypeTotal"
+          },
+          "type": "array"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "exactness"
+      ]
+    },
+    "LockTypeTotal": {
+      "properties": {
+        "lock_type": {
+          "type": "string"
+        },
+        "waits": {
+          "type": "integer"
+        },
+        "wait_ms": {
+          "type": "number"
+        },
+        "fastpath_exceeded": {
+          "type": "integer"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "lock_type",
+        "waits",
+        "wait_ms",
+        "fastpath_exceeded"
+      ]
+    },
     "Locks": {
       "properties": {
         "exactness": {
@@ -1380,6 +1429,9 @@
             "$ref": "#/$defs/BlockingRoot"
           },
           "type": "array"
+        },
+        "totals": {
+          "$ref": "#/$defs/LockTotals"
         }
       },
       "additionalProperties": false,

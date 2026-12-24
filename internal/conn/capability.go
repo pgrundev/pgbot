@@ -79,6 +79,7 @@ func (c Capabilities) ManagedProvider() bool {
 func (c Capabilities) HasStatWAL() bool               { return c.VersionNum >= 140000 } // pg_stat_wal
 func (c Capabilities) HasStatIO() bool                { return c.VersionNum >= 160000 } // pg_stat_io
 func (c Capabilities) HasStatCheckpointer() bool      { return c.VersionNum >= 170000 } // pg_stat_checkpointer
+func (c Capabilities) HasStatLock() bool              { return c.VersionNum >= 190000 } // pg_stat_lock
 func (c Capabilities) HasStatsFetchConsistency() bool { return c.VersionNum >= 150000 }
 func (c Capabilities) StatStatementsTotalCol() string { // renamed in PG13
 	if c.VersionNum >= 130000 {

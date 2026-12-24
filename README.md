@@ -17,7 +17,7 @@
   <a href="https://pkg.go.dev/github.com/pgrundev/pgbot"><img alt="Go Reference" src="https://pkg.go.dev/badge/github.com/pgrundev/pgbot.svg"></a>
   <a href="https://goreportcard.com/report/github.com/pgrundev/pgbot"><img alt="Go Report Card" src="https://goreportcard.com/badge/github.com/pgrundev/pgbot"></a>
   <a href="LICENSE"><img alt="License: Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-blue"></a>
-  <img alt="PostgreSQL 14–18" src="https://img.shields.io/badge/postgres-14%E2%80%9318-336791">
+  <img alt="PostgreSQL 14–19" src="https://img.shields.io/badge/postgres-14%E2%80%9319-336791">
 </p>
 
 <p align="center">
@@ -224,9 +224,9 @@ needs structured Postgres findings it can reason over.
 
 <a name="requirements"></a>
 <details>
-<summary><b>Requirements</b> — PostgreSQL 14–18, pg_monitor, Linux / macOS / Windows</summary>
+<summary><b>Requirements</b> — PostgreSQL 14–19, pg_monitor, Linux / macOS / Windows</summary>
 
-- PostgreSQL 14–18 (16–18 fully supported, 14–15 best-effort); collectors
+- PostgreSQL 14–19 (16–19 fully supported, 14–15 best-effort); collectors
   degrade rather than fail on older feature sets — see
   [Version support](#version-support).
 - A login role holding `pg_monitor` — see
@@ -1596,6 +1596,7 @@ Collectors degrade rather than fail when a capability is absent:
 | `pg_stat_wal` (WAL rates) | PG 14 | section marked unavailable |
 | `pg_stat_io` (buffers written) | PG 16 | `pg_stat_bgwriter` |
 | `pg_stat_checkpointer` | PG 17 | `pg_stat_bgwriter` |
+| `pg_stat_lock` (lock waits since the last reset, `locks.totals`) | PG 19 | marked unavailable |
 | `stats_fetch_consistency` | PG 15 | separate per-sample transactions |
 | `pg_stat_statements` | extension | queries section unavailable + install hint |
 
@@ -1603,7 +1604,7 @@ Collectors degrade rather than fail when a capability is absent:
 
 | Tier | Versions | In CI |
 |---|---|---|
-| **Supported** | PostgreSQL 16, 17, 18 | every PR + push |
+| **Supported** | PostgreSQL 16, 17, 18, 19 | every PR + push |
 | **Best-effort** | PostgreSQL 14, 15 | every PR + push |
 | Unsupported | PostgreSQL 13 and older | — (13 is [end-of-life](https://www.postgresql.org/support/versioning/)) |
 

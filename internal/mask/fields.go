@@ -29,6 +29,7 @@ var rules = func() map[string]rule {
 			ConnGroup: State
 			BlockingRow: WaitEvent
 			BlockingRoot: State
+			LockTypeTotal: LockType
 			TableStat: Schema Name
 			PartitionRollup: Schema Name
 			IndexStat: Schema Table Name Columns Method
@@ -103,7 +104,7 @@ func words(s string) map[string]bool {
 
 var (
 	// Settings that take one of PostgreSQL's own words (vartype enum up to
-	// PostgreSQL 18), and text settings without a private meaning.
+	// PostgreSQL 19), and text settings without a private meaning.
 	wordSettings = words(`archive_mode backslash_quote bytea_output client_min_messages composite_type_mismatch compute_query_id
 		constraint_exclusion debug_logical_replication_streaming debug_parallel_query default_toast_compression
 		default_transaction_isolation dynamic_shared_memory_type file_copy_method file_extend_method force_parallel_mode huge_pages
@@ -111,14 +112,14 @@ var (
 		log_statement password_encryption plan_cache_mode recovery_init_sync_method recovery_prefetch recovery_target_action
 		session_replication_role shared_memory_type ssl_max_protocol_version ssl_min_protocol_version stats_fetch_consistency
 		synchronous_commit syslog_facility trace_recovery_messages track_functions transaction_isolation wal_compression wal_level
-		wal_sync_method xmlbinary xmloption
+		wal_sync_method xmlbinary xmloption effective_wal_level timing_clock_source
 		client_encoding server_encoding server_version DateStyle TimeZone log_timezone log_destination
 		lc_collate lc_ctype lc_messages lc_monetary lc_numeric lc_time
 		pgaudit.log pgaudit.log_parameter auto_explain.log_format auto_explain.log_level pg_stat_statements.track`)
 	// Text settings: a number in them is somebody's value, not a quantity.
 	textSettings = words(`application_name archive_cleanup_command archive_command archive_library backtrace_functions bonjour_name
 		cluster_name config_file createrole_self_grant data_directory debug_io_direct default_table_access_method default_tablespace
-		default_text_search_config dynamic_library_path event_source extension_control_path extension_destdir external_pid_file hba_file
+		default_text_search_config dynamic_library_path event_source extension_control_path extension_destdir external_pid_file hba_file hosts_file
 		ident_file jit_provider krb_server_keyfile listen_addresses local_preload_libraries log_connections log_directory log_filename
 		log_line_prefix oauth_validator_libraries output_plugin_libraries primary_conninfo primary_slot_name promote_trigger_file
 		recovery_end_command recovery_target recovery_target_lsn recovery_target_name recovery_target_time recovery_target_timeline

@@ -13,6 +13,7 @@ import (
 	"github.com/pgrundev/pgbot/internal/collect"
 	"github.com/pgrundev/pgbot/internal/conn"
 	"github.com/pgrundev/pgbot/internal/findings"
+	"github.com/pgrundev/pgbot/internal/model"
 	"github.com/pgrundev/pgbot/internal/render"
 )
 
@@ -128,6 +129,35 @@ func TestIntegration_fullPipeline(t *testing.T) {
 	out := buf.String()
 	if strings.Contains(out, "@example.com") {
 		t.Error("PII leaked into JSON output")
+	}
+}
+
+// pg_stat_lock came with PostgreSQL 19. Before it the totals say why they are
+// absent; from it on they come with the reset time that makes them readable.
+func TestIntegration_lockTotals(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	target, err := conn.Connect(ctx, dsn(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer target.Close()
+	c, err := collect.Run(ctx, target, collect.Options{Interval: 200 * time.Millisecond})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.Locks == nil || c.Locks.Totals == nil {
+		t.Fatal("no lock totals and no reason")
+	}
+	lt := c.Locks.Totals
+	if !target.Caps.HasStatLock() {
+		if lt.Exactness != model.ExactnessUnavailable || lt.Reason == "" || lt.ByType != nil {
+			t.Errorf("before 19: %+v", lt)
+		}
+		return
+	}
+	if lt.Exactness != model.ExactnessCumulative || lt.StatsResetAt == nil || len(lt.ByType) < 10 {
+		t.Errorf("on 19: %+v", lt)
 	}
 }
 

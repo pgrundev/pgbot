@@ -467,7 +467,28 @@ func renderLocks(b *strings.Builder, st styler, c *model.Context) {
 		fmt.Fprintf(tw, "  %d\t%v\t%.0fs\t%s\n", ch.BlockedPID, ch.BlockingPIDs, ch.WaitSeconds, truncate(ch.BlockedQuery, 40))
 	}
 	tw.Flush()
+	if line := lockTotalsLine(c.Locks.Totals); line != "" {
+		fmt.Fprintf(b, "  %s\n", st.dim(line))
+	}
 	fmt.Fprintln(b)
+}
+
+// lockTotalsLine puts the sessions blocked now next to what the server has counted
+// since its statistics were reset (PG19+). A total, so nothing is judged by it.
+func lockTotalsLine(t *model.LockTotals) string {
+	if t == nil || t.StatsResetAt == nil {
+		return ""
+	}
+	var parts []string
+	for _, r := range t.ByType {
+		if r.Waits > 0 {
+			parts = append(parts, fmt.Sprintf("%s %s (%s s)", r.LockType, humanNum(float64(r.Waits)), humanNum(r.WaitMS/1000)))
+		}
+	}
+	if len(parts) == 0 {
+		return ""
+	}
+	return fmt.Sprintf("whole server, waits over deadlock_timeout since %s: %s", t.StatsResetAt.UTC().Format("2006-01-02 15:04 UTC"), strings.Join(parts, ", "))
 }
 
 func renderQueries(b *strings.Builder, st styler, c *model.Context) {

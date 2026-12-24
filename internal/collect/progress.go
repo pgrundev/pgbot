@@ -36,14 +36,19 @@ func (progressCollector) Sample(ctx context.Context, t *conn.Target, caps conn.C
 		   CASE WHEN heap_blks_total>0 THEN round(100.0*heap_blks_scanned/heap_blks_total,1) ELSE NULL END AS pct
 		 FROM pg_stat_progress_vacuum`,
 	}
+	// PG19 has REPACK, which its pg_stat_progress_cluster relabels as the old commands.
+	rewrite, rewriteView := "'cluster'", "pg_stat_progress_cluster"
+	if caps.VersionNum >= 190000 {
+		rewrite, rewriteView = "CASE command WHEN 'REPACK' THEN 'repack' ELSE 'cluster' END", "pg_stat_progress_repack"
+	}
 	if caps.VersionNum >= 120000 {
 		parts = append(parts,
 			`SELECT pid, 'create_index', nullif(relid,0)::regclass::text, phase,
 			   CASE WHEN blocks_total>0 THEN round(100.0*blocks_done/blocks_total,1) ELSE NULL END
 			 FROM pg_stat_progress_create_index`,
-			`SELECT pid, 'cluster', nullif(relid,0)::regclass::text, phase,
+			`SELECT pid, `+rewrite+`, nullif(relid,0)::regclass::text, phase,
 			   CASE WHEN heap_blks_total>0 THEN round(100.0*heap_blks_scanned/heap_blks_total,1) ELSE NULL END
-			 FROM pg_stat_progress_cluster`)
+			 FROM `+rewriteView)
 	}
 	if caps.VersionNum >= 130000 {
 		parts = append(parts,

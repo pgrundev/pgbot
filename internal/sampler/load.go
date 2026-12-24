@@ -133,7 +133,9 @@ func (l *Load) Cut(at time.Time) (samples []telemetry.LoadSample, covered float6
 // WaitClass maps a pg_stat_activity wait to one of telemetry.WaitClasses. No
 // reported wait is "none": the process may be on CPU, but nothing measured that.
 // WAL waits are split out of IO, LWLock and IPC because they share one cause; waits
-// for a block count as IO (model.CountedWait).
+// for a block count as IO (model.CountedWait). PostgreSQL 19 moved the buffer content
+// lock from LWLock to the type Buffer. It stays in its class; BufferCleanup is the
+// former BufferPin.
 func WaitClass(typ, event string) (class, ev string) {
 	typ, event = model.CountedWait(typ, event)
 	switch {
@@ -141,6 +143,8 @@ func WaitClass(typ, event string) (class, ev string) {
 		return "none", ""
 	case strings.HasPrefix(strings.ToLower(event), "wal"):
 		return "WAL", typ + ":" + event
+	case typ == "Buffer" && event != "BufferCleanup":
+		return "LWLock", typ + ":" + event
 	case typ != "WAL" && typ != "none" && telemetry.WaitClasses[typ]:
 		return typ, event
 	}

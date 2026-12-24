@@ -15,6 +15,9 @@ var sqlLocks string
 //go:embed sql/lock_roots.sql
 var sqlLockRoots string
 
+//go:embed sql/lock_totals.sql
+var sqlLockTotals string
+
 // locks = current blocking chains. blocked_query is RAW SQL and is scrubbed of
 // literals before entering the Context (unless --raw-query-text opts out).
 type locksCollector struct{}
@@ -36,16 +39,26 @@ type rootRow struct {
 	OtherDB bool    `db:"other_db"`
 }
 
+type lockTotalRow struct {
+	LockType         string     `db:"locktype"`
+	Waits            int64      `db:"waits"`
+	WaitMS           float64    `db:"wait_time"`
+	FastpathExceeded int64      `db:"fastpath_exceeded"`
+	StatsReset       *time.Time `db:"stats_reset"`
+}
+
 type locksSample struct {
-	Rows  []lockRow
-	Roots []rootRow
+	Rows      []lockRow
+	Roots     []rootRow
+	Totals    []lockTotalRow
+	TotalsErr error
 }
 
 func (locksCollector) Name() string                     { return "locks" }
 func (locksCollector) Kind() Kind                       { return KindGauge }
 func (locksCollector) Available(conn.Capabilities) bool { return true }
 
-func (locksCollector) Sample(ctx context.Context, t *conn.Target, _ conn.Capabilities) (any, error) {
+func (locksCollector) Sample(ctx context.Context, t *conn.Target, caps conn.Capabilities) (any, error) {
 	rows, err := queryMany[lockRow](ctx, t, sqlLocks)
 	if err != nil {
 		return nil, err
@@ -54,17 +67,20 @@ func (locksCollector) Sample(ctx context.Context, t *conn.Target, _ conn.Capabil
 	if len(rows) > 0 {
 		out.Roots, _ = queryMany[rootRow](ctx, t, sqlLockRoots) // best-effort detail
 	}
+	if caps.HasStatLock() {
+		out.Totals, out.TotalsErr = queryMany[lockTotalRow](ctx, t, sqlLockTotals)
+	}
 	return out, nil
 }
 
-func (locksCollector) Assemble(c *model.Context, _ conn.Capabilities, s sampled, _ time.Duration, opts Options) {
+func (locksCollector) Assemble(c *model.Context, caps conn.Capabilities, s sampled, _ time.Duration, opts Options) {
 	sm, ok := s.A.(locksSample)
 	if s.Err != nil || !ok {
 		c.Locks = &model.Locks{Section: unavail(s.Err, "pg_locks unavailable")}
 		return
 	}
 	rows := sm.Rows
-	l := &model.Locks{Section: model.Section{Exactness: model.ExactnessScraped}, BlockedCount: len(rows)}
+	l := &model.Locks{Section: model.Section{Exactness: model.ExactnessScraped}, BlockedCount: len(rows), Totals: lockTotals(caps, sm)}
 	for _, r := range sm.Roots {
 		l.Roots = append(l.Roots, model.BlockingRoot{
 			PID: int(r.PID), Blocks: r.Blocks, State: r.State, AppName: r.App, XactSeconds: round2(r.XactS), OtherDB: r.OtherDB,
@@ -88,4 +104,20 @@ func (locksCollector) Assemble(c *model.Context, _ conn.Capabilities, s sampled,
 		})
 	}
 	c.Locks = l
+}
+
+func lockTotals(caps conn.Capabilities, sm locksSample) *model.LockTotals {
+	switch {
+	case !caps.HasStatLock():
+		return &model.LockTotals{Section: model.Section{Exactness: model.ExactnessUnavailable, Reason: "pg_stat_lock requires PostgreSQL 19+"}}
+	case sm.TotalsErr != nil || len(sm.Totals) == 0:
+		return &model.LockTotals{Section: unavail(sm.TotalsErr, "pg_stat_lock returned no rows")}
+	}
+	out := &model.LockTotals{Section: model.Section{Exactness: model.ExactnessCumulative}, StatsResetAt: sm.Totals[0].StatsReset}
+	for _, r := range sm.Totals {
+		out.ByType = append(out.ByType, model.LockTypeTotal{
+			LockType: r.LockType, Waits: r.Waits, WaitMS: round2(r.WaitMS), FastpathExceeded: r.FastpathExceeded,
+		})
+	}
+	return out
 }

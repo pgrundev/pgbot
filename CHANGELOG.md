@@ -59,6 +59,21 @@ separately by `model.SchemaVersion` (currently 1.8.0).
   fell from 1.6 to 0.9 seconds. Statements of `pgbot sql run` keep the server's setting.
 - `docs/reference.md` lists every command, MCP tool, finding, advice, incident rule and metric.
 
+### PostgreSQL 19
+- PostgreSQL 19 is supported and tested like 16 to 18. HypoPG is packaged for it, so
+  `advise` works too.
+- `locks.totals` in `--json` holds the server's own counters of lock waits
+  (`pg_stat_lock`, 19+) per lock type, with the time of their last reset. The terminal
+  shows them under the sessions blocked now. They are totals, and no finding uses them.
+  Older versions give the reason why they are missing.
+- Fixed on 19: logical subscriptions could not be read at all, so their errors went
+  unnoticed (`sync_error_count` was split in two); `pgbot logs` did not recognize
+  completed checkpoints; `wait_lwlock_pressure` missed contention on buffer content, which
+  19 reports as `Buffer:*` (the load history keeps it in the class `LWLock`); a `REPACK`
+  in progress was shown as `cluster`.
+- On 17 and newer a subscription is listed once, also while it copies sequences or
+  applies a transaction in parallel.
+
 ### Changed severity
 - `blocking_chains` was `critical` for a wait of any length. It is now `info` below 30
   seconds, `warn` from there on or when the wait is not known, and `critical` from 5

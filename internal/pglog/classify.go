@@ -84,7 +84,7 @@ var (
 	reAutovacuum   = regexp.MustCompile(`^automatic (aggressive )?(vacuum|analyze)(?: to prevent wraparound)? of table "([^"]+)"`)
 	reVacContext   = regexp.MustCompile(`automatic (?:vacuum|analyze) of table "([^"]+)"`)
 	reElapsed      = regexp.MustCompile(`elapsed: ([\d.]+) s`)
-	reCheckpoint   = regexp.MustCompile(`^(checkpoint|restartpoint) complete: wrote (\d+) buffers`)
+	reCheckpoint   = regexp.MustCompile(`^(checkpoint|restartpoint) complete:(?: [a-z -]+:)? wrote (\d+) buffers`) // 19: "complete: fast force wait: wrote"
 	reCheckTimes   = regexp.MustCompile(`write=([\d.]+) s, sync=([\d.]+) s, total=([\d.]+) s`)
 	reCheckOften   = regexp.MustCompile(`^checkpoints are occurring too frequently \((\d+) seconds? apart\)`)
 	reSessionTime  = regexp.MustCompile(`^disconnection: session time: (\d+):(\d+):([\d.]+) `)

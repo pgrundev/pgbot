@@ -141,11 +141,16 @@ func (replicationCollector) Sample(ctx context.Context, t *conn.Target, caps con
 		out.Missing = append(out.Missing, "replication slots")
 	}
 
-	// Leader rows only (relid is set for table-sync workers). Error counters are
+	// Leader rows only: relid is set for table-sync workers, and parallel apply (PG16+)
+	// and sequence-sync (PG19+) workers are told apart by worker_type (PG17+). Error counters are
 	// PG15+; the join is written so an older server simply has none.
 	errCols, errJoin := "NULL::bigint AS apply_errors, NULL::bigint AS sync_errors", ""
 	if caps.VersionNum >= 150000 {
-		errCols = "e.apply_error_count AS apply_errors, e.sync_error_count AS sync_errors"
+		syncErrs := "e.sync_error_count"
+		if caps.VersionNum >= 190000 { // split into tables and sequences
+			syncErrs = "e.sync_table_error_count + e.sync_seq_error_count"
+		}
+		errCols = "e.apply_error_count AS apply_errors, " + syncErrs + " AS sync_errors"
 		errJoin = "LEFT JOIN pg_stat_subscription_stats e ON e.subid = s.subid"
 	}
 	if subs, err := queryMany[subRow](ctx, t, fmt.Sprintf(`
@@ -155,7 +160,8 @@ func (replicationCollector) Sample(ctx context.Context, t *conn.Target, caps con
 		       (SELECT p.subenabled FROM pg_subscription p WHERE p.oid = s.subid)      AS enabled,
 		       %s
 		FROM pg_stat_subscription s %s
-		WHERE s.relid IS NULL`, errCols, errJoin)); err == nil {
+		WHERE s.relid IS NULL
+		  AND coalesce(to_jsonb(s) ->> 'worker_type', 'apply') = 'apply'`, errCols, errJoin)); err == nil {
 		out.Subs = subs
 	} else {
 		out.Missing = append(out.Missing, "logical subscriptions")

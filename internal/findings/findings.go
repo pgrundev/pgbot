@@ -2623,19 +2623,33 @@ func ioEvidence(buckets []model.WaitBucket) []string {
 }
 
 // dominantLWLock returns the single largest LWLock:event and its share of the
-// whole window, or ("","",0) if there are no LWLock samples.
+// whole window, or ("","",0) if there are no LWLock samples. PostgreSQL 19 moved
+// LWLock:BufferContent to the type Buffer, one event per lock mode: those count as
+// the one lock they are.
 func dominantLWLock(buckets []model.WaitBucket) (typ, event string, share float64) {
 	for _, b := range buckets {
-		if b.Type != "LWLock" {
-			continue
+		switch {
+		case b.Type == "Buffer":
+			var modes []string
+			sum := 0.0
+			for _, e := range b.Events {
+				if e.Event != "BufferCleanup" { // a wait for pins, BufferPin before 19
+					modes, sum = append(modes, e.Event), sum+e.Share
+				}
+			}
+			if sum > share {
+				typ, event, share = b.Type, strings.Join(modes, "+"), sum
+			}
+		case b.Type != "LWLock":
+		case len(b.Events) == 0: // no specific event names (rare): the bucket share
+			if b.Share > share {
+				typ, event, share = b.Type, b.Type, b.Share
+			}
+		case b.Events[0].Share > share:
+			typ, event, share = b.Type, b.Events[0].Event, b.Events[0].Share
 		}
-		if len(b.Events) > 0 {
-			return "LWLock", b.Events[0].Event, b.Events[0].Share
-		}
-		// No specific event names (rare) — fall back to the bucket share.
-		return "LWLock", "LWLock", b.Share
 	}
-	return "", "", 0
+	return typ, event, share
 }
 
 // meanMs keeps sub-millisecond means readable: 0.17 ms must not print as "0".

@@ -33,10 +33,13 @@ attempts, so a check of the running worker alone misses this.
 Run on the subscriber, twice, some seconds apart. A rising number confirms it.
 
 ```sql
-SELECT subname, apply_error_count, sync_error_count, stats_reset
+SELECT *
 FROM   pg_stat_subscription_stats
 ORDER  BY subname;
 ```
+
+Look at `apply_error_count` and `sync_error_count`. PostgreSQL 19 splits the second
+into `sync_table_error_count` and `sync_seq_error_count` (sequences); pgbot adds them up.
 
 The server log holds the message, usually a duplicate key, a missing column or a
 missing privilege.

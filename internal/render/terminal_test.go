@@ -94,6 +94,19 @@ func TestFull_leadsWithStatusBoard(t *testing.T) {
 	}
 }
 
+// The server's counters stand next to the sessions blocked now, with their start.
+func TestLockTotalsLine(t *testing.T) {
+	at := time.Date(2026, 1, 2, 3, 4, 0, 0, time.UTC)
+	got := lockTotalsLine(&model.LockTotals{StatsResetAt: &at, ByType: []model.LockTypeTotal{
+		{LockType: "transactionid", Waits: 1200, WaitMS: 90_500}, {LockType: "relation"}}})
+	if want := "whole server, waits over deadlock_timeout since 2026-01-02 03:04 UTC: transactionid 1.2k (90.5 s)"; got != want {
+		t.Errorf("got %q, want %q", got, want)
+	}
+	if got := lockTotalsLine(&model.LockTotals{Section: model.Section{Exactness: model.ExactnessUnavailable}}); got != "" {
+		t.Errorf("without counters: %q", got)
+	}
+}
+
 func TestTerminal_cleanGroupedScoresHighAndShowsGauges(t *testing.T) {
 	c := sampleContext()
 	c.Findings = nil

@@ -351,6 +351,27 @@ type Locks struct {
 	// Roots are the sessions at the head of the chains: they block others and are
 	// not themselves blocked, so they are where the wait ends.
 	Roots []BlockingRoot `json:"roots,omitempty"`
+	// Totals are the server's own counters of lock waits (pg_stat_lock, PG19+).
+	// Since 1.8.0.
+	Totals *LockTotals `json:"totals,omitempty"`
+}
+
+// LockTotals counts the lock waits of the whole server since StatsResetAt. That is
+// a total, not a rate: it says nothing about now without a second reading. The
+// server counts a wait only once the lock was granted after more than
+// deadlock_timeout; shorter and canceled waits are in no counter.
+type LockTotals struct {
+	Section
+	StatsResetAt *time.Time      `json:"stats_reset_at,omitempty"`
+	ByType       []LockTypeTotal `json:"by_type,omitempty"` // every lock type the server lists, also those at 0
+}
+
+// LockTypeTotal is one row of pg_stat_lock.
+type LockTypeTotal struct {
+	LockType         string  `json:"lock_type"` // relation, transactionid, tuple, ...
+	Waits            int64   `json:"waits"`
+	WaitMS           float64 `json:"wait_ms"`
+	FastpathExceeded int64   `json:"fastpath_exceeded"` // locks that did not fit the fast-path slots
 }
 
 // BlockingRoot is one session holding up others. The last statement it ran is
@@ -731,7 +752,7 @@ type Progress struct {
 
 type ProgressOp struct {
 	PID       int      `json:"pid"`
-	Operation string   `json:"operation"` // vacuum | analyze | create_index | cluster | basebackup | copy
+	Operation string   `json:"operation"` // vacuum | analyze | create_index | cluster | repack | basebackup | copy
 	Relation  string   `json:"relation,omitempty"`
 	Phase     string   `json:"phase,omitempty"`
 	Pct       *float64 `json:"pct,omitempty"` // 0..100 where the view exposes a total
@@ -827,7 +848,7 @@ type Subscription struct {
 	LastMsgAgeSec float64 `json:"last_msg_age_sec,omitempty"`
 	Enabled       *bool   `json:"enabled,omitempty"`
 	ApplyErrors   *int64  `json:"apply_errors,omitempty"` // cumulative (PG15+)
-	SyncErrors    *int64  `json:"sync_errors,omitempty"`
+	SyncErrors    *int64  `json:"sync_errors,omitempty"`  // initial copies of tables; PG19+ also of sequences
 }
 
 type ReplicaRow struct {

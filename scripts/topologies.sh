@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # The tests that need more than one plain server: HypoPG, logical replication, a
 # streaming standby, PgBouncer (three ways) and PgDog. Without them these tests skip.
-#   scripts/topologies.sh [version ...]     (default: 14 15 16 17 18, side by side)
+#   scripts/topologies.sh [version ...]     (default: 14 15 16 17 18 19, side by side)
 # DOCKER="sudo docker" if yours needs it; PORT is the first of 10 ports per version;
 # QUICKSTART=1 adds the walk through docs/quickstart.md (5 minutes).
 set -uo pipefail
@@ -58,7 +58,7 @@ one() {
 }
 
 pids=() failed=0
-for v in ${*:-14 15 16 17 18}; do one "$v" & pids+=($!); done
+for v in ${*:-14 15 16 17 18 19}; do one "$v" & pids+=($!); done
 for p in "${pids[@]}"; do wait "$p" || failed=1; done
 echo "output: $OUT"
 exit $failed

@@ -34,6 +34,11 @@ services:
     command: ["-c", "shared_preload_libraries=pg_stat_statements"]
     environment: { POSTGRES_PASSWORD: pgbot }
     ports: ["55418:5432"]
+  pg19:
+    image: postgres:19
+    command: ["-c", "shared_preload_libraries=pg_stat_statements"]
+    environment: { POSTGRES_PASSWORD: pgbot }
+    ports: ["55419:5432"]
   # A PG that deliberately has NO pg_stat_statements, to exercise graceful
   # degradation (queries section marked unavailable, install hint emitted).
   pg17_nopgss:

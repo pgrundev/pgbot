@@ -26,6 +26,11 @@ all active-session samples.
 A wait for a block that another process reads or writes was an `LWLock` (`buffer_io`) up to
 PostgreSQL 13. It is time on storage, so it counts for [wait_io_bound](wait_io_bound.md) and not here.
 
+PostgreSQL 19 reports the lock on a buffer's content no longer as `LWLock:BufferContent`
+but as `Buffer:BufferShared`, `BufferShareExclusive` and `BufferExclusive`. pgbot adds
+these up and treats them as one lock. `Buffer:BufferCleanup` is the former `BufferPin`
+and does not count.
+
 Gated on `model.WaitMinSamples = 20` like every wait finding: fewer than 20 total samples
 is `Thin()` and nothing fires. The share is a fraction of *sampled moments*, not a measured
 lock-wait time.
@@ -50,13 +55,15 @@ tallying which `LWLock` event dominates active backends:
 -- READ-ONLY. Run repeatedly (e.g. \watch 0.1) over a minute and aggregate:
 -- the fraction of active samples on one LWLock event is what pgbot compares to 30%.
 -- One snapshot is not a profile — sample many times.
-SELECT wait_event AS lwlock_event,
-       count(*)   AS sampled
+-- On PostgreSQL 19 add up the Buffer events: they are modes of one lock.
+SELECT wait_event_type,
+       wait_event,
+       count(*) AS sampled
 FROM pg_stat_activity
 WHERE state = 'active'
-  AND wait_event_type = 'LWLock'
+  AND (wait_event_type = 'LWLock' OR wait_event_type = 'Buffer' AND wait_event <> 'BufferCleanup')
   AND pid <> pg_backend_pid()
-GROUP BY wait_event
+GROUP BY wait_event_type, wait_event
 ORDER BY sampled DESC;
 ```
 
@@ -72,7 +79,7 @@ FROM pg_stat_checkpointer;   -- PG17+; older: pg_stat_bgwriter (checkpoints_time
 
 The dominant event is the diagnosis — fix *that* subsystem, not LWLocks in general:
 
-- **`BufferMapping` / `BufferContent`** → the buffer cache is churning. Raise
+- **`BufferMapping` / `BufferContent`** (PG19+: `Buffer:*`) → the buffer cache is churning. Raise
   `shared_buffers`/RAM so hot pages stop being evicted and re-mapped; reduce the scan
   volume that thrashes it (see [wait_io_bound](wait_io_bound.md)).
 - **`WALWrite` / `WALInsert` / `WALBufferLock`** → commit/write concurrency. Tune

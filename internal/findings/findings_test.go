@@ -214,6 +214,21 @@ func TestWaitFindings_waitingForABlockIsIO(t *testing.T) {
 	}
 }
 
+// PostgreSQL 19 reports the buffer content lock as Buffer:*, one event per mode.
+func TestWaitFindings_bufferContentOn19(t *testing.T) {
+	fire := func(events ...model.WaitEvent) *model.Finding {
+		return has(Compute(&model.Context{WaitProfile: waitProfile(100,
+			[]model.WaitBucket{{Type: "CPU", Count: 60, Share: 0.6}, {Type: "Buffer", Count: 40, Share: 0.4, Events: events}}, nil)}), "wait_lwlock_pressure")
+	}
+	f := fire(model.WaitEvent{Event: "BufferExclusive", Count: 22, Share: 0.22}, model.WaitEvent{Event: "BufferShared", Count: 18, Share: 0.18})
+	if f == nil || !strings.Contains(f.Title, "40%") || !strings.Contains(f.Title, "BufferExclusive+BufferShared") {
+		t.Errorf("40%% on the buffer content lock: %+v", f)
+	}
+	if f := fire(model.WaitEvent{Event: "BufferCleanup", Count: 40, Share: 0.4}); f != nil {
+		t.Errorf("waiting for buffer pins is not lock pressure: %+v", f)
+	}
+}
+
 func TestWaitFindings_idleDatabaseSilent(t *testing.T) {
 	// 0 samples: an idle database. No wait findings.
 	c := &model.Context{WaitProfile: waitProfile(0, nil, nil)}

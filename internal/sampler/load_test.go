@@ -103,6 +103,7 @@ func TestWaitClass(t *testing.T) {
 		{"IPC", "BufferIO", "IO", "IPC:BufferIO"}, {"IPC", "BufferIo", "IO", "IPC:BufferIo"},
 		{"LWLock", "BufferIO", "IO", "LWLock:BufferIO"}, {"LWLock", "buffer_io", "IO", "LWLock:buffer_io"},
 		{"LWLock", "BufferMapping", "LWLock", "BufferMapping"}, {"IPC", "ParallelFinish", "IPC", "ParallelFinish"},
+		{"Buffer", "BufferExclusive", "LWLock", "Buffer:BufferExclusive"}, {"Buffer", "BufferCleanup", "Other", "Buffer:BufferCleanup"},
 	} {
 		if cl, ev := WaitClass(c[0], c[1]); cl != c[2] || ev != c[3] {
 			t.Errorf("%s:%s → %s %s", c[0], c[1], cl, ev)

@@ -24,7 +24,7 @@ install: build
 clean:
 	rm -rf bin
 
-# Full collector matrix against PG 13-18 (needs docker).
+# Full collector matrix against PG 13-19 (needs docker).
 matrix:
 	docker compose -f docker-compose.test.yml up -d
 	@echo "point PGBOT_TEST_DSN at each service and run: go test ./internal/collect/ -run Integration"

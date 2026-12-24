@@ -109,6 +109,10 @@ func TestClassify(t *testing.T) {
 		{"LOG", "", "process 9 still waiting for ShareLock on transaction 5 after 1000.054 ms", CategoryLockWait, "still waiting for ShareLock after 1000 ms, held by process 68: SELECT '?'"},
 		{"LOG", "", `temporary file: path "base/x", size 8699904`, CategoryTempFile, "temporary file of 8.3 MB: SELECT '?'"},
 		{"LOG", "", `automatic vacuum of table "app.public.t": index scans: 0`, CategoryAutovacuum, "automatic vacuum of public.t"},
+		{"LOG", "", "checkpoint complete: wrote 4142 buffers (25.3%); 0 WAL file(s) added; write=0.034 s, sync=0.120 s, total=0.163 s", CategoryCheckpoint, "checkpoint complete: 4142 buffers written in 0.2 s"},
+		// PostgreSQL 19 names the reasons first.
+		{"LOG", "", "checkpoint complete: fast force wait: wrote 158 buffers (1.0%), wrote 1 SLRU buffers; write=0.004 s, sync=0.037 s, total=0.057 s", CategoryCheckpoint, "checkpoint complete: 158 buffers written in 0.1 s"},
+		{"LOG", "", "restartpoint complete: end-of-recovery fast: wrote 7 buffers (0.0%)", CategoryCheckpoint, "restartpoint complete: 7 buffers written"},
 		{"LOG", "", "disconnection: session time: 1:00:02.981 user=secret database=app", CategoryDisconnect, "session ended after 3603 s"},
 		{"LOG", "", "unexpected EOF on client connection with an open transaction", CategoryDisconnect, "client connection lost with an open transaction"},
 		{"LOG", "", "server process (PID 12) was terminated by signal 9: Killed", CategoryRecovery, "a server process was terminated by signal 9"},
