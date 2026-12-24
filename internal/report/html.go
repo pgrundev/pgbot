@@ -223,7 +223,7 @@ func Render(c *model.Context, version string) string {
 			for _, e := range bk.Events {
 				evs = append(evs, fmt.Sprintf("%s %.0f%%", e.Event, e.Share*100))
 			}
-			rows = append(rows, []string{bk.Type, fmt.Sprintf("%.0f%%", bk.Share*100), strings.Join(evs, " · ")})
+			rows = append(rows, []string{model.WaitText(bk.Type), fmt.Sprintf("%.0f%%", bk.Share*100), strings.Join(evs, " · ")})
 		}
 		body.table([]string{"class", "share", "events"}, rows)
 		body.raw(`</section>`)

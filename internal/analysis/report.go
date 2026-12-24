@@ -208,6 +208,9 @@ func NotChecked(c *model.Context) []model.Unchecked {
 			add("replication", m, grant)
 		}
 	}
+	if m := findings.MemoryNotChecked(c); m != "" && !schemaOnly {
+		add("memory for sorts and hashes", m, "compare it with the server's memory; pgbot monitor run --host measures that where it runs beside the database")
+	}
 	if w := c.WaitProfile; w != nil && !w.Available && w.Reason != "" && w.Reason != model.WaitSamplerDisabledReason {
 		add("wait events", w.Reason, grant)
 	}

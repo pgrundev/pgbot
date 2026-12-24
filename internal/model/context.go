@@ -71,7 +71,10 @@ type Context struct {
 	DeltaSuppressedReason string       `json:"delta_suppressed_reason,omitempty"`
 	Events                []Event      `json:"events,omitempty"`       // what changed since the last run (T7)
 	WaitProfile           *WaitProfile `json:"wait_profile,omitempty"` // where time went, from ASH sampling (T8)
-	Findings              []Finding    `json:"findings"`
+	// ActivePeak and HostMemory say whether work_mem fits. Nil = not measured.
+	ActivePeak *ActivePeak `json:"active_peak,omitempty"`
+	HostMemory *HostMemory `json:"host_memory,omitempty"`
+	Findings   []Finding   `json:"findings"`
 	// HealthScore grades this inspection by its findings and by what it could see.
 	HealthScore *HealthScore `json:"health_score,omitempty"`
 	// Outlook is where measured trends lead: sequences, size, connections.
@@ -116,6 +119,28 @@ type Event struct {
 	Confidence     float64    `json:"confidence"` // 1.0 for real timestamps (reset/restart), lower for inferred ranges
 }
 
+// Sources of an ActivePeak.
+const (
+	PeakFromSampler = "sampler"         // this inspection's activity polls, of this database
+	PeakFromHistory = "monitor_history" // one reading a minute of `pgbot monitor run`, of the whole server
+)
+
+// ActivePeak is the most sessions seen active at the same time. A short look sees
+// less than the day's peak.
+type ActivePeak struct {
+	Sessions        int     `json:"sessions"`
+	ObservedSeconds float64 `json:"observed_seconds"`
+	Source          string  `json:"source" jsonschema:"enum=sampler,enum=monitor_history"`
+}
+
+// HostMemory is the memory of the machine or container PostgreSQL runs in, as
+// `pgbot monitor run --host` measured it. SQL cannot tell it.
+type HostMemory struct {
+	TotalBytes int64     `json:"total_bytes"`
+	Scope      string    `json:"scope"` // host | vm | container
+	MeasuredAt time.Time `json:"measured_at"`
+}
+
 // WaitProfile is the result of sampling pg_stat_activity many times over a short
 // window (active-session history): where the database spent its time. It is the
 // only signal that attributes TIME rather than counting events, and the only one
@@ -128,7 +153,7 @@ type WaitProfile struct {
 	Reason        string       `json:"reason,omitempty"`   // why unavailable (sampler disabled/failed)
 	Samples       int          `json:"samples"`            // total active-session samples captured
 	WindowSeconds float64      `json:"window_seconds"`     // wall-clock span the samples cover
-	Buckets       []WaitBucket `json:"buckets,omitempty"`  // by wait_event_type, share-descending (CPU is synthetic)
+	Buckets       []WaitBucket `json:"buckets,omitempty"`  // by wait class, share-descending
 	ByQuery       []QueryWaits `json:"by_query,omitempty"` // per query_id attribution (PG14+)
 }
 
@@ -145,7 +170,10 @@ func (w *WaitProfile) Thin() bool { return w != nil && w.Samples < WaitMinSample
 const WaitMinSamples = 20
 
 type WaitBucket struct {
-	Type   string      `json:"type"`  // Lock, LWLock, IO, Client, BufferPin, Timeout, Extension, CPU; a wait for a block another process reads or writes is IO
+	// Type is Lock, LWLock, IO, Client, BufferPin, Timeout, Extension or CPU. "CPU" is an
+	// old name: it means no reported wait, not measured CPU. A wait for a block that
+	// another process reads or writes is IO.
+	Type   string      `json:"type" jsonschema:"description=wait class; CPU means no reported wait\\, not measured CPU"`
 	Count  int         `json:"count"` // samples in this bucket
 	Share  float64     `json:"share"` // Count / total, 0..1
 	Events []WaitEvent `json:"events,omitempty"`

@@ -205,13 +205,14 @@
       "autovacuum_freeze_max_age": "200000000",
       "fsync": "on",
       "full_page_writes": "on",
+      "hash_mem_multiplier": "2",
       "max_connections": "200",
       "max_wal_size": "8192",
-      "shared_buffers": "1048576",
+      "shared_buffers": "8GB",
       "synchronous_commit": "on",
       "track_io_timing": "on",
       "wal_level": "replica",
-      "work_mem": "4096"
+      "work_mem": "4MB"
      }
     },
     "limits": {
@@ -265,6 +266,16 @@
       }
      ]
     },
+    "active_peak": {
+     "sessions": 12,
+     "observed_seconds": 604800,
+     "source": "monitor_history"
+    },
+    "host_memory": {
+     "total_bytes": 34359738368,
+     "scope": "host",
+     "measured_at": "2026-01-15T11:59:00Z"
+    },
     "findings": null
    }
   }
@@ -284,7 +295,7 @@
     "object": "setting:work_mem",
     "category": "queries",
     "severity": "warn",
-    "title": "Queries spilling to disk — work_mem is 4096",
+    "title": "Queries spilling to disk — work_mem is 4MB",
     "detail": "Sorts and hashes are writing 60.0 MiB/s of temporary files because they don't fit in work_mem, forcing slower on-disk operations.",
     "remediation": "Raise work_mem — but it's per-operation, so budget total ≈ work_mem × active connections; or add an index so the sort/hash is avoided.",
     "impact": {

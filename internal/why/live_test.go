@@ -105,8 +105,8 @@ func TestClassifyLiveCauses(t *testing.T) {
 
 	// CPU-dominant: executing, not waiting.
 	s = study(6, bucket("CPU", 80, 100), bucket("IO", 20, 100))
-	if r := ClassifyLive(s, nil); r.Cause != "cpu_saturated" {
-		t.Errorf("cpu expected: %+v", r)
+	if r := ClassifyLive(s, nil); r.Cause != "cpu_saturated" || !strings.Contains(strings.Join(r.Evidence, " "), "no reported wait") || strings.Contains(r.Headline+strings.Join(r.Evidence, " "), "on CPU") {
+		t.Errorf("busy without a reported wait expected: %+v", r)
 	}
 
 	// Nothing dominant → mixed, low confidence, no invented cause.

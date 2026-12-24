@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -169,7 +170,7 @@ func renderWaits(s *model.WaitStudy, group waitsGroup, target *conn.Target, f wa
 		fmt.Println(st.Head("DB time by wait class"))
 		for _, b := range s.Profile.Buckets {
 			bar := strings.Repeat("█", int(b.Share*20+0.5))
-			fmt.Printf("  %-10s %4.0f%%  %s\n", b.Type, b.Share*100, st.Dim(bar))
+			fmt.Printf("  %-16s %4.0f%%  %s\n", model.WaitText(b.Type), b.Share*100, st.Dim(bar))
 		}
 		fmt.Println()
 	}
@@ -235,7 +236,7 @@ func renderTopQueries(st render.Styler, s *model.WaitStudy) {
 		if n == 8 {
 			break
 		}
-		fmt.Printf("  %4.0f%%  %-24s %s\n", q.Share*100, st.Dim(q.TopEvent), truncStr(q.SampleText, 70))
+		fmt.Printf("  %4.0f%%  %-24s %s\n", q.Share*100, st.Dim(model.WaitText(q.TopEvent)), truncStr(q.SampleText, 70))
 	}
 	fmt.Println()
 }
@@ -253,7 +254,7 @@ func renderTopSessions(st render.Styler, s *model.WaitStudy) {
 		if sess.User != "" {
 			id += " " + sess.User + "@" + sess.DB
 		}
-		fmt.Printf("  %4.0f%%  %-28s %-20s %s\n", sess.Share*100, id, st.Dim(sess.TopEvent), truncStr(sess.SampleText, 50))
+		fmt.Printf("  %4.0f%%  %-28s %-20s %s\n", sess.Share*100, id, st.Dim(model.WaitText(cmp.Or(sess.TopEvent, sess.TopType))), truncStr(sess.SampleText, 50))
 	}
 	fmt.Println()
 }
@@ -307,8 +308,9 @@ func waitsConclusion(s *model.WaitStudy) string {
 			top.Share*100, b.HolderPID, b.HolderState, b.HolderXactAgeS, b.Observations)
 	}
 	switch top.Type {
-	case "CPU":
-		return fmt.Sprintf("mostly on-CPU (%.0f%% of samples) — the server is executing, not waiting.", top.Share*100)
+	case model.NoWait:
+		return fmt.Sprintf("mostly active without a reported wait (%.0f%% of samples). Such sessions usually compute, but nothing here\n"+
+			"measured the CPU, and PostgreSQL does not report every wait.", top.Share*100)
 	case "IO":
 		return fmt.Sprintf("mostly IO (%.0f%% of samples) — time went to reading/writing data, not lock contention.\n"+
 			"If one query dominates, `pgbot advise` can check indexes with planner validation.", top.Share*100)

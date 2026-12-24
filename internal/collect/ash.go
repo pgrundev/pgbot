@@ -12,11 +12,11 @@ import (
 )
 
 // WaitSample is one observation of one active backend at one instant. Nil
-// WaitEventType means the backend was on CPU (runnable), not waiting.
+// WaitEventType means it reported no wait; that is not measured CPU.
 type WaitSample struct {
 	PID           int32   `db:"pid"`
 	State         string  `db:"state"`
-	WaitEventType *string `db:"wait_event_type"` // NULL ⇒ on CPU
+	WaitEventType *string `db:"wait_event_type"` // NULL ⇒ no reported wait
 	WaitEvent     *string `db:"wait_event"`
 	QueryID       *int64  `db:"query_id"` // pg_stat_activity.query_id, PG14+
 	BackendType   string  `db:"backend_type"`
@@ -32,14 +32,14 @@ type WaitSample struct {
 	QueryText string  `db:"query_text"`
 }
 
-// wait returns the class the sample counts in and its event: "CPU" and no event
-// without a reported wait.
+// wait returns the class the sample counts in and its event: model.NoWait and no
+// event without a reported wait.
 func (s WaitSample) wait() (class, event string) {
 	if s.WaitEvent != nil {
 		event = *s.WaitEvent
 	}
 	if s.WaitEventType == nil || *s.WaitEventType == "" {
-		return "CPU", event
+		return model.NoWait, event
 	}
 	return model.CountedWait(*s.WaitEventType, event)
 }
@@ -78,6 +78,7 @@ type ashResult struct {
 	span     time.Duration
 	attempts int
 	failures int
+	peak     int // most client and parallel processes active in one poll
 }
 
 // ashPollBudget is the per-poll deadline. It is deliberately NOT the tick
@@ -127,6 +128,13 @@ func sampleWaitsOpt(ctx context.Context, t *conn.Target, caps conn.Capabilities,
 			return
 		}
 		res.samples = append(res.samples, got...)
+		busy := 0
+		for _, s := range got {
+			if s.BackendType == "client backend" || s.BackendType == "parallel worker" {
+				busy++
+			}
+		}
+		res.peak = max(res.peak, busy)
 	}
 
 	ticker := time.NewTicker(interval)
@@ -160,7 +168,7 @@ func profileFrom(ash ashResult, texts map[int64]string) *model.WaitProfile {
 }
 
 // buildWaitProfile rolls raw samples into shares by wait_event_type (with a
-// synthetic CPU bucket for on-CPU samples), each broken down by wait_event, and
+// bucket model.NoWait for samples without a wait), each broken down by wait_event, and
 // attributes time per query_id where the server supplied one. texts maps a
 // query_id to its scrubbed normalized text (best-effort, from the queries
 // collector). The profile is a distribution over a SAMPLE — it always carries
@@ -179,7 +187,7 @@ func buildWaitProfile(samples []WaitSample, window time.Duration, texts map[int6
 	for _, s := range samples {
 		typ, ev := s.wait()
 		byType[typ]++
-		if typ != "CPU" && ev != "" {
+		if typ != model.NoWait && ev != "" {
 			if byTypeEvent[typ] == nil {
 				byTypeEvent[typ] = map[string]int{}
 			}

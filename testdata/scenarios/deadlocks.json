@@ -205,13 +205,14 @@
       "autovacuum_freeze_max_age": "200000000",
       "fsync": "on",
       "full_page_writes": "on",
+      "hash_mem_multiplier": "2",
       "max_connections": "200",
       "max_wal_size": "8192",
-      "shared_buffers": "1048576",
+      "shared_buffers": "8GB",
       "synchronous_commit": "on",
       "track_io_timing": "on",
       "wal_level": "replica",
-      "work_mem": "16384"
+      "work_mem": "16MB"
      }
     },
     "limits": {
@@ -264,6 +265,16 @@
        ]
       }
      ]
+    },
+    "active_peak": {
+     "sessions": 12,
+     "observed_seconds": 604800,
+     "source": "monitor_history"
+    },
+    "host_memory": {
+     "total_bytes": 34359738368,
+     "scope": "host",
+     "measured_at": "2026-01-15T11:59:00Z"
     },
     "findings": null
    },
@@ -465,13 +476,14 @@
       "autovacuum_freeze_max_age": "200000000",
       "fsync": "on",
       "full_page_writes": "on",
+      "hash_mem_multiplier": "2",
       "max_connections": "200",
       "max_wal_size": "8192",
-      "shared_buffers": "1048576",
+      "shared_buffers": "8GB",
       "synchronous_commit": "on",
       "track_io_timing": "on",
       "wal_level": "replica",
-      "work_mem": "16384"
+      "work_mem": "16MB"
      }
     },
     "limits": {
@@ -524,6 +536,16 @@
        ]
       }
      ]
+    },
+    "active_peak": {
+     "sessions": 12,
+     "observed_seconds": 604800,
+     "source": "monitor_history"
+    },
+    "host_memory": {
+     "total_bytes": 34359738368,
+     "scope": "host",
+     "measured_at": "2026-01-15T11:59:00Z"
     },
     "findings": null
    }

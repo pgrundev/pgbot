@@ -1141,7 +1141,7 @@ func waitFindings(c *model.Context, add func(model.Finding)) {
 	for _, q := range w.ByQuery {
 		if q.Count >= waitLockQueryMinSamples && q.LockShare > waitLockContentionShare {
 			title := fmt.Sprintf("Query %s spends %.0f%% of its time waiting on locks", queryTag(q.QueryID), q.LockShare*100)
-			ev := []string{fmt.Sprintf("query_id %d · %d samples · top wait %s", q.QueryID, q.Count, orNone(q.TopEvent))}
+			ev := []string{fmt.Sprintf("query_id %d · %d samples · top wait %s", q.QueryID, q.Count, orNone(model.WaitText(q.TopEvent)))}
 			if q.SampleText != "" {
 				ev = append(ev, truncate(q.SampleText, 80))
 			}
@@ -1164,7 +1164,7 @@ func waitFindings(c *model.Context, add func(model.Finding)) {
 		add(model.Finding{
 			ID: "wait_io_bound", Severity: model.SeverityWarn,
 			Title:       fmt.Sprintf("%.0f%% of active time was spent waiting on IO", io*100),
-			Detail:      "Most active samples were waiting on the storage layer, not on CPU or locks. The working set may not fit in cache, or a few queries are scanning far more than they return.",
+			Detail:      "Most active samples were waiting on the storage layer, not on locks. The working set may not fit in cache, or a few queries are scanning far more than they return.",
 			Evidence:    ioEvidence(buckets),
 			Remediation: "Add RAM/shared_buffers or better indexes; check for large scans returning few rows.",
 			Impact: impact(model.DimThroughput, math.Min(90, io*100),
@@ -2326,8 +2326,8 @@ func connectionsOverprovisioned(c *model.Context, add func(model.Finding)) {
 
 // configSanity emits the config-value red flags: the two that risk data loss
 // (fsync/full_page_writes off), autovacuum off, a rotational random_page_cost on
-// an SSD-backed managed provider, an implausible work_mem × max_connections vs
-// effective_cache_size, and a cluster with no statement_timeout.
+// an SSD-backed managed provider, more work_mem than the server has memory for, and
+// a cluster with no statement_timeout.
 func configSanity(c *model.Context, add func(model.Finding)) {
 	if c.Settings == nil {
 		return
@@ -2374,26 +2374,7 @@ func configSanity(c *model.Context, add func(model.Finding)) {
 			Confidence:  0.7,
 		})
 	}
-	// Implausible worst-case sort memory: work_mem is per operation, so a busy
-	// cluster can allocate up to work_mem × max_connections; above effective_cache_size
-	// that's a mis-set knob inviting OOM.
-	if wm, ok1 := parseMemBytes(settingParam(c, "work_mem")); ok1 {
-		if ecs, ok2 := parseMemBytes(settingParam(c, "effective_cache_size")); ok2 && ecs > 0 {
-			if mc, err := strconv.Atoi(settingParam(c, "max_connections")); err == nil && mc > 0 {
-				worst := wm * int64(mc)
-				if worst > ecs {
-					add(model.Finding{
-						ID: "work_mem_overcommit", Object: "setting:work_mem", Severity: model.SeverityWarn,
-						Title:       fmt.Sprintf("work_mem × max_connections (%s) exceeds effective_cache_size (%s)", humanBytes(worst), humanBytes(ecs)),
-						Detail:      "work_mem is allocated per sort/hash operation, so worst-case memory under load is roughly work_mem × max_connections. When that exceeds the memory you've told the planner exists, a burst of concurrent sorts can push the host into OOM.",
-						Remediation: "Lower work_mem, cap concurrency with a pooler, or raise host memory. work_mem can also be raised per-session for the few queries that need it.",
-						Impact:      impact(model.DimRisk, 45, humanBytes(worst)+" worst-case", "work_mem × max_connections vs effective_cache_size"),
-						Confidence:  0.55,
-					})
-				}
-			}
-		}
-	}
+	workMemOvercommit(c, add)
 	if settingParam(c, "statement_timeout") == "0" {
 		add(model.Finding{
 			ID: "statement_timeout_unset", Object: "setting:statement_timeout", Severity: model.SeverityInfo,

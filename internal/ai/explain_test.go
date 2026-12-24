@@ -51,6 +51,9 @@ func TestBuildExplainPrompt_carriesFindingsAndCaveats(t *testing.T) {
 	if !strings.Contains(user, "replication is active") {
 		t.Error("caveat must be present in the payload sent to the model")
 	}
+	if strings.Contains(user, `"CPU"`) || !strings.Contains(user, "No reported wait") {
+		t.Error("the model must not read time without a reported wait as CPU")
+	}
 	if !strings.Contains(user, "unused_indexes") {
 		t.Error("finding id must be present in the payload")
 	}

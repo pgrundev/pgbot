@@ -176,6 +176,9 @@ func Run(ctx context.Context, t *conn.Target, opts Options) (*model.Context, err
 	// comes from the queries collector's already-scrubbed normals.
 	if ashOn {
 		out.WaitProfile = profileFrom(ash, queryTexts(out))
+		if ash.attempts > ash.failures {
+			out.ActivePeak = &model.ActivePeak{Sessions: ash.peak, ObservedSeconds: round2(ash.span.Seconds()), Source: model.PeakFromSampler}
+		}
 	} else {
 		out.WaitProfile = &model.WaitProfile{Available: false, Reason: model.WaitSamplerDisabledReason}
 	}

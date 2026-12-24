@@ -918,7 +918,7 @@ study (the same engine as `pgbot waits`) and classifies the result through a
 deterministic, first-match cause table: **transaction lock contention** (only
 with a sustained, named blocker), **storage/WAL wait** (IO alone never claims
 a missing index), **client/application wait** (explicitly not a PostgreSQL
-problem), **saturated with active work**, **not significant** (waits on
+problem), **busy without a reported wait** (usually computing, but the CPU is not measured), **not significant** (waits on
 near-zero activity are noise), or **insufficient evidence** — refusing to
 conclude beats a confident guess. When the local store holds wait history, a
 labeled ratio corroborates: *"Lock waits 8× vs the previous 24h."* Shares are
@@ -962,7 +962,8 @@ at 1 Hz for a bounded window — no extension, no eBPF, no daemon, plain
 `pg_monitor`. Reports average active sessions, DB time by wait class, top wait
 events, waiting sessions, and **blockers with evidence**: a holder is named
 only when seen across several lock snapshots (one glimpse is listed as
-transient, never blamed). Every share is labeled *sampled* — the only exact
+transient, never blamed). Active time without a wait event is shown as "No reported wait"; the CPU
+is not measured (in `--json` its type is still `CPU`). Every share is labeled *sampled* — the only exact
 numbers are ages read from the server — and lock contention is explicitly
 called out as *not* evidence of a missing index. Aggregated wait counts fold
 into the local baseline store (`--no-store` skips), so `diff` and `why` gain

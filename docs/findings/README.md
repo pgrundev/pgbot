@@ -43,7 +43,7 @@ Lost durability, corruption, wraparound, replication — things that end in an o
 - **[subscription_worker_down](subscription_worker_down.md)** · Warn — a logical subscription's apply worker isn't running
 - **[table_never_vacuumed](table_never_vacuumed.md)** · Warn — a sizable table with no vacuum on record
 - **[txid_wraparound](txid_wraparound.md)** · Warn — transaction-id age climbing toward the 2.1-billion read-only wall
-- **[work_mem_overcommit](work_mem_overcommit.md)** · Warn — work_mem × max_connections exceeds effective_cache_size — OOM risk
+- **[work_mem_overcommit](work_mem_overcommit.md)** · Warn — sorts and hashes could need more memory than the server has at the observed peak of sessions
 - **[checksums_disabled](checksums_disabled.md)** · Info — data checksums are off, so this class of corruption is silent
 - **[connections_growing](connections_growing.md)** · Info — connections rose through a day and a night without falling back
 - **[deadlocks](deadlocks.md)** · Info — PostgreSQL cancelled transactions to break deadlocks since the previous run

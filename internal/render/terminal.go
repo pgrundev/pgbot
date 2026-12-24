@@ -388,7 +388,7 @@ func renderWaits(b *strings.Builder, st styler, c *model.Context) {
 		fmt.Fprintf(b, "  %s\n", st.warn(fmt.Sprintf("only %d samples — treat the shares below as indicative, not precise", w.Samples)))
 	}
 
-	// Flatten buckets to "Type:Event share%" lines (CPU has no event), share-desc.
+	// Flatten buckets to "Type:Event share%" lines (no reported wait has no event), share-desc.
 	type line struct {
 		label string
 		share float64
@@ -396,8 +396,8 @@ func renderWaits(b *strings.Builder, st styler, c *model.Context) {
 	}
 	var lines []line
 	for _, bk := range w.Buckets {
-		if bk.Type == "CPU" || len(bk.Events) == 0 {
-			lines = append(lines, line{label: bk.Type, share: bk.Share, typ: bk.Type})
+		if bk.Type == model.NoWait || len(bk.Events) == 0 {
+			lines = append(lines, line{label: model.WaitText(bk.Type), share: bk.Share, typ: bk.Type})
 			continue
 		}
 		for _, ev := range bk.Events {

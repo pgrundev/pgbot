@@ -42,7 +42,7 @@ everything that writes a local file are CLI-only.)
 | "Is autovacuum keeping up?" | `pgbot vacuum "$DSN"` |
 | "Which indexes can I drop?" | `pgbot indexes "$DSN"` |
 | "Should I re-tune config?" | `pgbot tune "$DSN"` |
-| "Why is it slow RIGHT NOW?" | `pgbot why --duration 10s "$DSN"` (live wait sampling → evidence-gated cause: lock contention vs IO vs CPU vs client; refuses to guess on thin evidence) |
+| "Why is it slow RIGHT NOW?" | `pgbot why --duration 10s "$DSN"` (live wait sampling → evidence-gated cause: lock contention vs IO vs client vs busy without a reported wait; refuses to guess on thin evidence) |
 | "Who is connected / what's running?" | `pgbot activity "$DSN"` (live sessions: PIDs, states, waits, ages, scrubbed SQL) |
 | "Where does database time go?" | `pgbot waits --duration 10s "$DSN"` (sampled wait classes + blockers named only with sustained evidence) |
 | "What should I change, and what is the proof?" | `pgbot advise --kind all "$DSN"` (evidence, confidence, risk, SQL to review, rollback, and what could not be checked) |

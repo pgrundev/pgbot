@@ -57,6 +57,8 @@ var scenarioGrades = map[string]string{
 	"query_regressions":     "100 healthy complete", // only advice
 	"missing_indexes":       "94 healthy complete",
 	"waiting_for_blocks":    "97 healthy complete",
+	"work_mem_too_large":    "97 healthy complete",
+	"memory_unknown":        "100 healthy complete",
 	"high_connection_usage": "90 critical complete",
 	"blocking_chains":       "84 critical complete",
 	"deadlocks":             "97 healthy complete",
@@ -103,14 +105,16 @@ func healthySnapshot() *model.Context {
 		WAL:         &model.WAL{Section: ok, BytesPerSec: ptr(180_000.0), RecordsPerSec: ptr(900.0), DirBytes: ptr(int64(1 << 30)), DirFiles: 64},
 		IO:          &model.IO{Section: ok, CheckpointsTimed: 9_800, CheckpointsReq: 12, BuffersWrittenPerS: ptr(20.0)},
 		Replication: &model.Replication{Section: ok},
-		Settings: &model.Settings{Section: ok, Overrides: map[string]string{}, Params: map[string]string{"max_connections": "200", "shared_buffers": "1048576", "work_mem": "16384", "track_io_timing": "on",
+		Settings: &model.Settings{Section: ok, Overrides: map[string]string{}, Params: map[string]string{"max_connections": "200", "shared_buffers": "8GB", "work_mem": "16MB", "hash_mem_multiplier": "2", "track_io_timing": "on",
 			"autovacuum": "on", "fsync": "on", "full_page_writes": "on", "synchronous_commit": "on", "max_wal_size": "8192", "wal_level": "replica", "autovacuum_freeze_max_age": "200000000"}},
-		Limits:    &model.Limits{Section: ok, ConnectionsUsed: 34, ConnectionsMax: 200, ConnectionsUsable: 197, ConnectionsReserved: 3, MaxXIDAge: 60_000_000, MaxMXIDAge: 1_000_000},
-		Horizon:   &model.VacuumHorizon{Section: ok},
-		Sequences: &model.Sequences{Section: ok},
-		Archiver:  &model.Archiver{Section: ok},
-		Checksums: &model.Checksums{Section: ok},
-		Collation: &model.Collation{Section: ok},
+		Limits:     &model.Limits{Section: ok, ConnectionsUsed: 34, ConnectionsMax: 200, ConnectionsUsable: 197, ConnectionsReserved: 3, MaxXIDAge: 60_000_000, MaxMXIDAge: 1_000_000},
+		ActivePeak: &model.ActivePeak{Sessions: 12, ObservedSeconds: (7 * day).Seconds(), Source: model.PeakFromHistory},
+		HostMemory: &model.HostMemory{TotalBytes: 32 << 30, Scope: "host", MeasuredAt: scenarioTime.Add(-time.Minute)},
+		Horizon:    &model.VacuumHorizon{Section: ok},
+		Sequences:  &model.Sequences{Section: ok},
+		Archiver:   &model.Archiver{Section: ok},
+		Checksums:  &model.Checksums{Section: ok},
+		Collation:  &model.Collation{Section: ok},
 		WaitProfile: &model.WaitProfile{Available: true, Samples: 400, WindowSeconds: 40, Buckets: []model.WaitBucket{
 			{Type: "CPU", Count: 340, Share: 0.85}, {Type: "IO", Count: 60, Share: 0.15, Events: []model.WaitEvent{{Event: "DataFileRead", Count: 60, Share: 0.15}}}}},
 	}
@@ -344,6 +348,12 @@ func baseScenarios() []scenario {
 				{Type: "IPC", Count: 100, Share: 100.0 / 230, Events: []model.WaitEvent{{Event: "BufferIo", Count: 100, Share: 100.0 / 230}}},
 				{Type: "CPU", Count: 30, Share: 30.0 / 230}}
 		}),
+		analysisScenario("work_mem_too_large", "Seventy sessions were active at once, and work_mem is 256 MB: sorts and hashes could take 52 GB where 24 GB are left.", []string{"work_mem_overcommit:warn"}, true, func(c *model.Context, _ map[string]any) {
+			c.Settings.Params["work_mem"], c.ActivePeak.Sessions = "256MB", 70
+		}),
+		analysisScenario("memory_unknown", "The same without the server's memory: no finding, and the question is named as not checked.", []string{"unchecked:memory for sorts and hashes"}, false, func(c *model.Context, _ map[string]any) {
+			c.Settings.Params["work_mem"], c.ActivePeak.Sessions, c.HostMemory = "256MB", 70, nil
+		}),
 		analysisScenario("high_connection_usage", "190 of 197 usable connections are taken.", []string{"connection_saturation:critical"}, true, func(c *model.Context, _ map[string]any) {
 			c.Limits.ConnectionsUsed, c.Health.Connections, c.Activity.Total, c.Activity.Idle = 190, 190, 190, 186
 			c.Activity.ByState = map[string]int{"active": 4, "idle": 186}
@@ -372,7 +382,7 @@ func baseScenarios() []scenario {
 			c.Limits.MaxXIDAge, c.Tables.Top[0].XIDAge = 1_900_000_000, ptr(int64(1_900_000_000))
 		}),
 		analysisScenario("temporary_file_spills", "Sorts write 60 MB of temporary files a second with 4 MB of work_mem.", []string{"work_mem_low:warn"}, false, func(c *model.Context, _ map[string]any) {
-			c.Health.TempBytesPerSec, c.Settings.Params["work_mem"] = ptr(60.0*(1<<20)), "4096"
+			c.Health.TempBytesPerSec, c.Settings.Params["work_mem"] = ptr(60.0*(1<<20)), "4MB"
 		}),
 		analysisScenario("excessive_wal", "Checkpoints are forced by WAL volume instead of the timer.", []string{"checkpoints_forced:warn"}, false, func(c *model.Context, _ map[string]any) {
 			c.WAL.BytesPerSec, c.IO.CheckpointsTimed, c.IO.CheckpointsReq, c.Settings.Params["max_wal_size"] = ptr(90.0*(1<<20)), 300, 2_400, "1024"

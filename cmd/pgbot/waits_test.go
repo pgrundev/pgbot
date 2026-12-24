@@ -60,6 +60,11 @@ func TestWaitsConclusion(t *testing.T) {
 		t.Errorf("conclusion must not claim exactness: %s", c)
 	}
 
+	busy := &model.WaitStudy{Profile: &model.WaitProfile{Available: true, Samples: 50, Buckets: []model.WaitBucket{{Type: "CPU", Count: 50, Share: 1}}}}
+	if c := waitsConclusion(busy); !strings.Contains(c, "without a reported wait") || strings.Contains(c, "on-CPU") {
+		t.Errorf("nothing measured the CPU: %s", c)
+	}
+
 	thin := &model.WaitStudy{Thin: true,
 		Profile: &model.WaitProfile{Available: true, Samples: 3}}
 	if c := waitsConclusion(thin); !strings.Contains(c, "too few samples") {

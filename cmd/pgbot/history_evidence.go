@@ -78,6 +78,24 @@ func historyEvidence(f inspectFlags, c *model.Context) analysis.Evidence {
 	return ev
 }
 
+// historyMemory adds what the monitor measured for the question whether work_mem
+// fits. Trouble with the file leaves it open, and the report then says so.
+func historyMemory(path string, c *model.Context) {
+	h, err := history.OpenExisting(path)
+	if err != nil {
+		return
+	}
+	defer h.Close() //nolint:errcheck // nothing was written
+	peak, host, err := h.Memory(c.Fingerprint, c.CollectedAt)
+	if err != nil {
+		return
+	}
+	if peak != nil && (c.ActivePeak == nil || peak.Sessions >= c.ActivePeak.Sessions) {
+		c.ActivePeak = peak
+	}
+	c.HostMemory = host
+}
+
 // planFlags repeats non-default places, so that a printed command finds the
 // same plans.
 func planFlags(storePath, historyPath string) string {

@@ -26,6 +26,9 @@ func computeFindings(c *model.Context, f inspectFlags) error {
 	fileRules := append([]config.IgnoreRule(nil), cfg.Ignore...)
 	cfg.AddInlineIgnores(f.ignore)
 
+	if !f.noHistory && !f.schemaProfile() {
+		historyMemory(f.historyPath, c)
+	}
 	c.Outlook = outlook.Compute(c)
 	c.Findings = findings.ComputeWithTunables(c, cfg.Tunables)
 	now := c.CollectedAt

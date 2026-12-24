@@ -3,6 +3,30 @@
   "$id": "https://pgbot.dev/schema/pgbot-context-1.8.0.json",
   "$ref": "#/$defs/Context",
   "$defs": {
+    "ActivePeak": {
+      "properties": {
+        "sessions": {
+          "type": "integer"
+        },
+        "observed_seconds": {
+          "type": "number"
+        },
+        "source": {
+          "type": "string",
+          "enum": [
+            "sampler",
+            "monitor_history"
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "sessions",
+        "observed_seconds",
+        "source"
+      ]
+    },
     "Activity": {
       "properties": {
         "exactness": {
@@ -521,6 +545,12 @@
         "wait_profile": {
           "$ref": "#/$defs/WaitProfile"
         },
+        "active_peak": {
+          "$ref": "#/$defs/ActivePeak"
+        },
+        "host_memory": {
+          "$ref": "#/$defs/HostMemory"
+        },
         "findings": {
           "items": {
             "$ref": "#/$defs/Finding"
@@ -922,6 +952,27 @@
         "source",
         "holder",
         "xmin_age"
+      ]
+    },
+    "HostMemory": {
+      "properties": {
+        "total_bytes": {
+          "type": "integer"
+        },
+        "scope": {
+          "type": "string"
+        },
+        "measured_at": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "total_bytes",
+        "scope",
+        "measured_at"
       ]
     },
     "IO": {
@@ -2340,7 +2391,8 @@
     "WaitBucket": {
       "properties": {
         "type": {
-          "type": "string"
+          "type": "string",
+          "description": "wait class; CPU means no reported wait, not measured CPU"
         },
         "count": {
           "type": "integer"

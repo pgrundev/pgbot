@@ -1,6 +1,7 @@
 package findings
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/pgrundev/pgbot/internal/model"
@@ -30,17 +31,60 @@ func TestConfigSanity(t *testing.T) {
 	if has(Compute(cfg(map[string]string{"random_page_cost": "4"}, "rds")), "random_page_cost_high") == nil {
 		t.Error("rpc=4 on rds must fire")
 	}
-	// work_mem × max_connections > effective_cache_size.
-	over := cfg(map[string]string{"work_mem": "64MB", "max_connections": "500", "effective_cache_size": "4GB"}, "")
-	if has(Compute(over), "work_mem_overcommit") == nil {
-		t.Error("64MB × 500 = 32GB > 4GB should fire work_mem_overcommit")
-	}
-	sane := cfg(map[string]string{"work_mem": "4MB", "max_connections": "100", "effective_cache_size": "8GB"}, "")
-	if has(Compute(sane), "work_mem_overcommit") != nil {
-		t.Error("4MB × 100 = 400MB < 8GB must not fire")
-	}
 	if has(Compute(cfg(map[string]string{"statement_timeout": "0"}, "")), "statement_timeout_unset") == nil {
 		t.Error("statement_timeout=0 must fire (info)")
+	}
+}
+
+func TestWorkMemOvercommit(t *testing.T) {
+	at := func(change func(c *model.Context)) *model.Context {
+		c := cfg(map[string]string{"work_mem": "64MB", "hash_mem_multiplier": "2.0", "shared_buffers": "4GB", "max_connections": "5000", "effective_cache_size": "1GB"}, "")
+		c.Activity = &model.Activity{Active: 3}
+		c.ActivePeak = &model.ActivePeak{Sessions: 100, ObservedSeconds: 86400, Source: model.PeakFromHistory}
+		c.HostMemory = &model.HostMemory{TotalBytes: 16 << 30, Scope: "vm"}
+		change(c)
+		return c
+	}
+	// 100 × 64 MB × (1 + 2) = 18.75 GiB against 16 - 4 = 12 GiB.
+	f := has(Compute(at(func(*model.Context) {})), "work_mem_overcommit")
+	if f == nil {
+		t.Fatal("18.8 GB of 12 GB must fire")
+	}
+	all := f.Title + f.Detail + strings.Join(f.Evidence, "\n")
+	for _, want := range []string{"18.8 GiB", "12.0 GiB", "observed: 100 active sessions", "monitor run", "assumed:", "hash_mem_multiplier 2"} {
+		if !strings.Contains(all, want) {
+			t.Errorf("no %q in %s", want, all)
+		}
+	}
+	for name, c := range map[string]struct {
+		change  func(c *model.Context)
+		fires   bool
+		missing string // part of MemoryNotChecked
+	}{
+		"it fits":            {func(c *model.Context) { c.ActivePeak.Sessions = 60 }, false, ""},
+		"hash counts double": {func(c *model.Context) { c.ActivePeak.Sessions = 65 }, true, ""},
+		"no multiplier":      {func(c *model.Context) { delete(c.Settings.Params, "hash_mem_multiplier"); c.ActivePeak.Sessions = 97 }, true, ""},
+		"only this moment":   {func(c *model.Context) { c.ActivePeak = nil }, false, ""},
+		"no memory":          {func(c *model.Context) { c.HostMemory = nil }, false, "memory is not known"},
+		"no sessions":        {func(c *model.Context) { c.ActivePeak, c.Activity = nil, nil }, false, "sessions could not be read"},
+		"sessions not visible": {func(c *model.Context) {
+			c.ActivePeak, c.Activity = nil, &model.Activity{Section: model.Section{Exactness: model.ExactnessUnavailable}}
+		}, false, "sessions could not be read"},
+		"nobody active": {func(c *model.Context) { c.ActivePeak, c.Activity.Active = nil, 0 }, false, "no other session was active"},
+		"no settings":   {func(c *model.Context) { c.Settings = nil }, false, "could not be read"},
+		"some hidden": {func(c *model.Context) {
+			c.ActivePeak.Sessions = 5
+			c.Limits = &model.Limits{ConnectionsUnclassified: 9}
+		}, false, "9 other sessions"},
+		"some hidden, too much": {func(c *model.Context) { c.Limits = &model.Limits{ConnectionsUnclassified: 9} }, true, ""},
+	} {
+		ctx := at(c.change)
+		if got := has(Compute(ctx), "work_mem_overcommit") != nil; got != c.fires {
+			t.Errorf("%s: fired %v", name, got)
+		}
+		if got := MemoryNotChecked(ctx); (got == "") != (c.missing == "") || !strings.Contains(got, c.missing) {
+			t.Errorf("%s: not checked %q", name, got)
+		}
 	}
 }
 

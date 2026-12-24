@@ -6,6 +6,19 @@ import (
 	"strings"
 )
 
+// NoWait is the value of WaitBucket.Type and the like for a session that was active
+// and reported no wait. It reads "CPU" for compatibility, but nothing measured that:
+// the process may be waiting to run, or waiting without saying so.
+const NoWait = "CPU"
+
+// WaitText is a wait class, or class:event, as people read it.
+func WaitText(s string) string {
+	if s == NoWait {
+		return "No reported wait"
+	}
+	return s
+}
+
 // CountedWait returns the class a wait is counted in, and the event under it. Both
 // are PostgreSQL's own, except for a wait for a block that another process is
 // reading or writing: that is time spent on storage, but PostgreSQL reports it as

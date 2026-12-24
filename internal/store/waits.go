@@ -40,7 +40,7 @@ func (s *Store) SaveWaitProfile(fingerprint string, at time.Time, wp *model.Wait
 	}
 	defer up.Close()
 	for _, b := range wp.Buckets {
-		if b.Type == "CPU" || len(b.Events) == 0 {
+		if b.Type == model.NoWait || len(b.Events) == 0 {
 			if _, err := up.Exec(fingerprint, minute, b.Type, "", b.Count); err != nil {
 				return err
 			}

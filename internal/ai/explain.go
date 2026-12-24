@@ -280,6 +280,7 @@ func topBuckets(b []model.WaitBucket, n int) []model.WaitBucket {
 	// Trim per-bucket event lists to the single top event to keep the prompt tight.
 	out := make([]model.WaitBucket, 0, len(b))
 	for _, bk := range b {
+		bk.Type = model.WaitText(bk.Type) // the model would repeat "CPU" as a measurement
 		if len(bk.Events) > 1 {
 			bk.Events = bk.Events[:1]
 		}
@@ -289,10 +290,11 @@ func topBuckets(b []model.WaitBucket, n int) []model.WaitBucket {
 }
 
 func topQueries(q []model.QueryWaits, n int) []model.QueryWaits {
-	if len(q) > n {
-		return q[:n]
+	out := append([]model.QueryWaits{}, q[:min(n, len(q))]...)
+	for i := range out {
+		out[i].TopType, out[i].TopEvent = model.WaitText(out[i].TopType), model.WaitText(out[i].TopEvent)
 	}
-	return q
+	return out
 }
 
 func evidenceTag() string {

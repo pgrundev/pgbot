@@ -17,6 +17,17 @@ separately by `model.SchemaVersion` (currently 1.8.0).
   does not look like a change of the workload. `evaluate` needs `wait_event` in the rows of
   `load` for that; without it the answer has a `remark`.
 
+### Changed: memory and CPU are not guessed
+- `work_mem_overcommit` multiplied `work_mem` by `max_connections` and compared it with
+  `effective_cache_size`, which is no memory. It now takes the most active sessions seen,
+  `hash_mem_multiplier` and the measured memory of the host, and says what was observed and
+  what is assumed. The memory comes from `pgbot monitor run --host`. Without it there is no
+  finding: `inspect` and `tune` list the question as not checked, with the estimate.
+- `inspect --json` has `active_peak` and `host_memory` for that.
+- Active sessions without a wait event are shown as "No reported wait" in the terminal, the
+  HTML report, `waits`, `why --duration` and AI prompts, no longer as CPU, which nobody
+  measured. In `--json` the type is still `CPU` and the cause of `why` still `cpu_saturated`.
+
 ### Added: incidents
 - `pgbot monitor run` follows problems over time and keeps incidents in `history.db`. It
   logs one line when one opens, gets worse or ends, and `pgbot history incidents` lists

@@ -104,7 +104,7 @@ func pgbotTools() []mcp.Tool {
 			Name: "inspect",
 			Description: "Run a read-only health inspection of a PostgreSQL database and return the " +
 				"findings (critical/warning/note), a health score, wait-event profile, unused " +
-				"indexes, and key stats as JSON. Deterministic — computed in Go, not by a model. " +
+				"indexes, and key stats as JSON. In the wait profile the type CPU means no reported wait, not measured CPU. Deterministic — computed in Go, not by a model. " +
 				"pgbot never writes to the database.",
 			InputSchema: dsnSchema,
 			Handler:     inspectTool,

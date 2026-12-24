@@ -49,6 +49,8 @@ var rules = func() map[string]rule {
 			PublishedTable: Schema Name Identity Publications
 			Delta: ID Severity Note
 			Event: Kind Object
+			ActivePeak: Source
+			HostMemory: Scope
 			WaitBucket: Type
 			WaitEvent: Event
 			QueryWaits: TopType TopEvent
