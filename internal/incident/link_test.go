@@ -412,3 +412,19 @@ func TestLinksHoldTogether(t *testing.T) {
 		}
 	}
 }
+
+// The connections were told, and then the blocking and the transaction behind it open in
+// one step, as after a gap: the transaction joins the message through the blocking.
+func TestACauseTwoLinksAwayJoinsTheMessage(t *testing.T) {
+	s := play(t)
+	s.send(forgotten(50, 20))
+	s.tells("the connections alone", "new connection_saturation")
+	message := s.last.Notices[0].Message
+	s.send(forgotten(50, 400))
+	s.tells("the rest at once", "escalated long_idle_transaction +sustained_blocking +connection_saturation +long_transaction (cause found)")
+	for _, n := range s.last.Notices {
+		if n.Message != message {
+			t.Errorf("a second message %s beside %s", n.Message, message)
+		}
+	}
+}

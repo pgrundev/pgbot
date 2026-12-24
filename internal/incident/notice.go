@@ -158,7 +158,7 @@ func (s *step) depth(in *Incident) (n int) {
 }
 
 // message finds the message an incident belongs to: that of its cause, else that of
-// a symptom people were told of first, else its own.
+// the symptom people were told of first, also one of a symptom's own, else its own.
 func (s *step) message(in *Incident) string {
 	if l := in.cause(); l != nil {
 		if cause := s.incidents[l.id()]; cause != nil && cause.Episode == l.Episode && cause.Message != "" {
@@ -166,10 +166,18 @@ func (s *step) message(in *Incident) string {
 		}
 	}
 	var first *Incident
-	for _, l := range in.Links {
-		x := s.incidents[l.id()]
-		if l.Relation == Explains && x != nil && x.Active && x.Message != "" && (first == nil || x.OpenedAt.Before(first.OpenedAt)) {
-			first = x
+	seen := map[id]bool{in.id(): true}
+	for next := []*Incident{in}; len(next) > 0; next = next[1:] {
+		for _, l := range next[0].Links {
+			x := s.incidents[l.id()]
+			if l.Relation != Explains || x == nil || !x.Active || x.Episode != l.Episode || seen[l.id()] {
+				continue
+			}
+			seen[l.id()] = true
+			next = append(next, x)
+			if x.Message != "" && (first == nil || x.OpenedAt.Before(first.OpenedAt)) {
+				first = x
+			}
 		}
 	}
 	if first != nil {
