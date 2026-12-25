@@ -1,6 +1,9 @@
 package ai
 
 import (
+	"context"
+	"io"
+	"net/http"
 	"strings"
 	"testing"
 )
@@ -12,7 +15,7 @@ func clearEnv(t *testing.T) {
 	for _, k := range []string{
 		"PGBOT_AI_PROVIDER", "PGBOT_AI_MODEL", "PGBOT_AI_BASE_URL", "PGBOT_AI_API_KEY",
 		"PGBOT_AI_REASONING_EFFORT", "GEMINI_API_KEY", "GOOGLE_API_KEY", "ANTHROPIC_API_KEY",
-		"OPENAI_API_KEY", "OPENROUTER_API_KEY", "REQUESTY_API_KEY", "OPPER_API_KEY", "XAI_API_KEY", "GROK_API_KEY",
+		"OPENAI_API_KEY", "OPENROUTER_API_KEY", "REQUESTY_API_KEY", "OPPER_API_KEY", "TRUSTEDROUTER_API_KEY", "XAI_API_KEY", "GROK_API_KEY",
 		"AWS_BEARER_TOKEN_BEDROCK", "AWS_REGION", "AWS_DEFAULT_REGION",
 		"PGBOT_GEMINI_MODEL", "PGBOT_GEMINI_URL", "PGBOT_OPENAI_MODEL", "PGBOT_OPENAI_URL",
 	} {
@@ -312,6 +315,76 @@ func TestResolve_opper(t *testing.T) {
 	t.Setenv("OPPER_API_KEY", "k")
 	if _, err := Resolve(); err == nil {
 		t.Error("OPPER_API_KEY alone must not be auto-detected")
+	}
+}
+
+// trustedrouter is an explicit alias only: it goes to TrustedRouter with
+// TRUSTEDROUTER_API_KEY or PGBOT_AI_API_KEY, never borrows an OpenAI key, and is
+// never auto-detected.
+func TestResolve_trustedrouter(t *testing.T) {
+	for _, keyVar := range []string{"TRUSTEDROUTER_API_KEY", "PGBOT_AI_API_KEY"} {
+		clearEnv(t)
+		t.Setenv("PGBOT_AI_PROVIDER", "trustedrouter")
+		t.Setenv(keyVar, "k")
+		m, err := Resolve()
+		if err != nil {
+			t.Fatalf("trustedrouter with %s: %v", keyVar, err)
+		}
+		if m.Provider() != "openai" {
+			t.Errorf("trustedrouter with %s: provider = %q, want openai", keyVar, m.Provider())
+		}
+		if m.Endpoint() != defaultTrustedRouterURL {
+			t.Errorf("trustedrouter with %s: endpoint = %q, want %q", keyVar, m.Endpoint(), defaultTrustedRouterURL)
+		}
+	}
+
+	clearEnv(t)
+	t.Setenv("PGBOT_AI_PROVIDER", "trustedrouter")
+	t.Setenv("OPENAI_API_KEY", "sk-openai")
+	if _, err := Resolve(); err == nil || !strings.Contains(err.Error(), "TRUSTEDROUTER_API_KEY") {
+		t.Errorf("trustedrouter with only OPENAI_API_KEY should ask for TRUSTEDROUTER_API_KEY, got: %v", err)
+	}
+
+	clearEnv(t)
+	t.Setenv("TRUSTEDROUTER_API_KEY", "k")
+	if _, err := Resolve(); err == nil {
+		t.Error("TRUSTEDROUTER_API_KEY alone must not be auto-detected")
+	}
+}
+
+// roundTripFunc answers a request in the test process, so nothing is sent.
+type roundTripFunc func(*http.Request) (*http.Response, error)
+
+func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
+// X-Title names the app to TrustedRouter and to no other endpoint.
+func TestResolve_trustedrouterTitle(t *testing.T) {
+	for _, tc := range []struct{ provider, base, want string }{
+		{"trustedrouter", "", "pgbot"},
+		{"trustedrouter", "https://proxy.example.com/v1", ""},
+		{"opper", "", ""},
+		{"openrouter", "", ""},
+	} {
+		clearEnv(t)
+		t.Setenv("PGBOT_AI_PROVIDER", tc.provider)
+		t.Setenv("PGBOT_AI_BASE_URL", tc.base)
+		t.Setenv("PGBOT_AI_API_KEY", "k")
+		m, err := Resolve()
+		if err != nil {
+			t.Fatalf("%s: %v", tc.provider, err)
+		}
+		var got string
+		m.(*openaiModel).provider.HTTP = &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+			got = r.Header.Get("X-Title")
+			body := io.NopCloser(strings.NewReader(`{"choices":[{"message":{"content":"ok"}}]}`))
+			return &http.Response{StatusCode: http.StatusOK, Body: body, Request: r}, nil
+		})}
+		if _, err := m.Generate(context.Background(), Call{Prompt: "hi"}); err != nil {
+			t.Fatalf("%s: %v", tc.provider, err)
+		}
+		if got != tc.want {
+			t.Errorf("%s (base %q): X-Title = %q, want %q", tc.provider, tc.base, got, tc.want)
+		}
 	}
 }
 

@@ -15,10 +15,11 @@ const (
 	defaultOpenAIURL   = "https://api.openai.com/v1"
 
 	// Endpoints the explicit PGBOT_AI_PROVIDER aliases stand for.
-	defaultOpenRouterURL = "https://openrouter.ai/api/v1"
-	defaultRequestyURL   = "https://router.requesty.ai/v1"
-	defaultOpperURL      = "https://api.opper.ai/v3/compat"
-	defaultOllamaURL     = "http://localhost:11434/v1"
+	defaultOpenRouterURL    = "https://openrouter.ai/api/v1"
+	defaultRequestyURL      = "https://router.requesty.ai/v1"
+	defaultOpperURL         = "https://api.opper.ai/v3/compat"
+	defaultTrustedRouterURL = "https://api.trustedrouter.com/v1"
+	defaultOllamaURL        = "http://localhost:11434/v1"
 
 	// Applied only to reasoning models. Override with $PGBOT_AI_REASONING_EFFORT
 	// (none, low, medium, high, xhigh, max).
@@ -43,6 +44,9 @@ type OpenAIProvider struct {
 	// ReasoningEffort is sent only to models that accept it; empty means the
 	// provider's own default.
 	ReasoningEffort string
+
+	// Title is sent as X-Title, a fixed app name; empty sends no header.
+	Title string
 }
 
 func (p *OpenAIProvider) Name() string { return "openai" }
@@ -148,6 +152,9 @@ func (m *openaiModel) Generate(ctx context.Context, c Call) (*Response, error) {
 	req.Header.Set("Content-Type", "application/json")
 	if m.provider.APIKey != "" { // local servers often want no auth at all
 		req.Header.Set("Authorization", "Bearer "+m.provider.APIKey) // header, never a query param
+	}
+	if m.provider.Title != "" {
+		req.Header.Set("X-Title", m.provider.Title)
 	}
 
 	resp, err := m.provider.HTTP.Do(req)
