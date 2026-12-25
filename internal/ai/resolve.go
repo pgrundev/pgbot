@@ -113,7 +113,7 @@ func Resolve() (LanguageModel, error) {
 			ReasoningEffort: envOr("PGBOT_AI_REASONING_EFFORT", ""),
 		}
 
-	case "openai", "openrouter", "requesty", "opper", "ollama", "openai-compatible":
+	case "openai", "openrouter", "requesty", "opper", "trustedrouter", "ollama", "openai-compatible":
 		// One /chat/completions client serves them all; only the endpoint and the
 		// conventional key variable differ.
 		if key == "" {
@@ -125,6 +125,9 @@ func Resolve() (LanguageModel, error) {
 			case "opper":
 				// Same for Opper.
 				key = firstEnv("OPPER_API_KEY")
+			case "trustedrouter":
+				// Same for TrustedRouter.
+				key = firstEnv("TRUSTEDROUTER_API_KEY")
 			default:
 				key = firstEnv("OPENAI_API_KEY", "OPENROUTER_API_KEY")
 			}
@@ -143,6 +146,8 @@ func Resolve() (LanguageModel, error) {
 				base = defaultRequestyURL
 			case "opper":
 				base = defaultOpperURL
+			case "trustedrouter":
+				base = defaultTrustedRouterURL
 			case "ollama":
 				base = defaultOllamaURL
 			case "openai-compatible":
@@ -157,11 +162,17 @@ func Resolve() (LanguageModel, error) {
 		if model == "" {
 			model = envOr("PGBOT_OPENAI_MODEL", "")
 		}
+		title := ""
+		if name == "trustedrouter" && trimURL(base) == defaultTrustedRouterURL {
+			// TrustedRouter attributes usage by app name. No other endpoint gets it.
+			title = "pgbot"
+		}
 		p = &OpenAIProvider{
 			APIKey:          key,
 			BaseURL:         trimURL(base),
 			HTTP:            httpc,
 			ReasoningEffort: envOr("PGBOT_AI_REASONING_EFFORT", ""),
+			Title:           title,
 		}
 
 	default:
@@ -210,6 +221,8 @@ func keyVarsFor(name string) string {
 		return "REQUESTY_API_KEY"
 	case "opper":
 		return "OPPER_API_KEY"
+	case "trustedrouter":
+		return "TRUSTEDROUTER_API_KEY"
 	default:
 		return "OPENAI_API_KEY / OPENROUTER_API_KEY"
 	}
