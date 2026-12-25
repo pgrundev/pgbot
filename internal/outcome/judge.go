@@ -433,8 +433,8 @@ func (q *Request) statement(m Measured, x, y []float64, say func(code, format st
 		return j
 	}
 	j.ChangePct, j.CI95Pct = ptr(round(100*e.Change)), []float64{round(100 * e.Low), round(100 * e.High)}
-	numbers := fmt.Sprintf("%s ms per call before, %s ms after (%+.0f%% in the typical interval, 95%% range %+.0f%% to %+.0f%%, %d and %d calls)",
-		number(bm), number(am), 100*e.Change, 100*e.Low, 100*e.High, b.Calls, a.Calls)
+	numbers := fmt.Sprintf("%s ms per call before, %s ms after (%s in the typical interval, 95%% range %s to %s, %d and %d calls)",
+		number(bm), number(am), percent(e.Change), percent(e.Low), percent(e.High), b.Calls, a.Calls)
 	// The typical interval and all calls together have to say the same.
 	all := math.Inf(1)
 	if bm > 0 {
@@ -569,4 +569,13 @@ func size(n int64) string {
 		return fmt.Sprintf("%d bytes", n)
 	}
 	return fmt.Sprintf("%.1f %s", v, units[i])
+}
+
+// percent writes a relative change. What still takes time is not 100% faster, so near
+// that a decimal is kept, and it is cut, not rounded.
+func percent(change float64) string {
+	if change < -0.99 && change > -1 {
+		return fmt.Sprintf("%+.1f%%", math.Trunc(1000*change)/10)
+	}
+	return fmt.Sprintf("%+.0f%%", 100*change)
 }

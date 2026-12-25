@@ -830,7 +830,7 @@
    {
     "code": "faster",
     "query_id": "2002",
-    "text": "41.9 ms per call before, 0.349 ms after (-99% in the typical interval, 95% range -99% to -99%, 3300 and 3410 calls)"
+    "text": "41.9 ms per call before, 0.349 ms after (-99.1% in the typical interval, 95% range -99.1% to -99.1%, 3300 and 3410 calls)"
    },
    {
     "code": "blocks_changed",
