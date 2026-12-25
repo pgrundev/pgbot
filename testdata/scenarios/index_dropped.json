@@ -170,7 +170,7 @@
      "rows_per_call": 12,
      "temp_blocks": 0
     },
-    "next_step": "Compare the query's captured plans from before and after the change.",
+    "next_step": "Find out whether dropping the index orders_customer_id_idx on public.orders was meant. If it was not, test creating it again on a branch first.",
     "observed_text": "22.5 times the usual time per call",
     "expected_text": "below 2.0 times the usual time per call",
     "quality": "good: 100% of the interval observed",

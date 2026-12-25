@@ -95,7 +95,7 @@ func (s *step) finish() []Notice {
 		t := &s.out[i]
 		in := s.incidents[id{t.Kind, t.Key}]
 		t.Role, t.Links, t.Message = in.role(), slices.Clone(in.Links), in.Message
-		if lead := s.lead(in); lead != in && lead.Active {
+		if lead := s.lead(in); lead.Active { // links came after the transition
 			t.NextStep = s.nextStep(lead)
 		}
 		if t.Action != Updated || s.relinked[in.id()] {
