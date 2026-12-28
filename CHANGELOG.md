@@ -14,6 +14,9 @@ separately by `model.SchemaVersion` (currently 1.7.0).
   a risk the user can fix. They move to a separate "expected" list with the
   reason, and no longer affect the health score or `--fail-on`. New
   `provider_expected` section in `--json`; `SchemaVersion` → **1.7.0** (additive).
+- **No more advice Neon users can't follow.** `archiving_disabled` and
+  `connections_overprovisioned` join that list: Neon has its own point-in-time
+  restore and sets `max_connections` from the compute size.
 - **Neon is detected from its `neon.*` settings**, so it is recognized behind a
   custom domain, tunnel or bare IP.
 

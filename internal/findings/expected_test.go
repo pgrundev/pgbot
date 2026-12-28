@@ -12,8 +12,11 @@ func stockNeon(provider, standbys string) *model.Context {
 		Settings: &model.Settings{Params: map[string]string{
 			"fsync": "off", "full_page_writes": "off", "ignore_checksum_failure": "on", "data_checksums": "off",
 			"synchronous_commit": "on", "synchronous_standby_names": standbys,
-			"autovacuum": "off", // a real problem on any provider
+			"autovacuum":   "off", // a real problem on any provider
+			"archive_mode": "off", "wal_level": "replica",
 		}},
+		Archiver: &model.Archiver{},
+		Limits:   &model.Limits{ConnectionsUsed: 5, ConnectionsMax: 901},
 	}
 }
 
