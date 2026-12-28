@@ -43,6 +43,7 @@ type Target struct {
 	Caps   Capabilities
 	Pooler PoolerInfo
 	self   *selfPIDs // backend PIDs of our own pool connections; see ExcludeSelf
+	shared bool      // the backend may serve other clients; see ReadOnlyTx
 }
 
 const maxConns = 4
@@ -106,10 +107,14 @@ func connect(ctx context.Context, connString, database, host string) (*Target, e
 	// applies only the GUCs this server understands. (Behind a transaction pooler
 	// no protocol switch is needed: pgGo only uses the unnamed statement, parsed
 	// and executed within one Sync, which poolers route as a unit.)
-	caps, pooler, probePID, err := probe(ctx, cfg.Copy())
+	caps, pooler, probePID, proxied, err := probe(ctx, cfg.Copy())
 	if err != nil {
 		return nil, err
 	}
+	// Host and behaviour checks miss a quiet self-hosted pooler, but its PID isn't
+	// the backend's either. Session-preserving proxies look the same; treating
+	// those as shared costs one round trip per transaction.
+	shared := pooler.Detected || proxied
 
 	// Track our own backend PIDs so collectors can exclude every pgbot connection
 	// from pg_stat_activity, not just the one running a given query (ExcludeSelf).
@@ -122,8 +127,12 @@ func connect(ctx context.Context, connString, database, host string) (*Target, e
 		MaxConns:        maxConns,
 		MaxConnLifetime: 5 * time.Minute,
 		AfterConnect: func(ctx context.Context, c *pggo.Conn) error {
-			if err := applySessionSetup(ctx, c, caps); err != nil {
-				return err
+			// A SET on a shared backend outlives us: the pooler hands it, with our
+			// 15s statement_timeout, to the next client. ReadOnlyTx pins instead.
+			if !shared {
+				if err := applySessionSetup(ctx, c, caps); err != nil {
+					return err
+				}
 			}
 			if pooler.Detected {
 				return nil // see pooledFilter
@@ -139,7 +148,7 @@ func connect(ctx context.Context, connString, database, host string) (*Target, e
 			self.remove(c.PID())
 		},
 	})
-	return &Target{Pool: pool, Caps: caps, Pooler: pooler, self: self}, nil
+	return &Target{Pool: pool, Caps: caps, Pooler: pooler, self: self, shared: shared}, nil
 }
 
 func (t *Target) Close() {
@@ -186,6 +195,15 @@ var sessionPins = []struct{ name, value string }{
 	{"default_transaction_read_only", "on"},
 }
 
+// pinLocalSQL sets the pins for the current transaction only, in one round trip.
+func pinLocalSQL() string {
+	calls := make([]string, 0, len(sessionPins))
+	for _, p := range sessionPins {
+		calls = append(calls, fmt.Sprintf("set_config('%s', '%s', true)", p.name, strings.Trim(p.value, "'")))
+	}
+	return "SELECT " + strings.Join(calls, ", ")
+}
+
 // UnpinLocal reverts pgbot's session pins for the current transaction only
 // (SET LOCAL … = DEFAULT restores the server/database/role value the session would
 // have without our SET). COMMIT re-establishes the pins, so a caller gets one
@@ -202,7 +220,7 @@ func UnpinLocal(ctx context.Context, tx *pggo.Tx) error {
 	return nil
 }
 
-// applySessionSetup pins every physical connection. statement_timeout and
+// applySessionSetup pins every physical connection that is ours alone. statement_timeout and
 // lock_timeout are mandatory: pgbot must never become the incident it was
 // invoked to diagnose.
 func applySessionSetup(ctx context.Context, c *pggo.Conn, caps Capabilities) error {
@@ -228,22 +246,26 @@ func applySessionSetup(ctx context.Context, c *pggo.Conn, caps Capabilities) err
 // probe reads server_version_num, installed extensions, role membership, and
 // the system identifier in one round trip (with a best-effort fallback for the
 // identifier, which needs elevated read access on some managed providers).
-func probe(ctx context.Context, cc *pggo.Config) (Capabilities, PoolerInfo, uint32, error) {
+//
+// probePID is 0 behind a pooler, where the backend isn't ours; proxied reports that
+// the wire protocol's PID isn't the backend's.
+func probe(ctx context.Context, cc *pggo.Config) (caps Capabilities, pooler PoolerInfo, probePID uint32, proxied bool, err error) {
 	c, err := pggo.ConnectConfig(ctx, cc)
 	if err != nil {
-		return Capabilities{}, PoolerInfo{}, 0, fmt.Errorf("connect: %w", err)
+		return Capabilities{}, PoolerInfo{}, 0, false, fmt.Errorf("connect: %w", err)
 	}
 	defer c.Close()
 	// Detect the pooler first (named prepared statements, session persistence).
-	pooler := detectPooler(ctx, c, cc)
-	var probePID uint32 // stays 0 behind a pooler: that backend isn't ours
+	pooler = detectPooler(ctx, c, cc)
+	pid, err := backendPID(ctx, c)
+	if err != nil {
+		return Capabilities{}, pooler, 0, false, fmt.Errorf("read backend pid: %w", err)
+	}
+	proxied = pid != c.PID()
 	if !pooler.Detected {
-		if probePID, err = backendPID(ctx, c); err != nil {
-			return Capabilities{}, pooler, 0, fmt.Errorf("read backend pid: %w", err)
-		}
+		probePID = pid
 	}
 
-	var caps Capabilities
 	var mk providerMarkers
 	const q = `
 		SELECT current_setting('server_version_num')::int,
@@ -269,7 +291,7 @@ func probe(ctx context.Context, cc *pggo.Config) (Capabilities, PoolerInfo, uint
 		&caps.StartedAt, &caps.HasStatStatements, &caps.HasHypopg, &caps.HasPgMonitor,
 		&mk.HasRDS, &mk.HasCloudSQL, &mk.HasAzure, &caps.InRecovery, &mk.IsAurora)
 	if err != nil {
-		return Capabilities{}, pooler, probePID, fmt.Errorf("probe capabilities: %w", err)
+		return Capabilities{}, pooler, probePID, proxied, fmt.Errorf("probe capabilities: %w", err)
 	}
 	caps.RecoveryChecked = true // the probe scan succeeded, so InRecovery is trustworthy
 	mk.Host, mk.VersionText = cc.Host, caps.VersionText
@@ -300,7 +322,7 @@ func probe(ctx context.Context, cc *pggo.Config) (Capabilities, PoolerInfo, uint
 			}
 		}
 	}
-	return caps, pooler, probePID, nil
+	return caps, pooler, probePID, proxied, nil
 }
 
 // ReadOnlyTx runs fn inside its own short READ ONLY transaction and always rolls
@@ -310,6 +332,12 @@ func (t *Target) ReadOnlyTx(ctx context.Context, fn func(*pggo.Tx) error) error 
 	tx, err := t.Pool.BeginTx(ctx, pggo.TxOptions{ReadOnly: true})
 	if err != nil {
 		return err
+	}
+	if t.shared {
+		if _, err := tx.Exec(ctx, pinLocalSQL()); err != nil {
+			_ = tx.Rollback(context.Background())
+			return fmt.Errorf("transaction setup: %w", err)
+		}
 	}
 	if err := fn(tx); err != nil {
 		_ = tx.Rollback(context.Background())

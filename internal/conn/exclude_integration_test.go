@@ -8,6 +8,7 @@ import (
 	"net"
 	"net/url"
 	"os"
+	"strings"
 	"testing"
 
 	"github.com/pgrundev/pggo"
@@ -166,5 +167,50 @@ func TestIntegration_excludeSelf_proxiedPIDs(t *testing.T) {
 	}
 	if visible {
 		t.Errorf("pgbot's own session (pid %d) must be excluded behind a proxy", pid)
+	}
+}
+
+// A pooler hands our backend to the next client with whatever we SET on it, so
+// behind a proxy the safety pins must hold inside a transaction and nowhere else.
+func TestIntegration_sharedBackend_noSessionState(t *testing.T) {
+	d := os.Getenv("PGBOT_TEST_DSN")
+	if d == "" {
+		t.Skip("set PGBOT_TEST_DSN to run integration tests")
+	}
+	u, err := url.Parse(d)
+	if err != nil || u.Host == "" || u.Query().Get("sslmode") != "disable" {
+		t.Skip("needs a plaintext URL-style PGBOT_TEST_DSN to proxy")
+	}
+	u.Host = fakePIDProxy(t, u.Host)
+	ctx := context.Background()
+	target, err := Connect(ctx, u.String())
+	if err != nil {
+		t.Fatalf("connect: %v", err)
+	}
+	defer target.Close()
+
+	if err := target.ReadOnlyTx(ctx, func(tx *pggo.Tx) error {
+		for _, p := range sessionPins {
+			var got string
+			if err := tx.QueryRow(ctx, "SELECT current_setting('"+p.name+"')").Scan(&got); err != nil {
+				return err
+			}
+			if want := strings.Trim(p.value, "'"); got != want {
+				t.Errorf("inside a transaction %s = %q, want %q", p.name, got, want)
+			}
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, p := range sessionPins {
+		var changed bool
+		if err := target.Pool.QueryRow(ctx, "SELECT setting <> reset_val FROM pg_settings WHERE name = '"+p.name+"'").Scan(&changed); err != nil {
+			t.Fatal(err)
+		}
+		if changed {
+			t.Errorf("%s is still changed on the backend after the transaction", p.name)
+		}
 	}
 }
