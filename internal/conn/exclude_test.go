@@ -35,7 +35,7 @@ func TestExcludeSelf_rewrite(t *testing.T) {
 	tgt.self.add(42)
 	tgt.self.add(7)
 	got := tgt.ExcludeSelf(sql)
-	if !strings.Contains(got, "pid <> ALL(ARRAY[7,42]::int[])") {
+	if !strings.Contains(got, "pid <> ALL(ARRAY[7,42]::bigint[])") {
 		t.Errorf("expected inlined pool PIDs, got:\n%s", got)
 	}
 	if !strings.Contains(got, "pid <> pg_backend_pid()") {

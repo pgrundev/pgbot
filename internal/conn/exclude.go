@@ -95,6 +95,8 @@ func (t *Target) selfPredicate() string {
 		}
 		b.WriteString(strconv.FormatUint(uint64(p), 10))
 	}
-	b.WriteString("]::int[])")
+	// bigint, not int: the wire protocol's PID is unsigned 32-bit, and a proxy may
+	// send a synthetic one past int4's range (SQLSTATE 22003).
+	b.WriteString("]::bigint[])")
 	return b.String()
 }

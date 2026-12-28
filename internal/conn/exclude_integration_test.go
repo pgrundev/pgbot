@@ -74,3 +74,26 @@ func TestIntegration_excludeSelf_byPIDNotLabel(t *testing.T) {
 		}
 	}
 }
+
+// A connection proxy may send a synthetic backend PID anywhere in the protocol's
+// unsigned 32-bit range. One above int4's maximum must not break the queries
+// that carry the self-exclusion filter.
+func TestIntegration_excludeSelf_pidAboveInt4(t *testing.T) {
+	d := os.Getenv("PGBOT_TEST_DSN")
+	if d == "" {
+		t.Skip("set PGBOT_TEST_DSN to run integration tests")
+	}
+	ctx := context.Background()
+	target, err := Connect(ctx, d)
+	if err != nil {
+		t.Fatalf("connect: %v", err)
+	}
+	defer target.Close()
+
+	target.self.add(4294967295)
+	var n int64
+	sql := target.ExcludeSelf("SELECT count(*) FROM pg_stat_activity WHERE pid <> pg_backend_pid()")
+	if err := target.Pool.QueryRow(ctx, sql).Scan(&n); err != nil {
+		t.Fatalf("self-exclusion with a PID above int4: %v", err)
+	}
+}

@@ -7,6 +7,13 @@ separately by `model.SchemaVersion` (currently 1.6.0).
 
 ## [Unreleased]
 
+### Fixed
+- **"integer out of range" behind connection proxies.** pgbot inlines its own
+  backend PIDs to leave itself out of `pg_stat_activity` reads, and cast them to
+  `int[]`. The protocol's PID is unsigned 32-bit, so a proxy that sends one above
+  2,147,483,647 made the activity, limits, horizon and wait sections fail with
+  SQLSTATE 22003. The list is now `bigint[]`.
+
 ## [0.11.1] - 2026-11-24
 
 ### Fixed
