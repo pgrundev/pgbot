@@ -7,6 +7,21 @@ separately by `model.SchemaVersion` (currently 1.6.0).
 
 ## [Unreleased]
 
+### Fixed
+- **pgbot no longer leaves its settings behind in a connection pool.** Behind a
+  transaction pooler (PgBouncer, Neon's `-pooler` host, Supabase's port 6543) a
+  `SET` stays on the server connection, so the next client with the same login
+  could inherit pgbot's 15s `statement_timeout`, 2s `lock_timeout` and 10s
+  `idle_in_transaction_session_timeout`. They are now set per transaction there.
+- **pgbot recognizes its own sessions behind connection proxies.** It leaves itself
+  out of `pg_stat_activity` reads by backend PID, but a proxy such as Neon's
+  reports a made-up one. Above 2,147,483,647 that broke the activity, limits,
+  horizon and wait sections ("integer out of range", SQLSTATE 22003), and the
+  failed polls inflated the rollback ratio. Below it, pgbot counted its own
+  sessions and could report itself as idle in transaction. The PID now comes from
+  the server; behind a transaction pooler, where backends are shared, sessions
+  named `pgbot` are left out instead.
+
 ## [0.11.1] - 2026-11-24
 
 ### Fixed

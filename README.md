@@ -362,6 +362,10 @@ rolling them back — a read-only transaction writes nothing either way, but a
 rollback would inflate the `xact_rollback` counter pgbot itself reports. Those
 are defence in depth; the role is the boundary.
 
+Behind a transaction pooler or connection proxy those settings would stay on a
+connection other clients reuse, so pgbot sets them per transaction instead. Its
+few single-statement reads outside a transaction then run without them.
+
 #### What it costs your database
 
 A run opens **one connection pool capped at 4 connections**, holds no long
