@@ -7,6 +7,16 @@ separately by `model.SchemaVersion` (currently 1.6.0).
 
 ## [Unreleased]
 
+### Fixed
+- **pgbot recognizes its own sessions behind connection proxies.** It leaves itself
+  out of `pg_stat_activity` reads by backend PID, but a proxy such as Neon's
+  reports a made-up one. Above 2,147,483,647 that broke the activity, limits,
+  horizon and wait sections ("integer out of range", SQLSTATE 22003), and the
+  failed polls inflated the rollback ratio. Below it, pgbot counted its own
+  sessions and could report itself as idle in transaction. The PID now comes from
+  the server; behind a transaction pooler, where backends are shared, sessions
+  named `pgbot` are left out instead.
+
 ## [0.11.1] - 2026-11-24
 
 ### Fixed

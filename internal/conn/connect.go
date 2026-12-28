@@ -116,7 +116,7 @@ func connect(ctx context.Context, connString, database, host string) (*Target, e
 	// The probe backend is gone by now but its PID still matters: `pgbot logs`
 	// filters historical log lines by PID, and the probe wrote some.
 	self := newSelfPIDs()
-	self.add(probePID)
+	self.add(probePID, probePID)
 	pool := pggo.NewPool(pggo.PoolConfig{
 		Config:          cfg,
 		MaxConns:        maxConns,
@@ -125,7 +125,14 @@ func connect(ctx context.Context, connString, database, host string) (*Target, e
 			if err := applySessionSetup(ctx, c, caps); err != nil {
 				return err
 			}
-			self.add(c.PID())
+			if pooler.Detected {
+				return nil // see pooledFilter
+			}
+			pid, err := backendPID(ctx, c)
+			if err != nil {
+				return fmt.Errorf("read backend pid: %w", err)
+			}
+			self.add(c.PID(), pid)
 			return nil
 		},
 		BeforeClose: func(c *pggo.Conn) {
@@ -227,10 +234,14 @@ func probe(ctx context.Context, cc *pggo.Config) (Capabilities, PoolerInfo, uint
 		return Capabilities{}, PoolerInfo{}, 0, fmt.Errorf("connect: %w", err)
 	}
 	defer c.Close()
-	probePID := c.PID()
-
 	// Detect the pooler first (named prepared statements, session persistence).
 	pooler := detectPooler(ctx, c, cc)
+	var probePID uint32 // stays 0 behind a pooler: that backend isn't ours
+	if !pooler.Detected {
+		if probePID, err = backendPID(ctx, c); err != nil {
+			return Capabilities{}, pooler, 0, fmt.Errorf("read backend pid: %w", err)
+		}
+	}
 
 	var caps Capabilities
 	var mk providerMarkers
