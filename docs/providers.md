@@ -26,7 +26,7 @@ can't, and the exact steps to unblock the degraded paths.
 Legend: ✅ confirmed live · 📄 documented, not yet live-tested · ⏳ unknown, needs a live check · ❌ not supported / notable limitation.
 
 pgbot detects the provider from the host, `version()` text, and provider-specific
-`pg_settings` markers (`rds.*`, `cloudsql.*`, `azure.*`, `aurora_version()`), so
+`pg_settings` markers (`rds.*`, `cloudsql.*`, `azure.*`, `neon.*`, `aurora_version()`), so
 detection works even when the host is a bare IP or sits behind a proxy.
 
 ---
@@ -82,6 +82,7 @@ detection works even when the host is a bare IP or sits behind a proxy.
 - **`pg_monitor`:** no superuser; grantability to a custom role needs live confirmation.
 - **`pg_stat_statements`:** preloaded — just `CREATE EXTENSION pg_stat_statements;`.
 - **Pooler:** the pooled endpoint uses a **`-pooler` host suffix** (PgBouncer transaction mode). pgbot detects it and proceeds with a note.
+- **Expected settings:** `fsync=off`, `full_page_writes=off`, `ignore_checksum_failure=on`, `data_checksums=off` and `synchronous_standby_names=walproposer` are how Neon runs, because durability lives in its safekeepers and pageservers. pgbot lists them under **EXPECTED ON NEON** (`provider_expected` in `--json`) with the reason; they are not findings and don't affect the health score or exit code. A `synchronous_standby_names` you set yourself is still checked. `archive_mode=off` and a high `max_connections` are listed there too: Neon has its own point-in-time restore, and sets `max_connections` from the compute size.
 - **Idle/stats:** **scale-to-zero.** After the compute suspends, cumulative statistics are discarded; the first run after a wake sees a near-zero stats window. This is the canonical case pgbot's cold-window detection (T2) exists for — counter-based findings are suppressed until the window exceeds 15 minutes, and the wait-event profile (ASH) may be the only usable signal.
 
 ---

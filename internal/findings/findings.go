@@ -215,6 +215,8 @@ func ComputeWithTunables(c *model.Context, tun Tunables) []model.Finding {
 	pgssEntriesEvicted(c, add)
 	staleStatsWindow(c, add)
 
+	f, c.ProviderExpected = splitExpected(c, f)
+
 	// T9 ordering: risk (time-to-incident) is pinned to the top — a wraparound or
 	// an invalid index outranks any storage or latency win. Within that, sort by
 	// Impact.Score descending. Severity breaks a score tie and still drives the

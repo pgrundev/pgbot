@@ -13,6 +13,8 @@ func TestDetectProvider(t *testing.T) {
 	}{
 		{"supabase host", providerMarkers{Host: "db.abc.supabase.co"}, ProviderSupabase},
 		{"neon host", providerMarkers{Host: "ep-x.neon.tech"}, ProviderNeon},
+		{"neon by setting", providerMarkers{Host: "10.0.0.5", HasNeon: true}, ProviderNeon},
+		{"lookalike host is not neon", providerMarkers{Host: "neon.tech.example.com"}, ProviderUnknown},
 		{"azure host", providerMarkers{Host: "srv.postgres.database.azure.com"}, ProviderAzure},
 		{"azure by setting", providerMarkers{Host: "10.0.0.5", HasAzure: true}, ProviderAzure},
 		{"aurora by fn", providerMarkers{Host: "x.rds.amazonaws.com", IsAurora: true}, ProviderAurora},

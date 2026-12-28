@@ -136,6 +136,7 @@ func Terminal(w io.Writer, c *model.Context, opts Options) error {
 		// every section.
 		renderBoard(&b, st, buildBoard(c))
 		renderFindings(&b, st, c.Findings, width)
+		renderExpected(&b, st, c, width)
 		renderHealth(&b, st, c, opts)
 		renderActivity(&b, st, c)
 		renderWaits(&b, st, c)
@@ -163,6 +164,22 @@ func Terminal(w io.Writer, c *model.Context, opts Options) error {
 // evidenceDisplayCap bounds how many aggregate rows the terminal prints; the
 // full list is always in --json.
 const evidenceDisplayCap = 10
+
+// renderExpected lists what tripped a check but is how this provider works, so
+// the report shows it was seen and why it isn't a finding.
+func renderExpected(b *strings.Builder, st styler, c *model.Context, width int) {
+	if len(c.ProviderExpected) == 0 {
+		return
+	}
+	fmt.Fprintln(b, st.dim(fmt.Sprintf("EXPECTED ON %s (%d) — not problems here", strings.ToUpper(c.Server.Provider), len(c.ProviderExpected))))
+	for _, e := range c.ProviderExpected {
+		fmt.Fprintf(b, "%s %s\n", st.dim("●"), e.Title)
+		for _, l := range wrapText(e.Explanation, width-4) {
+			fmt.Fprintf(b, "  %s\n", st.dim(l))
+		}
+	}
+	fmt.Fprintln(b)
+}
 
 func renderFindings(b *strings.Builder, st styler, fs []model.Finding, width int) {
 	if len(fs) == 0 {

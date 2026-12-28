@@ -3,9 +3,22 @@
 All notable changes to pgbot are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/), and the project aims for
 [Semantic Versioning](https://semver.org/). The `--json` contract is versioned
-separately by `model.SchemaVersion` (currently 1.6.0).
+separately by `model.SchemaVersion` (currently 1.7.0).
 
 ## [Unreleased]
+
+### Fixed
+- **A stock Neon database no longer reports false criticals.** `fsync_off`,
+  `full_page_writes_off`, `ignore_checksum_failure_on`, `checksums_disabled` and
+  `sync_rep_degraded` (for Neon's own `walproposer`) describe how Neon works, not
+  a risk the user can fix. They move to a separate "expected" list with the
+  reason, and no longer affect the health score or `--fail-on`. New
+  `provider_expected` section in `--json`; `SchemaVersion` → **1.7.0** (additive).
+- **No more advice Neon users can't follow.** `archiving_disabled` and
+  `connections_overprovisioned` join that list: Neon has its own point-in-time
+  restore and sets `max_connections` from the compute size.
+- **Neon is detected from its `neon.*` settings**, so it is recognized behind a
+  custom domain, tunnel or bare IP.
 
 ## [0.11.1] - 2026-11-24
 

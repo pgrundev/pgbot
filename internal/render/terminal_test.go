@@ -183,3 +183,24 @@ func TestFull_rendersDetailSections(t *testing.T) {
 		}
 	}
 }
+
+func TestTerminal_providerExpected(t *testing.T) {
+	c := &model.Context{
+		Server:           model.ServerInfo{Provider: "neon", VersionNum: 170000, HasPgMonitor: true},
+		ProviderExpected: []model.ExpectedFinding{{ID: "fsync_off", Title: "fsync is OFF", Explanation: "safekeepers hold the WAL"}},
+	}
+	for _, full := range []bool{false, true} {
+		var b strings.Builder
+		if err := Terminal(&b, c, Options{Full: full}); err != nil {
+			t.Fatal(err)
+		}
+		if i := strings.Index(b.String(), "Details:"); i >= 0 && i < strings.Index(b.String(), "EXPECTED ON") {
+			t.Error("the expected list belongs above the footer")
+		}
+		for _, want := range []string{"EXPECTED ON NEON (1)", "fsync is OFF", "safekeepers hold the WAL"} {
+			if !strings.Contains(b.String(), want) {
+				t.Errorf("full=%v: missing %q in:\n%s", full, want, b.String())
+			}
+		}
+	}
+}
