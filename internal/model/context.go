@@ -66,6 +66,9 @@ type Context struct {
 	Events                []Event      `json:"events,omitempty"`       // what changed since the last run (T7)
 	WaitProfile           *WaitProfile `json:"wait_profile,omitempty"` // where time went, from ASH sampling (T8)
 	Findings              []Finding    `json:"findings"`
+	// ProviderExpected is what would be a finding elsewhere but is how the detected
+	// provider works (fsync=off on Neon). Not findings: no score, no exit code.
+	ProviderExpected []ExpectedFinding `json:"provider_expected,omitempty"`
 	// ConfigWarnings are non-fatal problems in the loaded .pgbot.toml — an unknown
 	// finding ID, an unknown threshold key, a malformed glob (B2-1). A typo'd rule
 	// silently not applying is the exact failure suppression exists to prevent, so
@@ -181,6 +184,13 @@ type Limits struct {
 	ConnectionsMax  int   `json:"connections_max"`
 	MaxXIDAge       int64 `json:"max_xid_age"`            // max age(datfrozenxid) across databases; ~2.1e9 is the wraparound wall
 	MaxMXIDAge      int64 `json:"max_mxid_age,omitempty"` // max mxid_age(datminmxid); multixact wraparound, same wall
+}
+
+// ExpectedFinding is a check that tripped on something the provider does by design.
+type ExpectedFinding struct {
+	ID          string `json:"id"` // the finding id it would have been
+	Title       string `json:"title"`
+	Explanation string `json:"explanation"` // why it is normal on this provider
 }
 
 // ServerInfo is what we learned at connect time.

@@ -127,6 +127,7 @@ func renderGrouped(b *strings.Builder, st styler, c *model.Context, width int) {
 		fmt.Fprintln(b)
 	}
 
+	renderExpected(b, st, c, width)
 	fmt.Fprintln(b, st.dim("Details: pgbot inspect --full   ·   Machine-readable: --json"))
 	fmt.Fprintln(b, st.dim(`Ask it: pgbot ask "why is it slow?"`))
 }

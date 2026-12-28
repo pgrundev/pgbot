@@ -26,4 +26,8 @@ package model
 // increment, cycle and column_limited (direction- and column-aware bounds); a
 // collation mismatch gains `unreferenced` (nothing uses that collation). New keys
 // are omitted when unset, so a 1.5.0 consumer still parses 1.6.0 output.
-const SchemaVersion = "1.6.0"
+//
+// 1.7.0: additive only — Context gains `provider_expected`: checks that tripped on
+// something the detected provider does by design, moved out of `findings`. Omitted
+// when empty, so a 1.6.0 consumer still parses 1.7.0 output.
+const SchemaVersion = "1.7.0"

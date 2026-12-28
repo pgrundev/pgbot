@@ -245,6 +245,7 @@ func probe(ctx context.Context, cc *pggo.Config) (Capabilities, PoolerInfo, uint
 		       (SELECT count(*) FROM pg_settings WHERE name LIKE 'rds.%') > 0,
 		       (SELECT count(*) FROM pg_settings WHERE name LIKE 'cloudsql.%') > 0,
 		       (SELECT count(*) FROM pg_settings WHERE name LIKE 'azure.%') > 0,
+		       (SELECT count(*) FROM pg_settings WHERE name LIKE 'neon.%') > 0,
 		       pg_is_in_recovery(),
 		       -- Aurora exposes aurora_version() and aurora_replica_status(), but does
 		       -- not catalogue them in pg_proc on every release (confirmed missing on
@@ -256,7 +257,7 @@ func probe(ctx context.Context, cc *pggo.Config) (Capabilities, PoolerInfo, uint
 		         OR to_regprocedure('aurora_replica_status()') IS NOT NULL`
 	err = c.QueryRow(ctx, q).Scan(&caps.VersionNum, &caps.VersionText, &caps.Database,
 		&caps.StartedAt, &caps.HasStatStatements, &caps.HasHypopg, &caps.HasPgMonitor,
-		&mk.HasRDS, &mk.HasCloudSQL, &mk.HasAzure, &caps.InRecovery, &mk.IsAurora)
+		&mk.HasRDS, &mk.HasCloudSQL, &mk.HasAzure, &mk.HasNeon, &caps.InRecovery, &mk.IsAurora)
 	if err != nil {
 		return Capabilities{}, pooler, probePID, fmt.Errorf("probe capabilities: %w", err)
 	}

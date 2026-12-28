@@ -311,6 +311,16 @@ func dedupeClusterWide(contexts []*model.Context) {
 			kept = append(kept, fd)
 		}
 		c.Findings = kept
+
+		// Every provider-expected item is a server setting: once per server.
+		var expected []model.ExpectedFinding
+		for _, e := range c.ProviderExpected {
+			if key := c.Server.Instance + "\x00expected\x00" + e.ID; !seen[key] {
+				seen[key] = true
+				expected = append(expected, e)
+			}
+		}
+		c.ProviderExpected = expected
 	}
 }
 

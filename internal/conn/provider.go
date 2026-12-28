@@ -27,6 +27,7 @@ type providerMarkers struct {
 	HasRDS      bool // a pg_settings row named rds.*
 	HasCloudSQL bool // cloudsql.*
 	HasAzure    bool // azure.*
+	HasNeon     bool // neon.*
 	IsAurora    bool // aurora_version() or aurora_replica_status() is resolvable
 }
 
@@ -36,7 +37,7 @@ func detectProvider(m providerMarkers) Provider {
 	switch {
 	case strings.Contains(h, "supabase"):
 		return ProviderSupabase
-	case strings.Contains(h, "neon.tech"):
+	case strings.HasSuffix(h, ".neon.tech") || m.HasNeon:
 		return ProviderNeon
 	case strings.Contains(h, "postgres.database.azure.com") || m.HasAzure:
 		return ProviderAzure
