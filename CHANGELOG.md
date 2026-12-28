@@ -8,11 +8,14 @@ separately by `model.SchemaVersion` (currently 1.6.0).
 ## [Unreleased]
 
 ### Fixed
-- **"integer out of range" behind connection proxies.** pgbot inlines its own
-  backend PIDs to leave itself out of `pg_stat_activity` reads, and cast them to
-  `int[]`. The protocol's PID is unsigned 32-bit, so a proxy that sends one above
-  2,147,483,647 made the activity, limits, horizon and wait sections fail with
-  SQLSTATE 22003. The list is now `bigint[]`.
+- **pgbot recognizes its own sessions behind connection proxies.** It leaves itself
+  out of `pg_stat_activity` reads by backend PID, but a proxy such as Neon's
+  reports a made-up one. Above 2,147,483,647 that broke the activity, limits,
+  horizon and wait sections ("integer out of range", SQLSTATE 22003), and the
+  failed polls inflated the rollback ratio. Below it, pgbot counted its own
+  sessions and could report itself as idle in transaction. The PID now comes from
+  the server; behind a transaction pooler, where backends are shared, sessions
+  named `pgbot` are left out instead.
 
 ## [0.11.1] - 2026-11-24
 
