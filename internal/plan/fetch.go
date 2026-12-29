@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/pgrundev/pgbot/internal/advisor"
 	"github.com/pgrundev/pgbot/internal/conn"
@@ -20,9 +21,21 @@ var ErrNotSelect = errors.New("only a single plain SELECT can be explained — n
 // executed; Prepare has already refused anything but one plain SELECT, and a query
 // whose planning would run a user-defined function is refused here.
 func Fetch(ctx context.Context, target *conn.Target, query string) (planJSON []byte, generic bool, err error) {
+	return fetch(ctx, target, query, false)
+}
+
+// FetchVerbose is Fetch, and the plan names the schema of every table.
+func FetchVerbose(ctx context.Context, target *conn.Target, query string) (planJSON []byte, generic bool, err error) {
+	return fetch(ctx, target, query, true)
+}
+
+func fetch(ctx context.Context, target *conn.Target, query string, verbose bool) (planJSON []byte, generic bool, err error) {
 	stmt, err := Prepare(query, target.Caps.VersionNum)
 	if err != nil {
 		return nil, false, err
+	}
+	if verbose {
+		stmt = strings.Replace(stmt, "FORMAT JSON", "VERBOSE, FORMAT JSON", 1)
 	}
 	generic = target.Caps.VersionNum >= 160000
 	err = target.ReadOnlyTx(ctx, func(tx *pggo.Tx) error {

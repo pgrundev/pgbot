@@ -79,7 +79,7 @@ Written by a test from the code itself; do not edit.
 | `pgbot workbook note` | Add a note or a link |
 | `pgbot workbook show` | Print a workbook as Markdown |
 
-## MCP tools (23)
+## MCP tools (24)
 
 Served by `pgbot mcp`.
 
@@ -88,6 +88,7 @@ Served by `pgbot mcp`.
 | `inspect` | Run a read-only health inspection of a PostgreSQL database and return the findings (critical/warning/note), a health score, wait-event profile, unused indexes, and key stats as JSON |
 | `unused_indexes` | List indexes with zero scans in the observed window (schema, table, name, bytes), plus whether replication is active — because on a primary these counts are per-node and a replica may still use an index that looks unused here |
 | `top_queries` | Top statements from pg_stat_statements ranked by cumulative total execution time, each with its share of total DB exec time (share_pct), call count, and mean ms |
+| `analyze_queries` | Explain the 5 queries that take the most time, each in four steps with facts and a rule-based comment: load (share, calls, mean), waits (the query's own wait classes and sample count, from recorded history or a live sample of a few seconds), plan (its largest step, table size, rows read and returned) and fix (what the advisors propose) |
 | `vacuum_health` | Autovacuum health per table, ranked by dead tuples: live/dead tuple counts, dead ratio, last autovacuum time, the trigger PostgreSQL computes from this server's settings and per-table overrides, and a 'due' flag |
 | `suggest_indexes` | Suggest missing indexes, each VALIDATED by the planner with hypopg — the candidate is created hypothetically (nothing is built), the slow query re-planned, and only surfaced if the planner switches to it with a real cost drop (cost_before/cost_after) |
 | `explain_plan` | Return the PLANNER'S plan for a SELECT (plain EXPLAIN, FORMAT JSON) — the query is planned, never executed, in a read-only transaction |

@@ -38,6 +38,7 @@ func TestSchema_matchesModel(t *testing.T) {
 		{"pgbot-advise-" + advisor.SchemaVersion + ".json", advisor.ReportSchema()},
 		{"pgbot-analyze-input-" + analysis.SchemaVersion + ".json", analysis.InputSchema()},
 		{"pgbot-analysis-" + analysis.SchemaVersion + ".json", analysis.ReportSchema()},
+		{"pgbot-query-analysis-" + analysis.TopVersion + ".json", analysis.TopSchema()},
 		{"pgbot-plan-" + plan.DocumentVersion + ".json", plan.Schema()},
 		{"pgbot-workbook-" + workbook.SchemaVersion + ".json", workbook.Schema()},
 		{"pgbot-verify-request-" + verifydoc.RequestVersion + ".json", verifydoc.RequestSchema()},

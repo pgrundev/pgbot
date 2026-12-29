@@ -130,3 +130,25 @@ func (s *Store) Plan(id string) (*telemetry.PlanRecord, error) {
 	}
 	return &recs[0], nil
 }
+
+// Waits returns what every statement waited for in [from, to), and who blocked
+// whom. ErrNoHistory means the target was never collected.
+func (s *Store) Waits(target string, from, to time.Time) (*analysis.WaitHistory, error) {
+	if _, err := s.Target(target); err != nil {
+		return nil, err
+	}
+	out := &analysis.WaitHistory{From: from.UTC(), To: to.UTC()}
+	rows, err := s.db.Query(`SELECT wait_class, wait_event, query_id, sum(seconds), sum(samples) FROM load
+		WHERE target = ? AND ts >= ? AND ts < ? AND query_id <> '' GROUP BY 1, 2, 3 ORDER BY 1, 2, 3`, target, from.Unix(), to.Unix())
+	if out.Load, err = scan(rows, err, func(l *telemetry.LoadSample) []any {
+		return []any{&l.WaitClass, &l.WaitEvent, &l.QueryID, &l.Seconds, &l.Samples}
+	}); err != nil || len(out.Load) == 0 {
+		return out, err
+	}
+	r := &Report{Range: Range{From: from, To: to}}
+	if err := s.blocking(Options{Target: target}, r); err != nil {
+		return nil, err
+	}
+	out.Blocking = r.Blocking
+	return out, nil
+}

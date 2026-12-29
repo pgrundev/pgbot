@@ -21,7 +21,7 @@ diagnoses or act on the database.
 ## How to run it
 
 **If the pgbot MCP server is connected**, call its tools: `inspect` (start here),
-`top_queries`, `vacuum_health`, `unused_indexes`, `why`. For recommendations call
+`top_queries`, `analyze_queries`, `vacuum_health`, `unused_indexes`, `why`. For recommendations call
 `advise` (`kind`: index, query, vacuum, plan or all). They return stable JSON.
 
 These read the local store only and open no connection: `list_advice` (stored
@@ -44,6 +44,7 @@ was left out and what was not observed, and keep measured evidence apart from in
 | Open-ended / "is it healthy" | `pgbot inspect "$DSN"` (health score + worst-first findings) |
 | Full detail | `pgbot inspect "$DSN" --full` |
 | "What's eating the database?" | `pgbot queries "$DSN"` (top by total time; `--by-calls` to re-rank) |
+| "Why are the top queries slow, and what do I do?" | `pgbot queries --analyze "$DSN"` (load, waits, plan and fix of the top 5; a blocked query names its root blocker: propose no index for it) |
 | "What's using disk / biggest tables?" | `pgbot tables "$DSN"` (size + seq-vs-index scan = missing-index radar) |
 | "Is autovacuum keeping up?" | `pgbot vacuum "$DSN"` |
 | "Which indexes can I drop?" | `pgbot indexes "$DSN"` |

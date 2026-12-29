@@ -661,6 +661,29 @@ $ pgbot queries "$DATABASE_URL"
   15m2s  12.0%  99.8k  9.04 ms    INSERT INTO audit_log (actor, action, …) VAL …
 ```
 
+`pgbot queries --analyze` explains the five queries with the most time in four steps:
+what each costs, what it waits for, the largest step of its plan, and what to do.
+Every comment follows from a rule; no AI is involved and no query is executed. Waits
+come from the history of `pgbot monitor run`, or from a live sample of a few seconds,
+and too few samples are called that. A blocked query gets its root blocker named
+instead of an index. `--json` and the MCP tool `analyze_queries` give the same result.
+
+```
+$ pgbot queries --analyze "$DATABASE_URL"
+The top 5 queries take 83% of all execution time.
+
+1. SELECT id, status FROM orders WHERE customer_id = $1
+  load   61.0% of the time · 812.4k calls · 29 ms mean
+         Both the time per call and the number of calls matter.
+  waits  No reported wait 75% · IO 25% (DataFileRead) · 165 samples, live
+         It mostly runs without a reported wait: neither locks nor the disk hold it up.
+  plan   Seq Scan on public.orders · 86% of the estimated cost · table 36.1 MiB, 300.0K rows ·
+         reads 300.0K · returns 14
+         It reads the whole table, 300.0K rows, to keep 14.
+  fix    Index on public.orders (customer_id): the planner would use it, estimated cost 99% lower.
+         CREATE INDEX CONCURRENTLY orders_customer_id_idx ON public.orders (customer_id);
+```
+
 **`pgbot vacuum`** — autovacuum health per table: dead tuples, dead-tuple ratio,
 when autovacuum last ran, and a computed `due?` — whether the table's dead tuples
 have passed Postgres' default autovacuum trigger (`50 + 20%` of live rows). Rising
@@ -1130,6 +1153,7 @@ on stdio, so an AI agent can call pgbot as a read-only tool. It exposes
 
 - `inspect` — full findings as JSON
 - `unused_indexes`, `top_queries`, `vacuum_health` — the CLI's focused views
+- `analyze_queries` — the five queries with the most time: load, waits, plan and fix
 - `suggest_indexes` — planner-validated index recommendations (hypopg)
 - `advise` — the index, query, vacuum and plan advisors, and what they could not check
 - `list_advice`, `review_brief` — stored recommendations with their state, and a brief for one,

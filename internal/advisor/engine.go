@@ -50,6 +50,9 @@ type Stats struct {
 	// PlannedIDs are the queries the planner answered for, with or without a
 	// recommendation: a weaker guess about them would contradict it.
 	PlannedIDs map[int64]bool
+	// StaleIDs are the queries with a candidate that was not tested because the
+	// statistics of its table are stale.
+	StaleIDs map[int64]bool
 	// Unplanned are the considered queries nobody can say anything about.
 	Unplanned []Unplanned
 }
@@ -68,7 +71,7 @@ func Advise(ctx context.Context, p Planner, queries []QueryInput, opts Options) 
 		opts.MinImprovement = 0.5
 	}
 	var recs []Recommendation
-	st := Stats{PlannedIDs: map[int64]bool{}}
+	st := Stats{PlannedIDs: map[int64]bool{}, StaleIDs: map[int64]bool{}}
 
 	for _, q := range queries {
 		st.QueriesConsidered++
@@ -99,6 +102,7 @@ func Advise(ctx context.Context, p Planner, queries []QueryInput, opts Options) 
 			if opts.StaleRelations[cand.Schema+"."+cand.Table] {
 				st.SkippedStaleStats++
 				delete(st.PlannedIDs, q.QueryID) // no answer after all
+				st.StaleIDs[q.QueryID] = true
 				continue
 			}
 			st.CandidatesTested++

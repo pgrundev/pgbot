@@ -74,12 +74,18 @@ func runAdviseKind(cmd *cobra.Command, args []string, f adviseFlags) error {
 // adviseKind collects once, asks the planner about indexes when it can, and
 // runs the advisors. Shared by the command and the MCP `advise` tool.
 func adviseKind(ctx context.Context, connString string, f adviseFlags) (*analysis.Report, error) {
+	r, _, err := adviseEvidence(ctx, connString, f)
+	return r, err
+}
+
+// adviseEvidence is adviseKind, and returns what the advisors judged as well.
+func adviseEvidence(ctx context.Context, connString string, f adviseFlags) (*analysis.Report, analysis.Evidence, error) {
 	c, _, err := gather(ctx, connString, inspectFlags{interval: time.Second, timeout: f.timeout,
 		noStore: f.deep.noStore, storePath: f.deep.storePath, config: f.deep.config, noHistory: true})
-	if err != nil {
-		return nil, err
-	}
 	ev := analysis.Evidence{Snapshot: c}
+	if err != nil {
+		return nil, ev, err
+	}
 	var notes []string
 	if f.deep.kind == "all" || f.deep.kind == advice.AdvisorIndex {
 		const only = ", so proposals rest on workload statistics only"
@@ -90,6 +96,7 @@ func adviseKind(ctx context.Context, connString string, f adviseFlags) (*analysi
 			ev.PlannerNote = "no planner check" + only + " — " + res.Reason
 		default:
 			ev.Validated, ev.Planned, ev.Unplanned = analysis.FromPlanner(c, res.Recs), res.Stats.PlannedIDs, res.Stats.Unplanned
+			ev.Stale = res.Stats.StaleIDs
 			if n := res.Stats.SkippedStaleStats; n > 0 {
 				notes = append(notes, fmt.Sprintf("index: %d candidate(s) skipped because the table's statistics are stale; run ANALYZE first", n))
 			}
@@ -98,16 +105,16 @@ func adviseKind(ctx context.Context, connString string, f adviseFlags) (*analysi
 	if f.deep.noStore && !f.deep.readHistory {
 		r := analysis.Analyze(ev, f.deep.kind)
 		r.Notes = append(r.Notes, notes...)
-		return r, nil
+		return r, ev, nil
 	}
 	st, err := store.Open(f.deep.storePath)
 	if err != nil {
-		return nil, fmt.Errorf("local store: %w (use --no-store to run without history)", err)
+		return nil, ev, fmt.Errorf("local store: %w (use --no-store to run without history)", err)
 	}
 	defer st.Close()
 	stored, err := storedWindows(st, c, f.deep.since)
 	if err != nil {
-		return nil, err
+		return nil, ev, err
 	}
 	collected := readHistoryWindows(f.deep.history, c, f.deep.since, stored)
 	ev.Windows = collected.windows
@@ -115,20 +122,20 @@ func adviseKind(ctx context.Context, connString string, f adviseFlags) (*analysi
 		notes = append(notes, "query: "+collected.note)
 	}
 	if ev.Plans, err = st.PlansFor(c.Fingerprint); err != nil {
-		return nil, err
+		return nil, ev, err
 	}
 	ev.Plans = append(ev.Plans, collected.plans...)
 	ev.PlanFlags = planFlags(f.deep.storePath, f.deep.history)
 	if ev.Dismissed, err = st.DismissedAdvice(c.Fingerprint); err != nil {
-		return nil, err
+		return nil, ev, err
 	}
 	r := analysis.Analyze(ev, f.deep.kind)
 	r.Notes = append(r.Notes, notes...)
 	if f.deep.readHistory {
-		return r, nil
+		return r, ev, nil
 	}
 	r.States, err = st.SyncAdvice(c.Fingerprint, c.CollectedAt, r.Advice, r.Evaluated(c))
-	return r, err
+	return r, ev, err
 }
 
 // storedWindows compares the time since the chosen earlier run with the period

@@ -53,6 +53,9 @@ type Evidence struct {
 	// Unplanned are the queries the planner could not be asked about, and
 	// PlannerNote says why it was not asked about any.
 	Unplanned []advisor.Unplanned
+	// Stale are the queries with an index candidate that was not tested because
+	// the statistics of its table are stale.
+	Stale map[int64]bool
 	// Dismissed advice IDs: what somebody turned down cannot stand in for
 	// another recommendation.
 	Dismissed   map[string]bool

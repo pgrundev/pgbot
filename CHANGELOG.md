@@ -7,6 +7,22 @@ separately by `model.SchemaVersion` (currently 1.8.0).
 
 ## [Unreleased]
 
+### Added: the top queries, explained
+- `pgbot queries --analyze` explains the 5 queries with the most time in four steps, each with its
+  facts and a comment that follows from a rule: load, the query's own waits, the largest step of
+  its plan, and the fix the advisors propose. A headline says how much of the time they cover.
+- Waits come from the history of `pgbot monitor run` when it has the query, else from a live sample
+  of 5 seconds. Fewer than 20 samples are reported as too few.
+- The plan is a captured one, or the planner's own; the query is never executed. Without a plan it
+  says why. A blocked query gets its root blocker named, and no index proposed.
+- `--json` emits the document (`schema/pgbot-query-analysis-1.0.0.json`); the MCP tool
+  `analyze_queries` returns the same.
+
+### Fixed: a Seq Scan is judged by the rows it reads
+- `pgbot sql explain` and `explain_plan` looked at the rows a scan returns. A selective filter on a
+  large table, the missing index, got no remark, and a scan that returns most of its table was
+  advised to use an index. They now compare with the size of the table.
+
 ### Added: one cause, one message
 - A forgotten transaction that blocks 50 clients opened three incidents, and the one about
   connections advised to look for idle ones. `monitor run` now links incidents by session,
