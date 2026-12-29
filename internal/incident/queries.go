@@ -35,9 +35,12 @@ func QueryKey(q telemetry.QueryDelta) string {
 
 // learn adds an interval to a baseline after fading what it held.
 func (s *step) learn(x Baseline, keep float64) {
+	// fade rounds the product before the add, so arm64 cannot fuse the two and
+	// learn a baseline that differs from amd64's in its last digits.
+	fade := func(v float64) float64 { return float64(v * keep) }
 	if old := s.baselines[x.Key]; old != nil {
-		x.Calls, x.TotalMS, x.Seconds = old.Calls*keep+x.Calls, old.TotalMS*keep+x.TotalMS, old.Seconds*keep+x.Seconds
-		x.IOCalls, x.Reads, x.Temp = old.IOCalls*keep+x.IOCalls, old.Reads*keep+x.Reads, old.Temp*keep+x.Temp
+		x.Calls, x.TotalMS, x.Seconds = fade(old.Calls)+x.Calls, fade(old.TotalMS)+x.TotalMS, fade(old.Seconds)+x.Seconds
+		x.IOCalls, x.Reads, x.Temp = fade(old.IOCalls)+x.IOCalls, fade(old.Reads)+x.Reads, fade(old.Temp)+x.Temp
 	}
 	s.baselines[x.Key] = &x
 }
