@@ -7,6 +7,45 @@ separately by `model.SchemaVersion` (currently 1.8.0).
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-12-29
+
+Security release, and everything since 0.11.1. Update if you use `pgbot sql explain`,
+`pgbot advise` or the MCP server, if you connect through a pooler, or if you share, store or
+send pgbot's output. The fixes were prepared as 0.11.2, which was not released on its own.
+
+### Security (prepared as 0.11.2, released here)
+- `pgbot sql explain`, `pgbot advise` and the MCP tools `explain_plan` and
+  `suggest_indexes` could run functions of the inspected database. PostgreSQL evaluates
+  `IMMUTABLE` and `STABLE` functions with constant arguments while it plans a query, so
+  the plan-only `EXPLAIN` ran them with the rights of pgbot's role. Such a query is now
+  refused and the function is named. `advise` says which queries it left out for this
+  reason. `SECURITY.md` lists what the check cannot see. Connect with a `pg_monitor`
+  role, not as a superuser.
+- Query text could keep a literal value readable in reports, `--json`, the baseline
+  store and text sent to an AI provider: after a quote inside a quoted identifier
+  (`"it's"`) or inside another kind of quote, and when PostgreSQL had cut the statement
+  short inside a literal. pgbot now reads quotes the way the server does and masks a cut
+  literal to its end. Numbers such as `1e10`, `1_000_000` and `0xFF` are masked too.
+  Baselines stored by an earlier version are not rewritten.
+- Query text could show the value of a setting that was written without quotes or in
+  double quotes: `SET my.token TO "abc"`, `SET my.token = abc`, `ALTER ROLE … SET …`.
+  An application can keep a secret there. pgbot masks what a setting is set to, in the
+  server log's messages too, and keeps its name.
+- `pgbot logs --json`, and the errors of `pgbot sql explain` and of the MCP tools
+  `explain_plan` and `schema_of`, could show values that the server quotes in its own
+  error text, such as `Key (email)=(...) already exists` or `invalid input syntax for
+  type integer: "..."`. They are masked now; column and constraint names stay. Text that
+  a function raises itself (`RAISE`) has no known form: only its literals and numbers
+  are masked. `pgbot logs` without `--json` prints the server's lines unchanged, as before.
+
+### Fixed: limits stay with pgbot behind a pooler
+- Through a transaction pooler such as PgBouncer or PgDog, pgbot left its 15-second
+  statement timeout, and with older versions of PgBouncer its read-only mode, on server
+  connections that the application got next. Long statements of the application were
+  cancelled, or its writes refused. Behind a pooler pgbot now sets its limits for each of
+  its own transactions only. This also holds for a pooler that refuses pgbot's test
+  parameter in its own words or by closing the connection, such as Amazon RDS Proxy.
+
 ### Added: the top queries, explained
 - `pgbot queries --analyze` explains the 5 queries with the most time in four steps, each with its
   facts and a comment that follows from a rule: load, the query's own waits, the largest step of
@@ -397,44 +436,6 @@ or the base report. The new failures are real.
 - `connection_saturation` counts against the slots an ordinary role can use.
 - `pgbot vacuum` and MCP `vacuum_health` apply PostgreSQL's own rule: planner row
   counts, insert-triggered vacuums and the PostgreSQL 18 cap.
-
-## [0.11.2] - UNRELEASED
-
-Security release. Update if you use `pgbot sql explain`, `pgbot advise` or the MCP
-server, or if you share, store or send pgbot's output.
-
-### Security
-- `pgbot sql explain`, `pgbot advise` and the MCP tools `explain_plan` and
-  `suggest_indexes` could run functions of the inspected database. PostgreSQL evaluates
-  `IMMUTABLE` and `STABLE` functions with constant arguments while it plans a query, so
-  the plan-only `EXPLAIN` ran them with the rights of pgbot's role. Such a query is now
-  refused and the function is named. `advise` says which queries it left out for this
-  reason. `SECURITY.md` lists what the check cannot see. Connect with a `pg_monitor`
-  role, not as a superuser.
-- Query text could keep a literal value readable in reports, `--json`, the baseline
-  store and text sent to an AI provider: after a quote inside a quoted identifier
-  (`"it's"`) or inside another kind of quote, and when PostgreSQL had cut the statement
-  short inside a literal. pgbot now reads quotes the way the server does and masks a cut
-  literal to its end. Numbers such as `1e10`, `1_000_000` and `0xFF` are masked too.
-  Baselines stored by an earlier version are not rewritten.
-- Query text could show the value of a setting that was written without quotes or in
-  double quotes: `SET my.token TO "abc"`, `SET my.token = abc`, `ALTER ROLE … SET …`.
-  An application can keep a secret there. pgbot masks what a setting is set to, in the
-  server log's messages too, and keeps its name.
-- `pgbot logs --json`, and the errors of `pgbot sql explain` and of the MCP tools
-  `explain_plan` and `schema_of`, could show values that the server quotes in its own
-  error text, such as `Key (email)=(...) already exists` or `invalid input syntax for
-  type integer: "..."`. They are masked now; column and constraint names stay. Text that
-  a function raises itself (`RAISE`) has no known form: only its literals and numbers
-  are masked. `pgbot logs` without `--json` prints the server's lines unchanged, as before.
-
-### Fixed
-- Through a transaction pooler such as PgBouncer or PgDog, pgbot left its 15-second
-  statement timeout, and with older versions of PgBouncer its read-only mode, on server
-  connections that the application got next. Long statements of the application were
-  cancelled, or its writes refused. Behind a pooler pgbot now sets its limits for each of
-  its own transactions only. This also holds for a pooler that refuses pgbot's test
-  parameter in its own words or by closing the connection, such as Amazon RDS Proxy.
 
 ## [0.11.1] - 2026-11-24
 
@@ -1294,7 +1295,7 @@ server, or if you share, store or send pgbot's output.
   1.25.13, and golang.org/x/text to v0.39.0; `govulncheck` now runs in CI and
   reports no vulnerabilities.
 
-[0.11.2]: https://github.com/pgrundev/pgbot/releases/tag/v0.11.2
+[0.13.0]: https://github.com/pgrundev/pgbot/releases/tag/v0.13.0
 [0.11.1]: https://github.com/pgrundev/pgbot/releases/tag/v0.11.1
 [0.11.0]: https://github.com/pgrundev/pgbot/releases/tag/v0.11.0
 [0.10.0]: https://github.com/pgrundev/pgbot/releases/tag/v0.10.0
