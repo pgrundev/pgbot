@@ -323,7 +323,7 @@
     "detail": "New connections are refused once max_connections is reached. A pool leak or a traffic burst can exhaust the slots and lock the application out.",
     "remediation": "Put a pooler (PgBouncer) in front, lower per-service pool sizes, or raise max_connections. The breakdown above points at the biggest contributor.",
     "impact": {
-     "score": 96.44670050761421,
+     "score": 96.4467,
      "dimension": "risk",
      "estimate": "190 of 197 slots",
      "basis": "client sessions / slots open to ordinary roles (max_connections 200 minus 3 reserved)"

@@ -194,7 +194,10 @@ func roundSig(v float64) float64 {
 	if math.IsNaN(v) || math.IsInf(v, 0) {
 		return 0
 	}
-	return math.Round(v*1e4) / 1e4
+	if r := math.Round(v*1e4) / 1e4; r != 0 {
+		return r
+	}
+	return 0 // never -0: it would print as "-0"
 }
 
 // quoted returns a schema-qualified identifier safe to paste into SQL.

@@ -344,7 +344,7 @@
     ],
     "remediation": "Add RAM/shared_buffers or better indexes; check for large scans returning few rows.",
     "impact": {
-     "score": 86.95652173913044,
+     "score": 86.9565,
      "dimension": "throughput",
      "estimate": "87% of active time on IO",
      "basis": "ASH: share of samples waiting on IO, or for a block another process reads or writes"

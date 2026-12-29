@@ -362,7 +362,7 @@
     ],
     "remediation": "Add an index on the child's FK columns: CREATE INDEX CONCURRENTLY ON child (fk_columns).",
     "impact": {
-     "score": 79.70284758717521,
+     "score": 79.7028,
      "dimension": "latency",
      "estimate": "largest child 9.0 GiB",
      "basis": "1 FKs with no leading-column index"

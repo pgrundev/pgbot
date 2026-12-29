@@ -370,7 +370,7 @@
     ],
     "remediation": "VACUUM the worst tables, and tune autovacuum (scale factor / cost limit) if the ratio stays high.",
     "impact": {
-     "score": 73.6822476738956,
+     "score": 73.6822,
      "dimension": "storage",
      "estimate": "≈4.5 GiB dead in the worst table",
      "basis": "max(dead_ratio × table size)"

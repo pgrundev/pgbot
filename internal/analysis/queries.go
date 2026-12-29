@@ -275,7 +275,10 @@ func compareOne(id string, b, c *QuerySide, bw *QueryWindow) QueryChange {
 		return ch
 	}
 	bMean, cMean := b.TotalMS/float64(b.Calls), c.TotalMS/float64(c.Calls)
-	bCalls := float64(b.Calls) / b.secs * c.secs // baseline calls over the current window's length
+	// Baseline calls over the current window's length. The conversion rounds the
+	// product, so arm64 cannot fuse it into the subtraction below and answer
+	// differently from amd64.
+	bCalls := float64(float64(b.Calls) / b.secs * c.secs)
 	ch.VolumeMS = roundSig((float64(c.Calls) - bCalls) * bMean)
 	ch.LatencyMS = roundSig(float64(c.Calls) * (cMean - bMean))
 	ch.ExtraMS = roundSig(ch.VolumeMS + ch.LatencyMS)

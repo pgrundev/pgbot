@@ -324,7 +324,7 @@
     "detail": "Sorts and hashes are writing 60.0 MiB/s of temporary files because they don't fit in work_mem, forcing slower on-disk operations.",
     "remediation": "Raise work_mem — but it's per-operation, so budget total ≈ work_mem × active connections; or add an index so the sort/hash is avoided.",
     "impact": {
-     "score": 77.98751163663268,
+     "score": 77.9875,
      "dimension": "throughput",
      "estimate": "60.0 MiB/s temp files",
      "basis": "pg_stat_database.temp_bytes rate"

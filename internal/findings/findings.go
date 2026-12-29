@@ -278,6 +278,9 @@ func impact(dim string, score float64, estimate, basis string) model.Impact {
 	if score > 100 {
 		score = 100
 	}
+	// Four decimals: the last digits of a float differ between arm64, which may
+	// fuse a multiply and an add, and amd64.
+	score = math.Round(score*1e4) / 1e4
 	return model.Impact{Score: score, Dimension: dim, Estimate: estimate, Basis: basis}
 }
 

@@ -323,7 +323,7 @@
     "detail": "The oldest unfrozen transaction id is approaching the 2.1-billion wraparound limit, past which Postgres refuses writes. It means vacuum isn't freezing fast enough — a long-running transaction, disabled autovacuum, or a stuck worker.",
     "remediation": "Clear what blocks vacuum (long transactions, replication slots, disabled autovacuum), then VACUUM (FREEZE) the oldest tables.",
     "impact": {
-     "score": 88.47564462967014,
+     "score": 88.4756,
      "dimension": "risk",
      "estimate": "age 1.9G / 2.1B",
      "basis": "max(age(datfrozenxid)) across databases"
