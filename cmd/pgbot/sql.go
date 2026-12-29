@@ -193,6 +193,8 @@ func runSQLExplain(cmd *cobra.Command, args []string, f sqlExplainFlags) error {
 		return err
 	}
 
+	_ = plan.FillTableRows(ctx, target, root) // best-effort: without it a scan is judged by its result alone
+
 	color := useColor(f.noColor)
 	// The generic-plan caveat matters only when there were parameters for the
 	// planner not to know.

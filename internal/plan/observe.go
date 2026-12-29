@@ -22,7 +22,7 @@ type Observation struct {
 // Thresholds on planner row estimates. They are deliberately coarse: the point
 // is to flag the shapes that are expensive at scale, not to grade every node.
 const (
-	bigScanRows  = 10_000 // a sequential scan expected to return this many rows is worth a look
+	bigScanRows  = 10_000 // a sequential scan that reads this many rows is worth a look
 	bigOuterRows = 1_000  // a nested loop repeating its inner side this many times is worth a look
 	bigSortRows  = 10_000
 )
@@ -38,15 +38,12 @@ func Observe(root *Node) []Observation {
 			info = append(info, o)
 		}
 	}
-	walk(root, func(n *Node) {
+	var visit func(n *Node, limited bool, workers int)
+	visit = func(n *Node, limited bool, workers int) {
 		switch n.NodeType {
 		case "Seq Scan":
-			if n.PlanRows >= bigScanRows {
-				text := fmt.Sprintf("Seq Scan on %s reads the whole table; the planner expects about %s rows back.", n.target(), HumanRows(n.PlanRows))
-				if n.Filter != "" {
-					text += fmt.Sprintf(" Rows are filtered by %s after being read — if that filter is selective, an index on its columns could let the planner skip most of the table.", n.Filter)
-				}
-				add(Observation{LevelWarn, text})
+			if o, ok := observeSeqScan(n, limited, workers); ok {
+				add(o)
 			}
 		case "Nested Loop":
 			if len(n.Plans) == 2 {
@@ -74,8 +71,51 @@ func Observe(root *Node) []Observation {
 				add(Observation{LevelInfo, fmt.Sprintf("Sort of about %s rows by %s. An index ordered the same way would let the planner read rows pre-sorted and skip this step.", HumanRows(n.PlanRows), strings.Join(n.SortKey, ", "))})
 			}
 		}
-	})
+		if n.WorkersPlanned > 0 {
+			workers = n.WorkersPlanned
+		}
+		for i := range n.Plans {
+			visit(&n.Plans[i], stopsEarly(n.NodeType, limited), workers)
+		}
+	}
+	visit(root, false, 0)
 	return append(warn, info...)
+}
+
+// observeSeqScan judges a sequential scan by what it reads. The rows it returns
+// say nothing about that: with a selective filter they are few however large the
+// table is. Without the table's size only a large result shows a large table.
+func observeSeqScan(n *Node, limited bool, workers int) (Observation, bool) {
+	returned := n.PlanRows
+	if n.ParallelAware && workers > 0 {
+		returned *= workerShare(float64(workers))
+	}
+	reads := fmt.Sprintf("reads the whole table, about %s rows,", HumanRows(n.TableRows))
+	if limited {
+		reads = fmt.Sprintf("reads the table until it has enough rows, at worst all %s,", HumanRows(n.TableRows))
+	}
+	text := ""
+	switch JudgeSeqScan(n.TableRows, returned, n.Filter != "") {
+	case ScanSmall:
+		return Observation{}, false
+	case ScanSelective:
+		text = fmt.Sprintf("Seq Scan on %s %s and the planner expects %s to pass the filter %s. An index on the filter's columns could let it skip most of the table.",
+			n.target(), reads, rows(returned), n.Filter)
+	case ScanBroad:
+		text = fmt.Sprintf("Seq Scan on %s %s and the planner expects about %s of them to pass the filter %s. That is too large a part of the table for an index on the filter to save much.",
+			n.target(), reads, HumanRows(returned), n.Filter)
+	case ScanWhole:
+		text = fmt.Sprintf("Seq Scan on %s %s and has no condition that an index could use.", n.target(), reads)
+	default:
+		if returned < bigScanRows {
+			return Observation{}, false
+		}
+		text = fmt.Sprintf("Seq Scan on %s reads the whole table; the planner expects about %s rows back.", n.target(), HumanRows(returned))
+		if n.Filter != "" {
+			text += fmt.Sprintf(" Rows are filtered by %s after being read — if that filter is selective, an index on its columns could let the planner skip most of the table.", n.Filter)
+		}
+	}
+	return Observation{LevelWarn, text}, true
 }
 
 func isScan(n *Node) bool {

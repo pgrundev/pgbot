@@ -48,6 +48,10 @@ type Node struct {
 	ParallelAware      bool     `json:"Parallel Aware"`
 	WorkersPlanned     int      `json:"Workers Planned"`
 	Plans              []Node   `json:"Plans"`
+
+	// TableRows is the size of the table a Seq Scan reads, from FillTableRows.
+	// It is not part of a plan; 0 means unknown.
+	TableRows float64 `json:"-"`
 }
 
 type explainRoot struct {
