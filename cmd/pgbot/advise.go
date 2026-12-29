@@ -324,7 +324,7 @@ func (p txPlanner) GenericPlan(ctx context.Context, query string) ([]byte, error
 		if err := advisor.RefuseFunctionRun(ctx, p.tx, query); err != nil {
 			return err
 		}
-		res, err := p.tx.Conn().SimpleQuery(ctx, "EXPLAIN (GENERIC_PLAN, VERBOSE, FORMAT JSON) "+query)
+		res, err := p.tx.Conn().SimpleQuery(ctx, genericPlanSQL(query))
 		if err != nil {
 			return err
 		}
@@ -373,4 +373,10 @@ func (p txPlanner) inSavepoint(ctx context.Context, fn func() error) error {
 	}
 	_, err := p.tx.Exec(ctx, "RELEASE SAVEPOINT pgbot_adv")
 	return err
+}
+
+// genericPlanSQL is the advisor's EXPLAIN, marked as pgbot's own so it never ranks
+// among the application's top statements.
+func genericPlanSQL(query string) string {
+	return conn.Tag("EXPLAIN (GENERIC_PLAN, VERBOSE, FORMAT JSON) " + query)
 }

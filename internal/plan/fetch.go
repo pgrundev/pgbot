@@ -29,13 +29,23 @@ func FetchVerbose(ctx context.Context, target *conn.Target, query string) (planJ
 	return fetch(ctx, target, query, true)
 }
 
-func fetch(ctx context.Context, target *conn.Target, query string, verbose bool) (planJSON []byte, generic bool, err error) {
-	stmt, err := Prepare(query, target.Caps.VersionNum)
+// explainStatement is the EXPLAIN pgbot sends, marked as pgbot's own so it never
+// ranks among the application's top statements.
+func explainStatement(query string, versionNum int, verbose bool) (string, error) {
+	stmt, err := Prepare(query, versionNum)
 	if err != nil {
-		return nil, false, err
+		return "", err
 	}
 	if verbose {
 		stmt = strings.Replace(stmt, "FORMAT JSON", "VERBOSE, FORMAT JSON", 1)
+	}
+	return conn.Tag(stmt), nil
+}
+
+func fetch(ctx context.Context, target *conn.Target, query string, verbose bool) (planJSON []byte, generic bool, err error) {
+	stmt, err := explainStatement(query, target.Caps.VersionNum, verbose)
+	if err != nil {
+		return nil, false, err
 	}
 	generic = target.Caps.VersionNum >= 160000
 	err = target.ReadOnlyTx(ctx, func(tx *pggo.Tx) error {

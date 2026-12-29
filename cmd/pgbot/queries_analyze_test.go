@@ -159,6 +159,21 @@ func TestIntegration_queriesAnalyze(t *testing.T) {
 				t.Errorf("the planner was asked: %v", q.Fix.NotChecked)
 			}
 		})
+		// pgbot's own EXPLAINs are marked, so they never rank as the application's.
+		rows, err := db.Query(context.Background(), `SELECT query FROM pg_stat_statements WHERE query ILIKE 'explain%'`)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var q string
+			if err := rows.Scan(&q); err != nil {
+				t.Fatal(err)
+			}
+			if !strings.Contains(q, "/* pgbot:") {
+				t.Errorf("an unmarked EXPLAIN reached pg_stat_statements: %q", q)
+			}
+		}
 	})
 
 	// The holder blocks a second session, and that one the query: only the holder is the root.
