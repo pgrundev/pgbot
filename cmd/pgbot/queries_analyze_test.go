@@ -160,7 +160,8 @@ func TestIntegration_queriesAnalyze(t *testing.T) {
 			}
 		})
 		// pgbot's own EXPLAINs are marked, so they never rank as the application's.
-		rows, err := db.Query(context.Background(), `SELECT query FROM pg_stat_statements WHERE query ILIKE 'explain%'`)
+		// The statistics are the server's: only this test's database counts.
+		rows, err := db.Query(context.Background(), `SELECT query FROM pg_stat_statements WHERE query ILIKE 'explain%' AND dbid = (SELECT oid FROM pg_database WHERE datname = current_database())`)
 		if err != nil {
 			t.Fatal(err)
 		}
