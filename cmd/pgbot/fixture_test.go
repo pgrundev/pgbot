@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -35,7 +36,9 @@ func fixtureDB(t *testing.T, minVersion int, stmts ...string) (dsn string, admin
 		_ = root.Close()
 		t.Skipf("needs PostgreSQL %d+", minVersion/10000)
 	}
-	name := fmt.Sprintf("pgbot_fixture_%d", time.Now().UnixNano())
+	// The counter keeps parallel tests apart: macOS clocks tick in microseconds,
+	// so two of them could read the same UnixNano.
+	name := fmt.Sprintf("pgbot_fixture_%d_%d", time.Now().UnixNano(), fixtureSeq.Add(1))
 	if _, err := root.Exec(ctx, `CREATE DATABASE `+conn.QuoteIdent(name)); err != nil {
 		t.Fatalf("create fixture database: %v", err)
 	}
@@ -68,3 +71,5 @@ func fixtureDB(t *testing.T, minVersion int, stmts ...string) (dsn string, admin
 	}
 	return dsn, admin
 }
+
+var fixtureSeq atomic.Int64
