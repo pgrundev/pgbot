@@ -7,6 +7,16 @@ separately by `model.SchemaVersion` (currently 1.8.0).
 
 ## [Unreleased]
 
+## [0.13.1] - 2026-12-31
+
+### Security
+- Built with Go 1.27.5, which fixes GO-2026-7049, GO-2026-7051 and GO-2026-7052 in the
+  standard library's `net/http`. 0.13.0 was built with Go 1.27.4. pgbot's own code is unchanged.
+
+### Fixed
+- `nix build` builds the checkout it is run in, and the packaged version is 0.13.0. It
+  fetched 0.9.0 before, whose tests no longer pass.
+
 ## [0.13.0] - 2026-12-29
 
 Security release, and everything since 0.11.1. Update if you use `pgbot sql explain`,
@@ -1295,6 +1305,7 @@ or the base report. The new failures are real.
   1.25.13, and golang.org/x/text to v0.39.0; `govulncheck` now runs in CI and
   reports no vulnerabilities.
 
+[0.13.1]: https://github.com/pgrundev/pgbot/releases/tag/v0.13.1
 [0.13.0]: https://github.com/pgrundev/pgbot/releases/tag/v0.13.0
 [0.11.1]: https://github.com/pgrundev/pgbot/releases/tag/v0.11.1
 [0.11.0]: https://github.com/pgrundev/pgbot/releases/tag/v0.11.0
