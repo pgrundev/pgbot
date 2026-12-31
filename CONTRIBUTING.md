@@ -3,6 +3,8 @@
 Thanks for helping. pgbot is a read-only PostgreSQL diagnostics CLI; a few
 invariants are load-bearing, so please read the short list below before a PR.
 
+For how a finding goes from collect to the report, and which files and CI checks a new finding touches, see [docs/architecture.md](docs/architecture.md).
+
 ## Build and test
 
 ```bash
