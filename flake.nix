@@ -24,7 +24,12 @@
     in
     {
       overlays.default = final: prev: {
-        pgbot = final.callPackage ./package.nix { };
+        # Build this checkout, not the tag that package.nix fetches: CI then tests the
+        # commit in front of it, and a release cannot leave the nix build behind.
+        pgbot = (final.callPackage ./package.nix { }).overrideAttrs (old: {
+          src = final.lib.cleanSource self;
+          version = "${old.version}-${self.shortRev or "dirty"}";
+        });
       };
 
       packages = forAllSystems (pkgs: rec {

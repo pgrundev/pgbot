@@ -6,16 +6,16 @@
 }:
 (buildGoModule.override { go = go_1_27; }) (finalAttrs: {
   pname = "pgbot";
-  version = "0.9.0";
+  version = "0.13.0";
 
   src = fetchFromGitHub {
     owner = "pgrundev";
     repo = "pgbot";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-nZmjgdDNQXhti8S7f3hbqgCUTazx8E+SIj5H/etwuSA=";
+    hash = "sha256-vETWlCikl6Be19Ld6gZnf6pqnvNwnI18wdIxD3snLhE=";
   };
 
-  vendorHash = "sha256-k9B4GXk5QJOag6hK/zApybCyLZO4Z8HeW8ec7edRBKo=";
+  vendorHash = "sha256-9Nftl255rKXmmzKrTp74poc84ljpqPj/ydXyHYSkqrA=";
 
   subPackages = [ "cmd/pgbot" ];
 
