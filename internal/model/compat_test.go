@@ -71,3 +71,60 @@ func TestV100ConsumerParsesCurrent(t *testing.T) {
 		t.Errorf("finding core fields did not survive: %+v", got.Findings)
 	}
 }
+
+// v160Consumer reads the 1.6.0 fields closest to what 1.7.0 added to.
+type v160Consumer struct {
+	Limits struct {
+		Used int `json:"connections_used"`
+		Max  int `json:"connections_max"`
+	} `json:"limits"`
+	Queries struct {
+		Top []struct {
+			QueryID int64   `json:"queryid"`
+			MeanMS  float64 `json:"mean_ms"`
+		} `json:"top"`
+	} `json:"queries"`
+	Tables struct {
+		Top []struct {
+			Table string `json:"table"`
+			Dead  int64  `json:"dead_tuples"`
+		} `json:"top"`
+	} `json:"tables"`
+}
+
+// TestV160ConsumerParsesCurrent also pins that unknown values stay absent: a
+// snapshot without the new evidence must not grow zeros that read as measured.
+func TestV160ConsumerParsesCurrent(t *testing.T) {
+	zero := int64(0)
+	c := &Context{
+		SchemaVersion: SchemaVersion,
+		Limits:        &Limits{ConnectionsUsed: 7, ConnectionsMax: 100, ConnectionsUsable: 97},
+		Queries: &Queries{Enabled: true, Top: []QueryStat{
+			{QueryID: 1, MeanMS: 2.5, TempBlocks: &zero}, {QueryID: 2}}},
+		Tables: &Tables{Top: []TableStat{{Name: "a", DeadTuples: 3}}, Watch: []TableStat{{Name: "b"}}},
+	}
+	blob, err := json.Marshal(c)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got v160Consumer
+	if err := json.Unmarshal(blob, &got); err != nil {
+		t.Fatal(err)
+	}
+	if got.Limits.Used != 7 || got.Limits.Max != 100 || got.Queries.Top[0].MeanMS != 2.5 ||
+		len(got.Tables.Top) != 1 || got.Tables.Top[0].Dead != 3 {
+		t.Errorf("1.6.0 fields changed: %+v", got)
+	}
+	var raw struct {
+		Queries struct{ Top []map[string]any } `json:"queries"`
+	}
+	if err := json.Unmarshal(blob, &raw); err != nil {
+		t.Fatal(err)
+	}
+	if v, ok := raw.Queries.Top[0]["temp_blks"]; !ok || v != 0.0 {
+		t.Errorf("a measured zero must be written, got %v", v)
+	}
+	if v, ok := raw.Queries.Top[1]["temp_blks"]; ok {
+		t.Errorf("an unknown value must be absent, got %v", v)
+	}
+}

@@ -1,0 +1,161 @@
+{
+ "name": "critical_finding_failed_inspection",
+ "summary": "The next inspection failed: the finding stays open.",
+ "request": {
+  "evaluate_schema_version": "1.0.0",
+  "id": "critical_finding_failed_inspection",
+  "kind": "incidents",
+  "input": {
+   "now": "2026-01-15T12:02:01Z",
+   "batch": {
+    "telemetry_schema_version": "1.0.0",
+    "batch_id": "00000000-0000-4000-8000-000000000002",
+    "collector_id": "",
+    "epoch": "00000000-0000-4000-8000-000000000000",
+    "seq": 2,
+    "target": {
+     "fingerprint": "scenario00000001",
+     "database": "shop",
+     "version_num": 170002
+    },
+    "mode": "",
+    "start": "2026-01-15T12:01:00Z",
+    "end": "2026-01-15T12:02:00Z",
+    "sent_at": "2026-01-15T12:02:01Z",
+    "coverage": {
+     "wall_seconds": 60,
+     "covered_seconds": 60,
+     "expected_polls": 0,
+     "polls": 6
+    },
+    "collectors": [
+     {
+      "name": "activity",
+      "status": "ok"
+     },
+     {
+      "name": "inspect",
+      "status": "error",
+      "reason": "timeout"
+     }
+    ],
+    "metrics": [
+     {
+      "name": "pg_connections_max",
+      "kind": "gauge",
+      "unit": "connections",
+      "at": "2026-01-15T12:01:55Z",
+      "value": 200
+     },
+     {
+      "name": "pg_connections_usable",
+      "kind": "gauge",
+      "unit": "connections",
+      "at": "2026-01-15T12:01:55Z",
+      "value": 197
+     },
+     {
+      "name": "pg_connections_used",
+      "kind": "gauge",
+      "unit": "connections",
+      "at": "2026-01-15T12:01:55Z",
+      "value": 34
+     },
+     {
+      "name": "pg_deadlocks",
+      "kind": "delta",
+      "unit": "deadlocks",
+      "at": "2026-01-15T12:01:55Z",
+      "interval_seconds": 60,
+      "value": 0
+     },
+     {
+      "name": "pg_replication_lag",
+      "kind": "gauge",
+      "unit": "bytes",
+      "at": "2026-01-15T12:01:55Z",
+      "value": 4096
+     },
+     {
+      "name": "pg_up",
+      "kind": "gauge",
+      "unit": "bool",
+      "at": "2026-01-15T12:01:55Z",
+      "value": 1
+     }
+    ]
+   },
+   "state": {
+    "last_end": "2026-01-15T12:01:00Z",
+    "observed_seconds": 60,
+    "signals": [
+     {
+      "kind": "critical_finding",
+      "key": "checksum_failures",
+      "breach_seconds": 60,
+      "clear_seconds": 0,
+      "quiet_seconds": 0
+     }
+    ],
+    "incidents": [
+     {
+      "kind": "critical_finding",
+      "key": "checksum_failures",
+      "active": true,
+      "severity": "critical",
+      "episode": 1,
+      "title": "3 data-checksum failure(s) — likely corruption",
+      "opened_at": "2026-01-15T12:01:00Z",
+      "observed": 1,
+      "peak": 1,
+      "expected": 1,
+      "role": "independent",
+      "message": "critical_finding/checksum_failures@1768478460000",
+      "told": "critical",
+      "lead": "critical_finding/checksum_failures/1",
+      "told_next_step": "Read what was found in the evidence; `pgbot explain-finding \u003cid\u003e` says how to check and fix it. It ends with the next inspection that no longer finds it."
+     }
+    ],
+    "baselines": []
+   }
+  }
+ },
+ "result": {
+  "evaluated": true,
+  "transitions": [],
+  "notices": [],
+  "state": {
+   "last_end": "2026-01-15T12:02:00Z",
+   "observed_seconds": 120,
+   "signals": [
+    {
+     "kind": "critical_finding",
+     "key": "checksum_failures",
+     "breach_seconds": 60,
+     "clear_seconds": 0,
+     "quiet_seconds": 0
+    }
+   ],
+   "incidents": [
+    {
+     "kind": "critical_finding",
+     "key": "checksum_failures",
+     "active": true,
+     "severity": "critical",
+     "episode": 1,
+     "title": "3 data-checksum failure(s) — likely corruption",
+     "opened_at": "2026-01-15T12:01:00Z",
+     "observed": 1,
+     "peak": 1,
+     "expected": 1,
+     "role": "independent",
+     "message": "critical_finding/checksum_failures@1768478460000",
+     "told": "critical",
+     "lead": "critical_finding/checksum_failures/1",
+     "told_next_step": "Read what was found in the evidence; `pgbot explain-finding \u003cid\u003e` says how to check and fix it. It ends with the next inspection that no longer finds it."
+    }
+   ],
+   "baselines": []
+  }
+ }
+}

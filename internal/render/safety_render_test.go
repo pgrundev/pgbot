@@ -53,7 +53,7 @@ func TestSafety_inJSON(t *testing.T) {
 // remediation — the original bug was that it silently dropped every caveat.
 func TestSafety_inSARIF(t *testing.T) {
 	var buf bytes.Buffer
-	if err := SARIF(&buf, guardedContext()); err != nil {
+	if err := SARIF(&buf, guardedContext(), ""); err != nil {
 		t.Fatal(err)
 	}
 	out := buf.String()

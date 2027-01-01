@@ -2,7 +2,9 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"io"
 	"os"
 	"strings"
 	"time"
@@ -218,6 +220,16 @@ func printAISection(color bool, modelName, text string, aiErr error, subject aiS
 	}
 	fmt.Println(st.Dim(rule))
 	fmt.Println()
+	if errors.Is(aiErr, ai.ErrNoModel) {
+		fmt.Println("  No AI key is set, so there is no explanation — this is optional.")
+		fmt.Println()
+		for _, l := range strings.Split(ai.SetupHelp, "\n") {
+			fmt.Println(st.Dim("  " + l))
+		}
+		fmt.Println()
+		fmt.Println(st.Dim("  " + unavailable))
+		return
+	}
 	if aiErr != nil {
 		fmt.Println(st.Dim("  (explanation unavailable: " + aiErr.Error() + ")"))
 		fmt.Println(st.Dim("  " + unavailable))
@@ -227,4 +239,11 @@ func printAISection(color bool, modelName, text string, aiErr error, subject aiS
 	fmt.Println()
 	fmt.Println(st.Dim(authoritative))
 	fmt.Println(st.Dim("in this section is a model's interpretation and may be wrong."))
+}
+
+// printNoModelHelp is what an AI-only command (`ask`) prints when no key is
+// configured: what is missing and how to add it — informational, not an error.
+func printNoModelHelp(w io.Writer, cmdName string) {
+	fmt.Fprintf(w, "%s needs an AI model, and no API key is set.\n\n%s\n\n", cmdName, ai.SetupHelp)
+	fmt.Fprintln(w, "No key is needed for the deterministic health report: pgbot inspect")
 }

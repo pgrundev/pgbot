@@ -10,6 +10,7 @@ import (
 	"github.com/pgrundev/pgbot/internal/conn"
 	"github.com/pgrundev/pgbot/internal/diff"
 	"github.com/pgrundev/pgbot/internal/events"
+	"github.com/pgrundev/pgbot/internal/mask"
 	"github.com/pgrundev/pgbot/internal/model"
 	"github.com/pgrundev/pgbot/internal/render"
 	"github.com/pgrundev/pgbot/internal/store"
@@ -27,10 +28,13 @@ const (
 )
 
 type inspectFlags struct {
+	masked       bool // the document leaves this machine: see internal/mask
 	json         bool
 	interval     time.Duration
 	noColor      bool
 	noStore      bool
+	noHistory    bool   // do not read the monitor history either way; --no-store implies it
+	historyPath  string // history of `pgbot monitor run` ("" = default place)
 	storePath    string
 	rawQueries   bool
 	strictPooler bool
@@ -42,6 +46,7 @@ type inspectFlags struct {
 	ignore       []string // one-off --ignore finding[:object] rules (B2-4)
 	failOn       string   // exit non-zero on findings at/above this severity (B5-1)
 	format       string   // text|json|sarif|junit (B5-2)
+	sarifFile    string   // repository file SARIF results point to ("" = default)
 	allDatabases bool     // inspect every database in the cluster (B3)
 	allInstances bool     // Aurora: inspect every writer/reader instance behind the endpoint (experimental)
 	parallel     int      // max concurrent target inspections (B3); default 1 = serial
@@ -70,7 +75,8 @@ func newInspectCmd() *cobra.Command {
 	fl.BoolVar(&f.json, "json", false, "emit the versioned Context as JSON (the agent/script contract)")
 	fl.DurationVar(&f.interval, "interval", time.Second, "gap between the two counter samples (min 500ms)")
 	fl.BoolVar(&f.noColor, "no-color", false, "disable ANSI color")
-	fl.BoolVar(&f.noStore, "no-store", false, "do not read or write the local baseline store")
+	fl.BoolVar(&f.noStore, "no-store", false, "do not read or write the local baseline store, nor read the monitor history")
+	fl.StringVar(&f.historyPath, "history", "", "history file of `pgbot monitor run` to compare queries with (default ~/.local/state/pgbot/history.db)")
 	fl.StringVar(&f.storePath, "store", "", "baseline DB path (default: XDG state dir)")
 	fl.BoolVar(&f.rawQueries, "raw-query-text", false, "keep raw pg_stat_activity query text (never sent anywhere; PII risk)")
 	fl.BoolVar(&f.strictPooler, "strict-pooler", false, "refuse (exit 3) if connected through a transaction pooler; default proceeds since rates stay correct")
@@ -82,6 +88,7 @@ func newInspectCmd() *cobra.Command {
 	fl.StringArrayVar(&f.ignore, "ignore", nil, "suppress a finding for this run: finding[:object] (repeatable)")
 	fl.StringVar(&f.failOn, "fail-on", "warn", "exit non-zero on findings at/above this severity: critical|warn|info|none")
 	fl.StringVar(&f.format, "format", "text", "output format: text|json|sarif|junit|prometheus")
+	fl.StringVar(&f.sarifFile, "sarif-file", "", "with --format=sarif: the repository file the alerts point to, e.g. a schema or migration file (default "+render.DefaultSARIFFile+")")
 	fl.StringVar(&f.profile, "profile", "full", "which findings to run: full (a live database) | schema (catalog-only, safe on an empty CI database)")
 	fl.StringVar(&f.failOnNew, "fail-on-new", "", "path to a base report (JSON); mark findings already in it preexisting and act only on new ones")
 	fl.BoolVar(&f.allDatabases, "all-databases", false, "inspect every database in the cluster (cluster-wide findings reported once)")
@@ -99,6 +106,14 @@ func runInspect(cmd *cobra.Command, args []string, f inspectFlags) error {
 	}
 	if !validFormat(f.format) {
 		return usageErrf("--format must be text|json|sarif|junit|prometheus, got %q", f.format)
+	}
+	if f.sarifFile != "" {
+		if f.format != "sarif" {
+			return usageErrf("--sarif-file needs --format=sarif")
+		}
+		if _, err := render.SARIFFileURI(f.sarifFile); err != nil {
+			return usageErrf("--sarif-file: %v", err)
+		}
 	}
 	if f.profile != "full" && f.profile != "schema" {
 		return usageErrf("--profile must be full|schema, got %q", f.profile)
@@ -150,7 +165,7 @@ func runInspect(cmd *cobra.Command, args []string, f inspectFlags) error {
 			return err
 		}
 	case "sarif":
-		if err := render.SARIF(os.Stdout, c); err != nil {
+		if err := render.SARIF(os.Stdout, c, f.sarifFile); err != nil {
 			return err
 		}
 	case "junit":
@@ -198,11 +213,20 @@ func collectAndAnalyze(ctx context.Context, target *conn.Target, f inspectFlags)
 		trends, baselinePath = withStore(f.storePath, c)
 	}
 
+	// What leaves the machine is masked before anything quotes it. The baseline
+	// store keeps the original: `inspect` compares its own runs with it.
+	if f.masked {
+		mask.Context(c)
+	}
+
 	// Deterministic findings — computed in Go, never by a model. Under the active
 	// .pgbot.toml: threshold overrides feed the compute, severity/ignore rules are
 	// applied, suppressed findings are kept (marked) for the renderer.
 	if err := computeFindings(c, f); err != nil {
 		return nil, nil, "", err
+	}
+	if f.masked {
+		mask.Context(c) // what the local configuration file added
 	}
 
 	return c, trends, baselinePath, nil
@@ -223,6 +247,7 @@ func withStore(path string, c *model.Context) (map[string][]float64, string) {
 		fmt.Fprintln(os.Stderr, "pgbot: "+notice)
 	}
 
+	c.Dismissed, _ = st.DismissedAdvice(c.Fingerprint)
 	now := c.CollectedAt
 	// The immediately-previous run drives events + reset detection.
 	last, _ := st.Previous(c.Fingerprint, now, 0)
@@ -247,7 +272,12 @@ func withStore(path string, c *model.Context) (map[string][]float64, string) {
 				yday = &diff.Baseline{CollectedAt: y.CollectedAt, Context: y.Context}
 			}
 			c.Deltas = diff.Compute(c, &diff.Baseline{CollectedAt: baseline.CollectedAt, Context: baseline.Context}, yday)
+			c.Baseline = baseline.Context
 		}
+	}
+
+	if c.Past, err = st.Past(c.Fingerprint, now); err != nil {
+		fmt.Fprintln(os.Stderr, "pgbot: earlier runs could not be read for trends: "+err.Error())
 	}
 
 	id, err := st.Save(c)

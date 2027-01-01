@@ -168,3 +168,10 @@ func TestIntegration_advisorTargetsResolvedNonPublicSchema(t *testing.T) {
 		t.Fatalf("advisor targeted the wrong same-named relation: %+v", recs[0])
 	}
 }
+
+// The advisor's EXPLAIN is marked as pgbot's own.
+func TestGenericPlanSQL_isMarkedAsPGBots(t *testing.T) {
+	if got := genericPlanSQL("SELECT 1"); got != "EXPLAIN /* pgbot:engine */ (GENERIC_PLAN, VERBOSE, FORMAT JSON) SELECT 1" {
+		t.Errorf("%q", got)
+	}
+}

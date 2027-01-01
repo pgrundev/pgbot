@@ -7,6 +7,7 @@ package findings
 import (
 	"fmt"
 	"math"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -20,9 +21,6 @@ const (
 	unusedIndexMinBytes   = 1 << 20 // 1 MiB: below this an unused index isn't worth flagging
 	deadRatioWarn         = 0.20    // 20% dead tuples on a sizable table
 	deadRatioTableMinRows = 10000
-	cacheHitWarn          = 0.90 // sustained cache hit below this is disk-bound
-	longXactWarnSec       = 300  // a transaction open > 5 min
-	idleInTxnWarnSec      = 60
 	preparedXactWarnSec   = 300   // a prepared (2PC) transaction open > 5 min is likely abandoned
 	preparedXactCritSec   = 3600  // > 1h — it never times out; blocks vacuum until resolved
 	rollbackRatioWarn     = 0.10  // >10% of transactions rolling back
@@ -38,21 +36,15 @@ const (
 	// that the shares are noise and no wait finding fires.
 	waitLockContentionShare = 0.30 // a query with >30% of ITS samples on Lock:*
 	waitLockQueryMinSamples = 5    // ignore a query seen in only a sample or two
-	waitIOBoundShare        = 0.50 // >50% of the whole window on IO:*
+	waitIOBoundShare        = 0.50 // >50% of the whole window on IO, waits for a block included
 	waitLWLockShare         = 0.30 // a single LWLock:* event dominating the window
 
 	// Impact/confidence horizons (T9).
 	shortStatsWindowSec = 7 * 24 * 3600 // < 7 days of stats: unused-index confidence capped low
 
-	// Connection saturation (used / max_connections).
-	connSaturationWarn = 0.85
-	connSaturationCrit = 0.95
-
 	// Transaction-ID wraparound: age(datfrozenxid) climbing toward the ~2.1B wall
 	// past which Postgres refuses writes. Healthy clusters stay under autovacuum's
-	// 200M freeze trigger, so these thresholds only fire when vacuum is failing.
-	xidWraparoundWarn = 1_000_000_000
-	xidWraparoundCrit = 1_800_000_000
+	// 200M freeze trigger, so XIDAgeWarn and XIDAgeCrit only fire when vacuum is failing.
 	xidWraparoundWall = 2_147_483_647
 
 	// Vacuum horizon: an xmin held this many transactions behind the current xid
@@ -62,6 +54,15 @@ const (
 	// Sequence exhaustion (position within effective bounds in increment direction).
 	seqExhaustionWarn = 0.80
 	seqExhaustionCrit = 0.90
+	// The same by date, at the rate the history shows. A few days of a bulk load can
+	// look like a date close by, so a date alone is critical only past half the range.
+	seqDaysWarn     = 180
+	seqDaysCrit     = 30
+	seqDaysCritUsed = 0.50
+
+	// Idle connections of one application: worth a note from this share of the slots.
+	idleConnectionsMin   = 20
+	idleConnectionsShare = 0.30
 
 	// WAL archiving: pg_wal size at which broken archiving becomes a compound
 	// disk-fill emergency (unarchived WAL can't be recycled).
@@ -73,22 +74,13 @@ const (
 	replicaLagCritSec = 300.0
 
 	// Query slowdown vs the baseline (the "what changed" finding).
-	querySlowdownFactor = 2.0  // at least 2× slower
-	querySlowdownMinMs  = 10.0 // and the new mean ≥ 10ms, so micro-queries aren't noise
-
-	// Replication-slot WAL retention. An inactive slot pins WAL from its restart
-	// point; the retained log grows until the consumer reconnects or the slot is
-	// dropped — a classic way to fill the data disk. Small brief-reconnect gaps
-	// aren't worth flagging, so warn only once retention is material.
-	slotRetainWarnBytes int64 = 512 << 20 // 512 MiB retained by an inactive slot
-	slotRetainCritBytes int64 = 8 << 30   // 8 GiB → serious disk-fill risk
+	querySlowdownMinMs = 10.0 // the new mean must be ≥ 10ms, so micro-queries aren't noise
 
 	// Config-tuning thresholds (the `pgbot tune` findings).
-	tuneTempSpillBytesPerSec = 1 << 20 // 1 MiB/s of temp files → work_mem too small
-	tuneForcedCheckpointFrac = 0.30    // >30% of checkpoints forced by WAL → max_wal_size too small
-	tuneForcedCheckpointMin  = 10      // need enough checkpoints to judge the ratio
-	tuneConnOverprovMax      = 200     // only flag over-provisioning above this max_connections
-	tuneConnOverprovUseFrac  = 0.15    // used < 15% of max → over-provisioned
+	tuneForcedCheckpointFrac = 0.30 // >30% of checkpoints forced by WAL → max_wal_size too small
+	tuneForcedCheckpointMin  = 10   // need enough checkpoints to judge the ratio
+	tuneConnOverprovMax      = 200  // only flag over-provisioning above this max_connections
+	tuneConnOverprovUseFrac  = 0.15 // used < 15% of max → over-provisioned
 )
 
 // TuningIDs identifies the config-recommendation findings, surfaced together by
@@ -134,8 +126,10 @@ var knownIDs = map[string]bool{
 	"full_page_writes_off": true, "autovacuum_off": true, "random_page_cost_high": true,
 	"work_mem_overcommit": true, "statement_timeout_unset": true, "io_timing_off": true,
 	"high_rollback_ratio": true, "pg_stat_statements_missing": true,
-	"stale_stats_window": true,
-	"pgaudit_silent":     true, "pgaudit_logs_parameters": true, "pgaudit_double_logging": true,
+	"connections_growing": true, "idle_connections_high": true,
+	"stale_stats_window": true, "deadlocks": true, "replica_behind": true, "subscription_errors": true,
+	"pgaudit_silent": true, "pgaudit_logs_parameters": true, "pgaudit_double_logging": true,
+	"table_exposed_without_rls": true, "rls_without_policy": true, "view_bypasses_rls": true, "security_definer_search_path": true,
 	// B2 meta-findings (the suppression system reporting on itself).
 	"suppression_expired": true, "suppression_unused": true,
 }
@@ -152,6 +146,7 @@ type Tunables struct {
 	UnusedIndexMinBytes int64   // unused_index_min_size_mb × 1MiB
 	DeadRatioWarn       float64 // dead_ratio_warn
 	ReplicaLagWarnSec   float64 // replica_lag_warn_seconds
+	ReplicaBehindBytes  int64   // no config key: a real standby in a test cannot fall 1 GiB behind
 }
 
 // DefaultTunables returns the compiled-in thresholds.
@@ -160,6 +155,7 @@ func DefaultTunables() Tunables {
 		UnusedIndexMinBytes: unusedIndexMinBytes,
 		DeadRatioWarn:       deadRatioWarn,
 		ReplicaLagWarnSec:   replicaLagWarnSec,
+		ReplicaBehindBytes:  ReplicaBehindWarnBytes,
 	}
 }
 
@@ -189,6 +185,8 @@ func ComputeWithTunables(c *model.Context, tun Tunables) []model.Finding {
 	idleInTransaction(c, add)
 	longRunningXact(c, add)
 	connectionSaturation(c, add)
+	connectionsGrowing(c, add)
+	idleConnections(c, add)
 	txidWraparound(c, add)
 	mxidWraparound(c, add)
 	sequenceExhaustion(c, add)
@@ -197,9 +195,13 @@ func ComputeWithTunables(c *model.Context, tun Tunables) []model.Finding {
 	checksumFindings(c, add)
 	collationVersionMismatch(c, add)
 	replicaIdentityMissing(c, add)
+	securityFindings(c, add)
 	failoverReadiness(c, add, tun)
 	replicationSlotRisk(c, add)
 	subscriptionDown(c, add)
+	subscriptionErrors(c, add)
+	replicaBehind(c, add, tun)
+	deadlocks(c, add)
 	vacuumHorizonBlocked(c, add)
 	preparedXactAbandoned(c, add)
 	querySlowdown(c, add)
@@ -214,6 +216,10 @@ func ComputeWithTunables(c *model.Context, tun Tunables) []model.Finding {
 	missingPgss(c, add)
 	pgssEntriesEvicted(c, add)
 	staleStatsWindow(c, add)
+
+	for i := range f {
+		f[i].Category = Category(f[i].ID)
+	}
 
 	// T9 ordering: risk (time-to-incident) is pinned to the top — a wraparound or
 	// an invalid index outranks any storage or latency win. Within that, sort by
@@ -272,6 +278,9 @@ func impact(dim string, score float64, estimate, basis string) model.Impact {
 	if score > 100 {
 		score = 100
 	}
+	// Four decimals: the last digits of a float differ between arm64, which may
+	// fuse a multiply and an add, and amd64.
+	score = math.Round(score*1e4) / 1e4
 	return model.Impact{Score: score, Dimension: dim, Estimate: estimate, Basis: basis}
 }
 
@@ -322,6 +331,17 @@ func sev(s string) int {
 	}
 }
 
+// rootEvidence names the session at the head of a blocking chain.
+func rootEvidence(r model.BlockingRoot) string {
+	switch {
+	case r.PID == 0:
+		return fmt.Sprintf("held by a prepared transaction (blocks %d) — see pg_prepared_xacts", r.Blocks)
+	case r.OtherDB:
+		return fmt.Sprintf("held by pid %d in another database (blocks %d)", r.PID, r.Blocks)
+	}
+	return fmt.Sprintf("held by pid %d (blocks %d): %s, transaction open %.0fs", r.PID, r.Blocks, orText(r.State, "state not visible"), r.XactSeconds)
+}
+
 func blockingChains(c *model.Context, add func(model.Finding)) {
 	if c.Locks == nil || c.Locks.BlockedCount == 0 {
 		return
@@ -330,19 +350,26 @@ func blockingChains(c *model.Context, add func(model.Finding)) {
 	for _, ch := range c.Locks.Chains {
 		ev = append(ev, fmt.Sprintf("pid %d blocked %.0fs", ch.BlockedPID, ch.WaitSeconds))
 	}
+	for _, r := range c.Locks.Roots {
+		ev = append(ev, rootEvidence(r))
+	}
 	var maxWait float64
 	for _, ch := range c.Locks.Chains {
 		if ch.WaitSeconds > maxWait {
 			maxWait = ch.WaitSeconds
 		}
 	}
+	sev, base := BlockingSeverity(maxWait), 80.0
+	if sev == model.SeverityInfo {
+		base = 40 // an ordinary short wait must not outrank real problems
+	}
 	add(model.Finding{
-		ID: "blocking_chains", Severity: model.SeverityCritical,
+		ID: "blocking_chains", Severity: sev,
 		Title:       fmt.Sprintf("%d session(s) blocked on locks right now", c.Locks.BlockedCount),
 		Detail:      "One or more sessions are waiting on locks held by others. Sustained blocking stalls throughput and can cascade.",
 		Evidence:    ev,
 		Remediation: "Find the lock holder and let it commit, or terminate it with pg_terminate_backend() if it's stuck.",
-		Impact: impact(model.DimRisk, math.Min(100, 80+float64(c.Locks.BlockedCount)*3+maxWait/10),
+		Impact: impact(model.DimRisk, math.Min(100, base+float64(c.Locks.BlockedCount)*3+maxWait/10),
 			fmt.Sprintf("%d blocked, longest %.0fs", c.Locks.BlockedCount, maxWait),
 			"live pg_locks blocked/blocking chains"),
 		Confidence: 1.0, // it is happening right now
@@ -443,6 +470,7 @@ func invalidIndexes(c *model.Context, add func(model.Finding)) {
 		Confidence: conf,
 		Caveats:    caveats,
 		Safety:     safety(guard),
+		Fix:        dropInvalidFix(c, objs),
 	})
 }
 
@@ -503,6 +531,7 @@ func unusedIndexes(c *model.Context, add func(model.Finding), tun Tunables) {
 	sort.SliceStable(found, func(i, j int) bool { return found[i].score > found[j].score })
 
 	var ev, objs []string
+	var sizes []int64
 	partialSeen, exprSeen := false, false
 	for _, u := range found {
 		tag := ""
@@ -518,6 +547,7 @@ func unusedIndexes(c *model.Context, add func(model.Finding), tun Tunables) {
 		}
 		ev = append(ev, fmt.Sprintf("%s.%s (%s%s)%s", u.stat.Table, u.stat.Name, humanBytes(u.stat.Bytes), wh, tag))
 		objs = append(objs, u.stat.Schema+"."+u.stat.Name)
+		sizes = append(sizes, u.stat.Bytes)
 	}
 
 	// Confidence + caveats from the counter-evidence checks (T9.3).
@@ -555,6 +585,8 @@ func unusedIndexes(c *model.Context, add func(model.Finding), tun Tunables) {
 		Detail:      "These indexes have zero scans since stats began. They cost storage and slow writes without serving reads.",
 		Evidence:    ev,
 		Objects:     objs,
+		RowBytes:    sizes,
+		AllBytes:    total,
 		Remediation: rem,
 		Impact:      impact(model.DimStorage, found[0].score, estimate, basis),
 		Confidence:  confidence,
@@ -592,7 +624,7 @@ func bloatedTables(c *model.Context, add func(model.Finding), tun Tunables) {
 		score *= 0.6 // autovacuum has run recently — the bloat is likely transient
 	}
 	rem := "VACUUM the worst tables, and tune autovacuum (scale factor / cost limit) if the ratio stays high."
-	if c.Horizon != nil && len(c.Horizon.Holders) > 0 && c.Horizon.Holders[0].XminAge >= vacuumHorizonWarnXIDs {
+	if oldestUserRowHolder(c) != nil {
 		rem = "First check vacuum_horizon_blocked — an xmin holder is pinning the horizon, so VACUUM can't reclaim these until it's released. " + rem
 	}
 	add(model.Finding{
@@ -622,10 +654,12 @@ func redundantIndexes(c *model.Context, add func(model.Finding)) {
 		return
 	}
 	var ev, objs []string
+	var sizes []int64
 	var total int64
 	for _, r := range c.Indexes.Redundant {
 		ev = append(ev, fmt.Sprintf("%s.%s (%s) — prefix of %s", r.Table, r.Name, humanBytes(r.Bytes), r.CoveredBy))
 		objs = append(objs, r.Schema+"."+r.Name)
+		sizes = append(sizes, r.Bytes)
 		total += r.Bytes
 	}
 	var caveats []string
@@ -638,6 +672,8 @@ func redundantIndexes(c *model.Context, add func(model.Finding)) {
 		Detail:      "Each of these has leading columns that are a prefix of a wider index on the same table, so that index already serves the same lookups. The narrower one costs writes and storage for no extra read benefit.",
 		Evidence:    ev,
 		Objects:     objs,
+		RowBytes:    sizes,
+		AllBytes:    total,
 		Remediation: fmt.Sprintf("After confirming the covering index serves its queries, DROP INDEX CONCURRENTLY the redundant one. Reclaims ≈%s.", humanBytes(total)),
 		Impact:      impact(model.DimStorage, sizeScore(total), "≈"+humanBytes(total)+" reclaimable", fmt.Sprintf("%d prefix-redundant indexes (indkey/indclass containment)", len(ev))),
 		Confidence:  0.75,
@@ -655,11 +691,12 @@ func unindexedForeignKeys(c *model.Context, add func(model.Finding)) {
 	if c.Indexes == nil || len(c.Indexes.UnindexedFKs) == 0 {
 		return
 	}
-	var ev, objs []string
+	var ev, objs, keys []string
 	var worst int64
 	for _, fk := range c.Indexes.UnindexedFKs {
 		ev = append(ev, fmt.Sprintf("%s.%s (%s) on (%s)", fk.Schema, fk.Table, humanBytes(fk.ChildBytes), fk.Columns))
 		objs = append(objs, fk.Schema+"."+fk.Table)
+		keys = append(keys, fk.Columns)
 		if fk.ChildBytes > worst {
 			worst = fk.ChildBytes
 		}
@@ -670,9 +707,11 @@ func unindexedForeignKeys(c *model.Context, add func(model.Finding)) {
 		Detail:      "A foreign key with no index on the child means every DELETE or UPDATE of a referenced parent row sequentially scans the whole child to check references, escalating lock duration. It stays invisible until the child grows.",
 		Evidence:    ev,
 		Objects:     objs,
+		RowKeys:     keys,
 		Remediation: "Add an index on the child's FK columns: CREATE INDEX CONCURRENTLY ON child (fk_columns).",
 		Impact:      impact(model.DimLatency, sizeScore(worst), "largest child "+humanBytes(worst), fmt.Sprintf("%d FKs with no leading-column index", len(ev))),
 		Confidence:  0.85,
+		Fix:         foreignKeyFix(c),
 	})
 }
 
@@ -792,6 +831,11 @@ func autovacuumHealth(c *model.Context, add func(model.Finding)) {
 				sf = *t.VacuumScaleOverride
 			}
 			trigger := th + sf*float64(t.LiveTuples)
+			if c.Server.VersionNum >= 180000 { // PG18 caps the trigger; -1 turns the cap off
+				if limit := settingFloat(c, "autovacuum_vacuum_max_threshold", 100_000_000); limit >= 0 {
+					trigger = min(trigger, limit)
+				}
+			}
 			// Dead tuples well past the trigger while no autovacuum has run: it's behind.
 			if trigger > 0 && float64(t.DeadTuples) >= 1.5*trigger && t.LastAutovac == nil {
 				starved = append(starved, fmt.Sprintf("%s.%s: %s dead (trigger ≈%s), no autovacuum recorded", t.Schema, t.Name, human(t.DeadTuples), human(int64(trigger))))
@@ -941,7 +985,7 @@ func querySlowdownPresent(c *model.Context) bool {
 	}
 	for i := range c.Deltas.Changes {
 		d := &c.Deltas.Changes[i]
-		if d.ID == "query.mean_ms" && d.Before > 0 && d.After >= querySlowdownMinMs && d.After/d.Before >= querySlowdownFactor {
+		if d.ID == "query.mean_ms" && d.Before > 0 && d.After >= querySlowdownMinMs && d.After/d.Before >= QuerySlowdownFactor {
 			return true
 		}
 	}
@@ -1010,7 +1054,7 @@ func lowCacheHit(c *model.Context, add func(model.Finding)) {
 	if !c.Health.CacheHitUsable() {
 		return
 	}
-	if *c.Health.CacheHitRatio >= cacheHitWarn {
+	if *c.Health.CacheHitRatio >= CacheHitWarn {
 		return
 	}
 	miss := 1 - *c.Health.CacheHitRatio
@@ -1033,7 +1077,7 @@ func idleInTransaction(c *model.Context, add func(model.Finding)) {
 	sevr := model.SeverityInfo
 	score := 30.0
 	age := c.Activity.LongestIdleXactSec
-	if age != nil && *age >= idleInTxnWarnSec {
+	if age != nil && *age >= IdleInTxnWarnSec {
 		sevr = model.SeverityWarn
 		score = math.Min(80, 50+*age/30)
 	}
@@ -1054,7 +1098,7 @@ func idleInTransaction(c *model.Context, add func(model.Finding)) {
 }
 
 func longRunningXact(c *model.Context, add func(model.Finding)) {
-	if c.Activity == nil || c.Activity.LongestXactSec < longXactWarnSec {
+	if c.Activity == nil || c.Activity.LongestXactSec < LongXactWarnSec {
 		return
 	}
 	add(model.Finding{
@@ -1077,8 +1121,9 @@ func waitFindings(c *model.Context, add func(model.Finding)) {
 	if w == nil || !w.Available || w.Thin() {
 		return
 	}
+	buckets := w.Counted()
 	share := func(typ string) float64 {
-		for _, b := range w.Buckets {
+		for _, b := range buckets {
 			if b.Type == typ {
 				return b.Share
 			}
@@ -1095,7 +1140,7 @@ func waitFindings(c *model.Context, add func(model.Finding)) {
 	for _, q := range w.ByQuery {
 		if q.Count >= waitLockQueryMinSamples && q.LockShare > waitLockContentionShare {
 			title := fmt.Sprintf("Query %s spends %.0f%% of its time waiting on locks", queryTag(q.QueryID), q.LockShare*100)
-			ev := []string{fmt.Sprintf("query_id %d · %d samples · top wait %s", q.QueryID, q.Count, orNone(q.TopEvent))}
+			ev := []string{fmt.Sprintf("query_id %d · %d samples · top wait %s", q.QueryID, q.Count, orNone(model.WaitText(q.TopEvent)))}
 			if q.SampleText != "" {
 				ev = append(ev, truncate(q.SampleText, 80))
 			}
@@ -1118,19 +1163,19 @@ func waitFindings(c *model.Context, add func(model.Finding)) {
 		add(model.Finding{
 			ID: "wait_io_bound", Severity: model.SeverityWarn,
 			Title:       fmt.Sprintf("%.0f%% of active time was spent waiting on IO", io*100),
-			Detail:      "Most active samples were waiting on the storage layer, not on CPU or locks. The working set may not fit in cache, or a few queries are scanning far more than they return.",
-			Evidence:    []string{ioEvidence(w)},
+			Detail:      "Most active samples were waiting on the storage layer, not on locks. The working set may not fit in cache, or a few queries are scanning far more than they return.",
+			Evidence:    ioEvidence(buckets),
 			Remediation: "Add RAM/shared_buffers or better indexes; check for large scans returning few rows.",
 			Impact: impact(model.DimThroughput, math.Min(90, io*100),
 				fmt.Sprintf("%.0f%% of active time on IO", io*100),
-				"ASH: share of samples with wait_event_type = IO"),
+				"ASH: share of samples waiting on IO, or for a block another process reads or writes"),
 			Confidence: conf,
 		})
 	}
 
 	// LWLock pressure: a single lightweight-lock event concentrating the window
 	// (e.g. BufferMapping, WALWrite) — an internal-contention smell.
-	if typ, ev, sh := dominantLWLock(w); sh > waitLWLockShare {
+	if typ, ev, sh := dominantLWLock(buckets); sh > waitLWLockShare {
 		add(model.Finding{
 			ID: "wait_lwlock_pressure", Severity: model.SeverityWarn,
 			Title:       fmt.Sprintf("%.0f%% of active time on a single lightweight lock (%s)", sh*100, ev),
@@ -1153,18 +1198,28 @@ func connectionSaturation(c *model.Context, add func(model.Finding)) {
 		return
 	}
 	used, max := c.Limits.ConnectionsUsed, c.Limits.ConnectionsMax
+	basis := "client sessions / max_connections"
+	// Ordinary roles are refused before max_connections: some slots are reserved.
+	if u := c.Limits.ConnectionsUsable; u > 0 && u < max {
+		basis = fmt.Sprintf("client sessions / slots open to ordinary roles (max_connections %d minus %d reserved)", max, max-u)
+		max = u
+	}
 	frac := float64(used) / float64(max)
-	if frac < connSaturationWarn {
+	if frac < ConnSaturationWarn {
 		return
 	}
 	sev := model.SeverityWarn
-	if frac >= connSaturationCrit {
+	if frac >= ConnSaturationCrit {
 		sev = model.SeverityCritical
 	}
 	// Where the connections come from turns the warning into an action (A13).
 	var ev []string
+	rem := "Put a pooler (PgBouncer) in front, lower per-service pool sizes, or raise max_connections. The breakdown above points at the biggest contributor."
 	if c.Activity != nil {
 		for _, g := range c.Activity.Connections {
+			if model.IsPlaceholder(g.AppName) || model.IsPlaceholder(g.User) {
+				rem = "Put a pooler (PgBouncer) in front, lower per-service pool sizes, or raise max_connections. Application and role names are not in this report; on the database, SELECT application_name, usename, state, count(*) FROM pg_stat_activity GROUP BY 1, 2, 3 ORDER BY 4 DESC shows the biggest contributor."
+			}
 			ev = append(ev, fmt.Sprintf("%d × %s / %s (%s)", g.Count, g.AppName, g.User, g.State))
 		}
 	}
@@ -1173,10 +1228,10 @@ func connectionSaturation(c *model.Context, add func(model.Finding)) {
 		Title:       fmt.Sprintf("Connection usage at %.0f%% (%d/%d)", frac*100, used, max),
 		Detail:      "New connections are refused once max_connections is reached. A pool leak or a traffic burst can exhaust the slots and lock the application out.",
 		Evidence:    cap10(ev),
-		Remediation: "Put a pooler (PgBouncer) in front, lower per-service pool sizes, or raise max_connections. The breakdown above points at the biggest contributor.",
+		Remediation: rem,
 		Impact: impact(model.DimRisk, frac*100,
 			fmt.Sprintf("%d of %d slots", used, max),
-			"count(pg_stat_activity) / max_connections"),
+			basis),
 		Confidence: 1.0,
 	})
 }
@@ -1185,12 +1240,12 @@ func connectionSaturation(c *model.Context, add func(model.Finding)) {
 // wall past which Postgres stops accepting writes — i.e. autovacuum isn't
 // freezing fast enough. One of the few genuine "database goes down" risks.
 func txidWraparound(c *model.Context, add func(model.Finding)) {
-	if c.Limits == nil || c.Limits.MaxXIDAge < xidWraparoundWarn {
+	if c.Limits == nil || c.Limits.MaxXIDAge < XIDAgeWarn {
 		return
 	}
 	age := c.Limits.MaxXIDAge
 	sev := model.SeverityWarn
-	if age >= xidWraparoundCrit {
+	if age >= XIDAgeCrit {
 		sev = model.SeverityCritical
 	}
 	pct := float64(age) / float64(xidWraparoundWall) * 100
@@ -1216,16 +1271,28 @@ func sequenceExhaustion(c *model.Context, add func(model.Finding)) {
 	if c.Sequences == nil || len(c.Sequences.Items) == 0 {
 		return
 	}
+	left := map[string]model.SequenceOutlook{}
+	if c.Outlook != nil {
+		for _, o := range c.Outlook.Sequences {
+			left[o.Sequence] = o
+		}
+	}
 	var ev, objs []string
 	var worst float64
+	soonest := math.Inf(1)
+	sev := model.SeverityWarn
 	hasDirectionalMetadata := false
 	for _, s := range c.Sequences.Items {
 		legacy := s.Increment == 0
 		if !legacy && s.Cycle && !s.ColumnLimited {
 			continue
 		}
-		if s.PctUsed < seqExhaustionWarn {
+		o, dated := left[s.Schema+"."+s.Name]
+		if s.PctUsed < seqExhaustionWarn && !(dated && o.DaysLeft < seqDaysWarn) {
 			continue
+		}
+		if s.PctUsed >= seqExhaustionCrit || dated && o.DaysLeft < seqDaysCrit && s.PctUsed >= seqDaysCritUsed {
+			sev = model.SeverityCritical
 		}
 		if s.PctUsed > worst {
 			worst = s.PctUsed
@@ -1249,14 +1316,14 @@ func sequenceExhaustion(c *model.Context, add func(model.Finding)) {
 			ev = append(ev, fmt.Sprintf("%s.%s%s: %.0f%% through effective range (%s toward %s %s%s)",
 				s.Schema, s.Name, owned, s.PctUsed*100, human(s.LastValue), boundName, human(bound), qualifier))
 		}
+		if dated {
+			soonest = min(soonest, o.DaysLeft)
+			ev[len(ev)-1] += fmt.Sprintf(", runs out in about %.0f days at %s a day (measured over %.0f days)", o.DaysLeft, human(int64(o.ValuesPerDay)), o.BasisDays)
+		}
 		objs = append(objs, s.Schema+"."+s.Name)
 	}
 	if len(ev) == 0 {
 		return
-	}
-	sev := model.SeverityWarn
-	if worst >= seqExhaustionCrit {
-		sev = model.SeverityCritical
 	}
 	detail := "A sequence at its ceiling raises an error on the next nextval() — a write outage for anything that inserts. An int4 identity/serial column wraps at 2.1 billion even when the sequence's own max_value is higher."
 	remediation := "Migrate the owning column to bigint (ALTER TABLE … ALTER COLUMN … TYPE bigint — plan for the table rewrite). If the column is already bigint, exhaustion is astronomically far off."
@@ -1268,14 +1335,19 @@ func sequenceExhaustion(c *model.Context, add func(model.Finding)) {
 		basis = "direction-aware position within effective sequence and owning-column bounds"
 		estimate = fmt.Sprintf("%.0f%% through effective range", worst*100)
 	}
+	title, urgency := fmt.Sprintf("%d sequence(s) near exhaustion (worst %.0f%%)", len(ev), worst*100), worst*100
+	if soonest < seqDaysWarn {
+		title = fmt.Sprintf("%d sequence(s) near exhaustion (worst %.0f%%, the first in about %.0f days)", len(ev), worst*100, soonest)
+		urgency = max(urgency, 100-soonest/seqDaysWarn*50)
+	}
 	add(model.Finding{
 		ID: "sequence_exhaustion", Severity: sev,
-		Title:       fmt.Sprintf("%d sequence(s) near exhaustion (worst %.0f%%)", len(ev), worst*100),
+		Title:       title,
 		Detail:      detail,
 		Evidence:    ev,
 		Objects:     objs,
 		Remediation: remediation,
-		Impact:      impact(model.DimRisk, worst*100, estimate, basis),
+		Impact:      impact(model.DimRisk, urgency, estimate, basis),
 		Confidence:  0.9,
 		Safety: safety(precondition("narrow_column.table_rewrite", model.ActionAlterColumnType,
 			"ALTER ... TYPE bigint rewrites the whole table under an ACCESS EXCLUSIVE lock.",
@@ -1293,7 +1365,7 @@ func int4IdentityColumn(c *model.Context, add func(model.Finding)) {
 	if c.Sequences == nil || len(c.Sequences.NarrowIdentity) == 0 {
 		return
 	}
-	var ev, objs []string
+	var ev, objs, keys []string
 	sawInt2 := false
 	for _, n := range c.Sequences.NarrowIdentity {
 		width := "2.1 billion"
@@ -1303,6 +1375,7 @@ func int4IdentityColumn(c *model.Context, add func(model.Finding)) {
 		}
 		ev = append(ev, fmt.Sprintf("%s.%s.%s is %s — wraps at %s", n.Schema, n.Table, n.Column, n.Type, width))
 		objs = append(objs, n.Schema+"."+n.Table)
+		keys = append(keys, n.Column)
 	}
 	sev := model.SeverityWarn
 	if sawInt2 {
@@ -1314,6 +1387,7 @@ func int4IdentityColumn(c *model.Context, add func(model.Finding)) {
 		Detail:      "A sequence-backed int4 column wraps at 2.1 billion rows and an int2 at 32767, after which the next insert errors — a write outage. The current value doesn't matter; the type is the ceiling. This is a common migration mistake and invisible to review of the migration file.",
 		Evidence:    ev,
 		Objects:     objs,
+		RowKeys:     keys,
 		Remediation: "Define identity/serial columns as bigint. To widen an existing one: ALTER TABLE … ALTER COLUMN … TYPE bigint (a table rewrite — plan for it, and widen any int4 foreign-key columns that reference it in the same change).",
 		Impact:      impact(model.DimRisk, 55, fmt.Sprintf("%d column(s)", len(ev)), "column type of sequence-backed columns (pg_attribute)"),
 		Confidence:  0.95,
@@ -1328,12 +1402,12 @@ func int4IdentityColumn(c *model.Context, add func(model.Finding)) {
 // toward the same ~2.1B wall; they wrap independently of regular transaction ids,
 // so a workload heavy in shared row locks can hit this while datfrozenxid is fine.
 func mxidWraparound(c *model.Context, add func(model.Finding)) {
-	if c.Limits == nil || c.Limits.MaxMXIDAge < xidWraparoundWarn {
+	if c.Limits == nil || c.Limits.MaxMXIDAge < XIDAgeWarn {
 		return
 	}
 	age := c.Limits.MaxMXIDAge
 	sev := model.SeverityWarn
-	if age >= xidWraparoundCrit {
+	if age >= XIDAgeCrit {
 		sev = model.SeverityCritical
 	}
 	pct := float64(age) / float64(xidWraparoundWall) * 100
@@ -1351,22 +1425,47 @@ func mxidWraparound(c *model.Context, add func(model.Finding)) {
 	})
 }
 
+// oldestUserRowHolder is what keeps vacuum from removing dead rows of user
+// tables, with the age that applies to them; nil when nothing old does.
+func oldestUserRowHolder(c *model.Context) *model.HorizonHolder {
+	if c.Horizon == nil {
+		return nil
+	}
+	var oldest *model.HorizonHolder
+	for _, h := range c.Horizon.Holders {
+		if h.XminAge = c.UserRowAge(h); h.XminAge >= vacuumHorizonWarnXIDs && (oldest == nil || h.XminAge > oldest.XminAge) {
+			oldest = &h
+		}
+	}
+	return oldest
+}
+
 // vacuumHorizonBlocked names WHY dead tuples aren't being reclaimed: the oldest
 // xmin still in use pins the horizon, and VACUUM frees nothing newer. It reports
 // which of the four holders (open transaction, standby feedback, replication
-// slot, prepared 2PC txn) is oldest and how far behind it is.
+// slot, prepared 2PC txn) is oldest and how far behind it is. A slot that holds
+// only catalog_xmin is reported for the system catalogs, which is all it blocks.
 func vacuumHorizonBlocked(c *model.Context, add func(model.Finding)) {
 	if c.Horizon == nil || len(c.Horizon.Holders) == 0 {
 		return
 	}
-	top := c.Horizon.Holders[0] // collector orders oldest-xmin first
-	if top.XminAge < vacuumHorizonWarnXIDs {
+	first := c.Horizon.Holders[0] // collector orders oldest-xmin first
+	if first.XminAge < vacuumHorizonWarnXIDs {
 		return
 	}
-	sev := model.SeverityWarn
-	dim := model.DimStorage
-	score := 45.0
-	if top.XminAge >= xidWraparoundWarn { // old enough to threaten wraparound
+	sev, dim, score := model.SeverityWarn, model.DimStorage, 45.0
+	title := "Vacuum horizon pinned by %s %s (%s transactions behind)"
+	detail := "Dead tuples can't be reclaimed past the oldest xmin still in use. Until this holder releases it, VACUUM frees nothing newer — bloat grows, and if it persists, transaction-id age climbs toward wraparound."
+	top := oldestUserRowHolder(c)
+	if top == nil || first.XminAge >= XIDAgeWarn {
+		top = &first
+	}
+	if c.UserRowAge(first) < vacuumHorizonWarnXIDs && top.Holder == first.Holder && top.Source == first.Source {
+		sev, score = model.SeverityInfo, 15
+		title = "%s %s keeps vacuum from cleaning the system catalogs (%s transactions behind)"
+		detail = "What is old is this slot's catalog_xmin, normally all that a logical slot holds. Dead rows in the system catalogs stay until its consumer advances, and the catalogs cannot be frozen past it, which in the end threatens transaction-id wraparound. Dead rows of user tables are not affected."
+	}
+	if top.XminAge >= XIDAgeWarn { // old enough to threaten wraparound
 		sev = model.SeverityCritical
 		dim = model.DimRisk
 		score = float64(top.XminAge) / float64(xidWraparoundWall) * 100
@@ -1377,12 +1476,18 @@ func vacuumHorizonBlocked(c *model.Context, add func(model.Finding)) {
 		if h.Detail != "" {
 			d = " — " + h.Detail
 		}
-		ev = append(ev, fmt.Sprintf("%s %s: xmin %s txns behind%s", h.Source, h.Holder, human(h.XminAge), d))
+		age := fmt.Sprintf("xmin %s txns behind", human(h.XminAge))
+		if u := c.UserRowAge(h); u == 0 {
+			age = fmt.Sprintf("catalog_xmin %s txns behind (system catalogs only)", human(h.XminAge))
+		} else if u < h.XminAge {
+			age = fmt.Sprintf("xmin %s, catalog_xmin %s txns behind", human(u), human(h.XminAge))
+		}
+		ev = append(ev, fmt.Sprintf("%s %s: %s%s", h.Source, h.Holder, age, d))
 	}
 	add(model.Finding{
 		ID: "vacuum_horizon_blocked", Severity: sev,
-		Title:       fmt.Sprintf("Vacuum horizon pinned by %s %s (%s transactions behind)", top.Source, top.Holder, human(top.XminAge)),
-		Detail:      "Dead tuples can't be reclaimed past the oldest xmin still in use. Until this holder releases it, VACUUM frees nothing newer — bloat grows, and if it persists, transaction-id age climbs toward wraparound.",
+		Title:       fmt.Sprintf(title, top.Source, top.Holder, human(top.XminAge)),
+		Detail:      detail,
 		Evidence:    cap10(ev),
 		Remediation: horizonRemediation(top.Source),
 		Impact:      impact(dim, score, human(top.XminAge)+" transactions pinned", "oldest backend_xmin / slot xmin / prepared-xact age"),
@@ -1408,12 +1513,16 @@ func preparedXactAbandoned(c *model.Context, add func(model.Finding)) {
 			sev = model.SeverityCritical
 			score = 78
 		}
+		rem := fmt.Sprintf("Confirm the transaction manager is finished, then COMMIT PREPARED '%s' or ROLLBACK PREPARED '%s'.", h.Holder, h.Holder)
+		if model.IsPlaceholder(h.Holder) {
+			rem = "Its identifier is not in this report. On the database, SELECT gid, prepared, owner FROM pg_prepared_xacts ORDER BY prepared shows it. Confirm the transaction manager is finished, then COMMIT PREPARED or ROLLBACK PREPARED that gid."
+		}
 		add(model.Finding{
 			ID: "prepared_xact_abandoned", Severity: sev,
 			Title:       fmt.Sprintf("Prepared transaction %q open for %.0fs", h.Holder, h.AgeSec),
 			Detail:      "An abandoned prepared (2PC) transaction is invisible in pg_stat_activity and never times out. It holds back the xmin horizon and vacuum indefinitely until it is committed or rolled back.",
 			Evidence:    []string{fmt.Sprintf("gid %q, prepared %.0fs ago, xmin %s txns behind", h.Holder, h.AgeSec, human(h.XminAge))},
-			Remediation: fmt.Sprintf("Confirm the transaction manager is finished, then COMMIT PREPARED '%s' or ROLLBACK PREPARED '%s'.", h.Holder, h.Holder),
+			Remediation: rem,
 			Impact:      impact(model.DimRisk, score, fmt.Sprintf("open %.0fs", h.AgeSec), "pg_prepared_xacts"),
 			Confidence:  0.9,
 		})
@@ -1435,6 +1544,14 @@ func horizonRemediation(source string) string {
 	}
 }
 
+// standbysRead reports whether the list of standbys is one: an empty list that
+// nobody could read does not mean that no standby is connected.
+func standbysRead(c *model.Context) bool {
+	r := c.Replication
+	return r != nil && r.Exactness != model.ExactnessUnavailable &&
+		!slices.ContainsFunc(r.Unavailable, func(s string) bool { return strings.HasPrefix(s, "standby positions") })
+}
+
 // failoverReadiness answers "if I promote right now, what do I lose, and will
 // writes hang?" — sync-standby consistency, time-based replay lag, a vanished
 // standby, and standby recovery conflicts.
@@ -1442,13 +1559,11 @@ func failoverReadiness(c *model.Context, add func(model.Finding), tun Tunables) 
 	// sync_rep_degraded — the important one. Not visible in any latency graph.
 	sc := settingParam(c, "synchronous_commit")
 	required := requiredSyncStandbys(settingParam(c, "synchronous_standby_names"))
-	if required > 0 && (sc == "on" || sc == "remote_write" || sc == "remote_apply") {
+	if required > 0 && (sc == "on" || sc == "remote_write" || sc == "remote_apply") && standbysRead(c) {
 		got := 0
-		if c.Replication != nil {
-			for _, r := range c.Replication.Replicas {
-				if r.SyncState == "sync" || r.SyncState == "quorum" {
-					got++
-				}
+		for _, r := range c.Replication.Replicas {
+			if r.SyncState == "sync" || r.SyncState == "quorum" {
+				got++
 			}
 		}
 		if got < required {
@@ -1493,7 +1608,7 @@ func failoverReadiness(c *model.Context, add func(model.Finding), tun Tunables) 
 				Title:       fmt.Sprintf("Replica replay lag %.0fs — the writes you'd lose on failover", worst),
 				Detail:      "A standby's replay is behind by this much wall-clock time — that IS the RPO: promote now and you lose that much committed work. Byte lag can't tell you this; it needs the write rate, which pgbot has from WAL sampling.",
 				Evidence:    cap10(ev),
-				Remediation: "Check the standby's apply rate (IO, CPU, recovery conflicts) and the network between primary and standby.",
+				Remediation: "Check the standby's apply rate (IO, CPU, recovery conflicts) and the network between primary and standby." + whichStandby(c),
 				Impact:      impact(model.DimRisk, math.Min(90, 40+worst/10), fmt.Sprintf("%.0fs behind", worst), "pg_stat_replication.replay_lag, gated on WAL generation"),
 				Confidence:  0.85,
 			})
@@ -1519,7 +1634,7 @@ func failoverReadiness(c *model.Context, add func(model.Finding), tun Tunables) 
 			ID: "replica_disconnected", Severity: model.SeverityWarn,
 			Title:       fmt.Sprintf("A standby stopped connecting: %s", gone),
 			Detail:      "A standby that was streaming at the last run is absent from pg_stat_replication now. A silently disconnected standby is invisible to any point-in-time tool — only run-over-run history sees it.",
-			Remediation: "Check whether the standby is down, was reconfigured, or had its replication slot dropped.",
+			Remediation: "Check whether the standby is down, was reconfigured, or had its replication slot dropped." + whichStandby(c),
 			Impact:      impact(model.DimRisk, 55, "standby gone", "present in baseline, absent now"),
 			Confidence:  0.8,
 		})
@@ -1562,6 +1677,20 @@ func leadingInt(s string) int {
 		return n
 	}
 	return 0
+}
+
+// whichStandby says how to find a standby this report does not name.
+func whichStandby(c *model.Context) string {
+	masked := model.IsPlaceholder(replicaDisconnected(c))
+	if c.Replication != nil {
+		for _, r := range c.Replication.Replicas {
+			masked = masked || model.IsPlaceholder(orText(r.AppName, r.ClientAddr))
+		}
+	}
+	if !masked {
+		return ""
+	}
+	return " Standbys are numbered in this report, not named; on the primary, SELECT application_name, client_addr, state, replay_lag FROM pg_stat_replication lists those connected now."
 }
 
 // replicaDisconnected returns the name of a standby that was in the baseline but
@@ -1640,7 +1769,7 @@ func collationVersionMismatch(c *model.Context, add func(model.Finding)) {
 	if c.Collation == nil || len(c.Collation.Mismatches) == 0 {
 		return
 	}
-	var ev, unused []string
+	var ev, keys, unused []string
 	dbDefault := false
 	for _, m := range c.Collation.Mismatches {
 		if m.Unreferenced {
@@ -1653,9 +1782,11 @@ func collationVersionMismatch(c *model.Context, add func(model.Finding)) {
 		}
 		if m.Kind == "database" {
 			dbDefault = true
+			keys = append(keys, "database default")
 			ev = append(ev, fmt.Sprintf("database default (%s): recorded %s, library now %s", m.Provider, m.Recorded, actual))
 			continue
 		}
+		keys = append(keys, "collation "+m.Name)
 		ev = append(ev, fmt.Sprintf("collation %s (%s): recorded %s, library now %s", m.Name, m.Provider, m.Recorded, actual))
 	}
 	if len(unused) > 0 {
@@ -1664,6 +1795,7 @@ func collationVersionMismatch(c *model.Context, add func(model.Finding)) {
 		if len(unused) > 3 {
 			names += fmt.Sprintf(" and %d more", len(unused)-3)
 		}
+		keys = append(keys, "unused collations")
 		ev = append(ev, fmt.Sprintf("%d collation(s) that nothing uses changed version: %s", len(unused), names))
 	}
 	n := len(c.Collation.Mismatches) - len(unused)
@@ -1673,6 +1805,7 @@ func collationVersionMismatch(c *model.Context, add func(model.Finding)) {
 			Title:       fmt.Sprintf("%d unused collation(s) record an older library version", len(unused)),
 			Detail:      "The collation library (libc or ICU) changed version since these collations were created, but no column, index or partition key uses them, so no index is sorted by them and none can be out of order. The recorded version is stale catalog metadata.",
 			Evidence:    ev,
+			RowKeys:     keys,
 			Remediation: "Nothing needs reindexing. ALTER COLLATION … REFRESH VERSION on each records the library's current version and clears this.",
 			Caveats: []string{
 				"A collation named only inside a query (ORDER BY x COLLATE …) is not tracked as a use, but no stored order depends on it.",
@@ -1693,6 +1826,7 @@ func collationVersionMismatch(c *model.Context, add func(model.Finding)) {
 		Title:       title,
 		Detail:      "The library that defines this collation's sort order (libc or ICU) is a different version from the one the catalog recorded when the collation was created. If the order changed — glibc 2.28 did for most locales — every btree index over text using it is silently out of order: equality lookups miss rows, range scans skip them, and UNIQUE constraints stop catching duplicates. Postgres warns at connect time but repairs nothing.",
 		Evidence:    ev,
+		RowKeys:     keys,
 		Remediation: "REINDEX every index over text columns using the affected collation (REINDEX DATABASE CONCURRENTLY for the default), then record the new version with ALTER DATABASE … REFRESH COLLATION VERSION or ALTER COLLATION … REFRESH VERSION so the warning stops.",
 		Caveats: []string{
 			"Refresh the version only AFTER reindexing — REFRESH COLLATION VERSION updates the catalog and silences the warning; it repairs nothing.",
@@ -1976,7 +2110,10 @@ func replicationSlotRisk(c *model.Context, add func(model.Finding)) {
 		if s.Active && !lost {
 			continue
 		}
-		if !lost && s.RetainedBytes < slotRetainWarnBytes {
+		// unreserved: PostgreSQL may remove WAL this slot needs at the next checkpoint,
+		// however little it is.
+		losing := s.WALStatus == "unreserved"
+		if !lost && !losing && s.RetainedBytes < SlotRetainWarnBytes {
 			continue
 		}
 		sev := model.SeverityWarn
@@ -1987,7 +2124,11 @@ func replicationSlotRisk(c *model.Context, add func(model.Finding)) {
 			sev = model.SeverityCritical
 			score = 92
 			note = "wal_status=lost — required WAL has already been removed"
-		case s.RetainedBytes >= slotRetainCritBytes:
+		case losing:
+			sev = model.SeverityCritical
+			score = 88
+			note = "inactive, and past max_slot_wal_keep_size: the next checkpoint can remove WAL its consumer still needs"
+		case s.RetainedBytes >= SlotRetainCritBytes:
 			sev = model.SeverityCritical
 			score = 85
 		}
@@ -2062,7 +2203,7 @@ func querySlowdown(c *model.Context, add func(model.Finding)) {
 		if d.ID != "query.mean_ms" || d.Before <= 0 || d.After < querySlowdownMinMs {
 			continue
 		}
-		if factor := d.After / d.Before; factor >= querySlowdownFactor && factor > worstFactor {
+		if factor := d.After / d.Before; factor >= QuerySlowdownFactor && factor > worstFactor {
 			worst, worstFactor = d, factor
 		}
 	}
@@ -2080,7 +2221,7 @@ func querySlowdown(c *model.Context, add func(model.Finding)) {
 	}
 	add(model.Finding{
 		ID: "query_slowdown", Severity: model.SeverityWarn,
-		Title:       fmt.Sprintf("Query %s is %.1f× slower (%.0f → %.0f ms mean)", queryTagStr(worst.Subject), worstFactor, worst.Before, worst.After),
+		Title:       fmt.Sprintf("Query %s is %.1f× slower (%s → %s ms mean)", queryTagStr(worst.Subject), worstFactor, meanMs(worst.Before), meanMs(worst.After)),
 		Detail:      "A query's mean execution time regressed sharply versus pgbot's baseline. Often a plan flip after the table grew, a dropped or invalidated index, or stale statistics.",
 		Remediation: "Check for a missing/invalid index and run ANALYZE on the table; compare the current plan against before.",
 		Impact: impact(model.DimLatency, math.Min(90, 30+worstFactor*10),
@@ -2120,19 +2261,13 @@ func pgssEntriesEvicted(c *model.Context, add func(model.Finding)) {
 	})
 }
 
-// queryTagStr renders a query_id string as the short low-4-hex handle, or a
-// truncated fallback when it isn't numeric.
-func queryTagStr(s string) string {
-	if id, err := strconv.ParseInt(s, 10, 64); err == nil {
-		return queryTag(id)
-	}
-	return truncate(s, 12)
-}
+// queryTagStr is the bare query_id of a delta subject ("queryid 4711").
+func queryTagStr(s string) string { return strings.TrimPrefix(s, "queryid ") }
 
 // workMemLow — sorts/hashes are spilling to disk because they don't fit in
 // work_mem. A config-tuning recommendation, not a defect.
 func workMemLow(c *model.Context, add func(model.Finding)) {
-	if c.Health == nil || c.Health.TempBytesPerSec == nil || *c.Health.TempBytesPerSec < tuneTempSpillBytesPerSec {
+	if c.Health == nil || c.Health.TempBytesPerSec == nil || *c.Health.TempBytesPerSec < TempSpillWarnBytesPerSec {
 		return
 	}
 	rate := int64(*c.Health.TempBytesPerSec)
@@ -2196,8 +2331,8 @@ func connectionsOverprovisioned(c *model.Context, add func(model.Finding)) {
 
 // configSanity emits the config-value red flags: the two that risk data loss
 // (fsync/full_page_writes off), autovacuum off, a rotational random_page_cost on
-// an SSD-backed managed provider, an implausible work_mem × max_connections vs
-// effective_cache_size, and a cluster with no statement_timeout.
+// an SSD-backed managed provider, more work_mem than the server has memory for, and
+// a cluster with no statement_timeout.
 func configSanity(c *model.Context, add func(model.Finding)) {
 	if c.Settings == nil {
 		return
@@ -2244,26 +2379,7 @@ func configSanity(c *model.Context, add func(model.Finding)) {
 			Confidence:  0.7,
 		})
 	}
-	// Implausible worst-case sort memory: work_mem is per operation, so a busy
-	// cluster can allocate up to work_mem × max_connections; above effective_cache_size
-	// that's a mis-set knob inviting OOM.
-	if wm, ok1 := parseMemBytes(settingParam(c, "work_mem")); ok1 {
-		if ecs, ok2 := parseMemBytes(settingParam(c, "effective_cache_size")); ok2 && ecs > 0 {
-			if mc, err := strconv.Atoi(settingParam(c, "max_connections")); err == nil && mc > 0 {
-				worst := wm * int64(mc)
-				if worst > ecs {
-					add(model.Finding{
-						ID: "work_mem_overcommit", Object: "setting:work_mem", Severity: model.SeverityWarn,
-						Title:       fmt.Sprintf("work_mem × max_connections (%s) exceeds effective_cache_size (%s)", humanBytes(worst), humanBytes(ecs)),
-						Detail:      "work_mem is allocated per sort/hash operation, so worst-case memory under load is roughly work_mem × max_connections. When that exceeds the memory you've told the planner exists, a burst of concurrent sorts can push the host into OOM.",
-						Remediation: "Lower work_mem, cap concurrency with a pooler, or raise host memory. work_mem can also be raised per-session for the few queries that need it.",
-						Impact:      impact(model.DimRisk, 45, humanBytes(worst)+" worst-case", "work_mem × max_connections vs effective_cache_size"),
-						Confidence:  0.55,
-					})
-				}
-			}
-		}
-	}
+	workMemOvercommit(c, add)
 	if settingParam(c, "statement_timeout") == "0" {
 		add(model.Finding{
 			ID: "statement_timeout_unset", Object: "setting:statement_timeout", Severity: model.SeverityInfo,
@@ -2277,8 +2393,11 @@ func configSanity(c *model.Context, add func(model.Finding)) {
 }
 
 // cloudProvider reports whether pgbot detected a managed (SSD-backed) platform.
-func cloudProvider(c *model.Context) bool {
-	switch c.Server.Provider {
+func cloudProvider(c *model.Context) bool { return ManagedProvider(c.Server.Provider) }
+
+// ManagedProvider reports whether a detected provider runs the server itself.
+func ManagedProvider(provider string) bool {
+	switch provider {
 	case "rds", "aurora", "cloudsql", "azure", "supabase", "neon":
 		return true
 	}
@@ -2470,9 +2589,9 @@ func humanBytes(b int64) string {
 	return fmt.Sprintf("%.1f %ciB", float64(b)/float64(div), "KMGTPE"[exp])
 }
 
-// queryTag is a short stable handle for a query_id (pg_stat_statements prints
-// the full 64-bit id, which is unreadable). We show the low 4 hex digits.
-func queryTag(id int64) string { return fmt.Sprintf("%04x", uint64(id)&0xffff) }
+// queryTag prints a query_id as pg_stat_statements and every pgbot command that
+// takes one spell it. A shortened form could not be looked up anywhere.
+func queryTag(id int64) string { return strconv.FormatInt(id, 10) }
 
 func orNone(s string) string {
 	if s == "" {
@@ -2491,28 +2610,62 @@ func truncate(s string, n int) string {
 	return string(r[:n-1]) + "…"
 }
 
-// ioEvidence names the top specific IO wait event for the finding's evidence.
-func ioEvidence(w *model.WaitProfile) string {
-	for _, b := range w.Buckets {
-		if b.Type == "IO" && len(b.Events) > 0 {
-			return fmt.Sprintf("top IO wait: %s (%.0f%% of the window)", b.Events[0].Event, b.Events[0].Share*100)
+// ioEvidence names the top specific IO wait event for the finding's evidence, and
+// how much of it was waiting for a block another process had in hand.
+func ioEvidence(buckets []model.WaitBucket) []string {
+	for _, b := range buckets {
+		if b.Type != "IO" || len(b.Events) == 0 {
+			continue
 		}
+		out := []string{fmt.Sprintf("top IO wait: %s (%.0f%% of the window)", b.Events[0].Event, b.Events[0].Share*100)}
+		for _, e := range b.Events {
+			if strings.Contains(e.Event, ":") { // see model.CountedWait
+				out = append(out, fmt.Sprintf("%s: %.0f%% waited for a block that another process was reading or writing", e.Event, e.Share*100))
+			}
+		}
+		return out
 	}
-	return "IO waits dominate the window"
+	return []string{"IO waits dominate the window"}
 }
 
 // dominantLWLock returns the single largest LWLock:event and its share of the
-// whole window, or ("","",0) if there are no LWLock samples.
-func dominantLWLock(w *model.WaitProfile) (typ, event string, share float64) {
-	for _, b := range w.Buckets {
-		if b.Type != "LWLock" {
-			continue
+// whole window, or ("","",0) if there are no LWLock samples. PostgreSQL 19 moved
+// LWLock:BufferContent to the type Buffer, one event per lock mode: those count as
+// the one lock they are.
+func dominantLWLock(buckets []model.WaitBucket) (typ, event string, share float64) {
+	for _, b := range buckets {
+		switch {
+		case b.Type == "Buffer":
+			var modes []string
+			sum := 0.0
+			for _, e := range b.Events {
+				if e.Event != "BufferCleanup" { // a wait for pins, BufferPin before 19
+					modes, sum = append(modes, e.Event), sum+e.Share
+				}
+			}
+			if sum > share {
+				typ, event, share = b.Type, strings.Join(modes, "+"), sum
+			}
+		case b.Type != "LWLock":
+		case len(b.Events) == 0: // no specific event names (rare): the bucket share
+			if b.Share > share {
+				typ, event, share = b.Type, b.Type, b.Share
+			}
+		case b.Events[0].Share > share:
+			typ, event, share = b.Type, b.Events[0].Event, b.Events[0].Share
 		}
-		if len(b.Events) > 0 {
-			return "LWLock", b.Events[0].Event, b.Events[0].Share
-		}
-		// No specific event names (rare) — fall back to the bucket share.
-		return "LWLock", "LWLock", b.Share
 	}
-	return "", "", 0
+	return typ, event, share
+}
+
+// meanMs keeps sub-millisecond means readable: 0.17 ms must not print as "0".
+func meanMs(v float64) string {
+	switch {
+	case v >= 10:
+		return fmt.Sprintf("%.0f", v)
+	case v >= 1:
+		return fmt.Sprintf("%.1f", v)
+	default:
+		return fmt.Sprintf("%.2f", v)
+	}
 }

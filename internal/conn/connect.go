@@ -5,10 +5,13 @@ package conn
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"io"
 	"net/url"
 	"os"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/pgrundev/pggo"
@@ -43,6 +46,10 @@ type Target struct {
 	Caps   Capabilities
 	Pooler PoolerInfo
 	self   *selfPIDs // backend PIDs of our own pool connections; see ExcludeSelf
+	// poolCfg rebuilds the pool smaller when the server has fewer free
+	// connection slots than maxConns (see Warm).
+	poolCfg pggo.PoolConfig
+	pins    []sessionPin
 }
 
 const maxConns = 4
@@ -58,7 +65,7 @@ func Connect(ctx context.Context, connString string) (*Target, error) {
 // the connString supplies host/auth/TLS and `database` names which database on
 // that server to inspect. Empty database keeps the connString's own.
 func ConnectDB(ctx context.Context, connString, database string) (*Target, error) {
-	return connect(ctx, connString, database, "")
+	return connect(ctx, connString, database, "", Limits{})
 }
 
 // ConnectDBAt is ConnectDB with the host overridden as well (for
@@ -66,10 +73,41 @@ func ConnectDB(ctx context.Context, connString, database string) (*Target, error
 // which cluster member to reach. The TLS server name follows the host, so
 // sslmode=verify-full validates that member's own certificate.
 func ConnectDBAt(ctx context.Context, connString, database, host string) (*Target, error) {
-	return connect(ctx, connString, database, host)
+	return connect(ctx, connString, database, host, Limits{})
 }
 
-func connect(ctx context.Context, connString, database, host string) (*Target, error) {
+// Limits tightens a connection for a long-running caller. Zero values keep the
+// one-shot defaults (4 connections, 15 s statement_timeout).
+type Limits struct {
+	MaxConns         int
+	StatementTimeout time.Duration
+}
+
+// ConnectLimited is Connect for `pgbot monitor run`: a smaller pool and a
+// shorter statement_timeout, because its queries never stop coming.
+func ConnectLimited(ctx context.Context, connString string, l Limits) (*Target, error) {
+	return connect(ctx, connString, "", "", l)
+}
+
+// pins are sessionPins with this caller's statement_timeout.
+func (l Limits) pins() []sessionPin {
+	if l.StatementTimeout <= 0 {
+		return sessionPins
+	}
+	out := append([]sessionPin(nil), sessionPins...)
+	for i := range out {
+		if out[i].name == "statement_timeout" {
+			out[i].value = fmt.Sprintf("'%dms'", l.StatementTimeout.Milliseconds())
+		}
+	}
+	return out
+}
+
+func connect(ctx context.Context, connString, database, host string, limits Limits) (*Target, error) {
+	size := maxConns
+	if limits.MaxConns > 0 {
+		size = limits.MaxConns
+	}
 	cfg, err := pggo.ParseConfig(connString)
 	if err != nil {
 		return nil, fmt.Errorf("parse connection string: %w", err)
@@ -89,7 +127,11 @@ func connect(ctx context.Context, connString, database, host string) (*Target, e
 	// the same path as the pool. Installing it here rather than rewriting the DSN
 	// to a local forward is what keeps sslmode= and .pgpass matching on the real
 	// hostname — see sshtunnel.go.
-	if dial := sshDialFunc(); dial != nil {
+	dial := sshDialFunc()
+	if dial == nil {
+		dial = socketDialFunc()
+	}
+	if dial != nil {
 		// pgGo never resolves the host itself: DialFunc receives host:port, so
 		// the SSH server resolves database hostnames.
 		cfg.DialFunc = dial
@@ -117,12 +159,17 @@ func connect(ctx context.Context, connString, database, host string) (*Target, e
 	// filters historical log lines by PID, and the probe wrote some.
 	self := newSelfPIDs()
 	self.add(probePID)
-	pool := pggo.NewPool(pggo.PoolConfig{
+	poolCfg := pggo.PoolConfig{
 		Config:          cfg,
-		MaxConns:        maxConns,
+		MaxConns:        size,
 		MaxConnLifetime: 5 * time.Minute,
 		AfterConnect: func(ctx context.Context, c *pggo.Conn) error {
-			if err := applySessionSetup(ctx, c, caps); err != nil {
+			if pooler.SharedSessions {
+				// Nothing session-level: ReadOnlyTx pins the timeouts per transaction.
+				self.add(c.PID())
+				return nil
+			}
+			if err := applySessionSetup(ctx, c, caps, limits.pins()); err != nil {
 				return err
 			}
 			self.add(c.PID())
@@ -131,8 +178,9 @@ func connect(ctx context.Context, connString, database, host string) (*Target, e
 		BeforeClose: func(c *pggo.Conn) {
 			self.remove(c.PID())
 		},
-	})
-	return &Target{Pool: pool, Caps: caps, Pooler: pooler, self: self}, nil
+	}
+	pool := pggo.NewPool(poolCfg)
+	return &Target{Pool: pool, Caps: caps, Pooler: pooler, self: self, poolCfg: poolCfg, pins: limits.pins()}, nil
 }
 
 func (t *Target) Close() {
@@ -153,10 +201,16 @@ func (t *Target) Warm(ctx context.Context) {
 	if t.Pool == nil {
 		return
 	}
-	held := make([]*pggo.PoolConn, 0, maxConns)
-	for i := 0; i < maxConns; i++ {
+	size := maxConns
+	if t.poolCfg.MaxConns > 0 {
+		size = t.poolCfg.MaxConns // acquiring more than the pool holds would block
+	}
+	held := make([]*pggo.PoolConn, 0, size)
+	var lastErr error
+	for i := 0; i < size; i++ {
 		c, err := t.Pool.Acquire(ctx)
 		if err != nil {
+			lastErr = err
 			break
 		}
 		held = append(held, c)
@@ -164,6 +218,26 @@ func (t *Target) Warm(ctx context.Context) {
 	for _, c := range held {
 		c.Release()
 	}
+	// The server is out of connection slots (SQLSTATE 53300) after only some of
+	// the pool opened: shrink the pool to what opened, so collectors queue on
+	// pgbot's own connections instead of each failing with "remaining connection
+	// slots are reserved" — and pgbot asks for no more slots than it holds.
+	if n := len(held); n > 0 && n < size && t.poolCfg.Config != nil && isOutOfSlots(lastErr) {
+		cfg := t.poolCfg
+		cfg.MaxConns = n
+		old := t.Pool
+		t.Pool = pggo.NewPool(cfg)
+		old.Close()
+		t.poolCfg.MaxConns = n
+		fmt.Fprintf(os.Stderr, "pgbot: the server has no free connection slots beyond %d for this role; running with %d connection(s)\n", n, n)
+	}
+}
+
+// isOutOfSlots: PostgreSQL's "too many clients" / "remaining connection slots
+// are reserved" (SQLSTATE 53300).
+func isOutOfSlots(err error) bool {
+	return err != nil && (strings.Contains(err.Error(), "53300") || strings.Contains(err.Error(), "too many clients") ||
+		strings.Contains(err.Error(), "remaining connection slots"))
 }
 
 // sessionPins are the GUCs applySessionSetup sets on every pgbot session
@@ -172,12 +246,14 @@ func (t *Target) Warm(ctx context.Context) {
 // configuration must look past these: pg_settings.setting and current_setting()
 // otherwise show THIS session's pinned values, not the database's (e.g.
 // statement_timeout=15s on a server that has none).
-var sessionPins = []struct{ name, value string }{
+var sessionPins = []sessionPin{
 	{"statement_timeout", "'15s'"},
 	{"lock_timeout", "'2s'"},
 	{"idle_in_transaction_session_timeout", "'10s'"},
 	{"default_transaction_read_only", "on"},
 }
+
+type sessionPin struct{ name, value string }
 
 // UnpinLocal reverts pgbot's session pins for the current transaction only
 // (SET LOCAL … = DEFAULT restores the server/database/role value the session would
@@ -192,21 +268,39 @@ func UnpinLocal(ctx context.Context, tx *pggo.Tx) error {
 			return fmt.Errorf("unpin %s: %w", p.name, err)
 		}
 	}
-	return nil
+	return RestoreJIT(ctx, tx)
+}
+
+// jitOff keeps PostgreSQL from compiling pgbot's catalog queries. Their estimated
+// cost grows with the number of tables, so a large schema crosses jit_above_cost,
+// and compiling then takes longer than the queries themselves. Results are the same.
+const jitOff = "jit = off"
+
+func (c Capabilities) hasJIT() bool { return c.VersionNum >= 110000 }
+
+// RestoreJIT gives the current transaction the server's own setting back: for a
+// statement of the user, and to read the configuration. It has no effect on a
+// server without JIT.
+func RestoreJIT(ctx context.Context, tx *pggo.Tx) error {
+	_, err := tx.Exec(ctx, Tag("SELECT set_config(name, reset_val, true) FROM pg_settings WHERE name = 'jit'"))
+	return err
 }
 
 // applySessionSetup pins every physical connection. statement_timeout and
 // lock_timeout are mandatory: pgbot must never become the incident it was
 // invoked to diagnose.
-func applySessionSetup(ctx context.Context, c *pggo.Conn, caps Capabilities) error {
+func applySessionSetup(ctx context.Context, c *pggo.Conn, caps Capabilities, pins []sessionPin) error {
 	stmts := []string{"SET application_name = 'pgbot'"}
-	for _, p := range sessionPins {
+	for _, p := range pins {
 		stmts = append(stmts, "SET "+p.name+" = "+p.value)
 	}
 	for _, s := range stmts {
 		if _, err := c.Exec(ctx, s); err != nil {
 			return fmt.Errorf("session setup %q: %w", s, err)
 		}
+	}
+	if caps.hasJIT() {
+		_, _ = c.Exec(ctx, "SET "+jitOff) // only faster: never a reason to fail
 	}
 	// PG15+ only. Without it, stats views are cached for the transaction's
 	// lifetime and a double-sample inside one transaction would read identical
@@ -222,15 +316,34 @@ func applySessionSetup(ctx context.Context, c *pggo.Conn, caps Capabilities) err
 // the system identifier in one round trip (with a best-effort fallback for the
 // identifier, which needs elevated read access on some managed providers).
 func probe(ctx context.Context, cc *pggo.Config) (Capabilities, PoolerInfo, uint32, error) {
-	c, err := pggo.ConnectConfig(ctx, cc)
+	// PostgreSQL accepts any name with a dot as a startup parameter; only a pooler
+	// refuses one (PgBouncer by default, RDS Proxy) or drops it (ignore_startup_parameters).
+	// Either way the server connections behind this client are shared, and the
+	// session SETs in applySessionSetup would stay on them for the application
+	// to inherit: read-only sessions and a 15 s statement_timeout in the app.
+	c, shared, err := connectMarked(ctx, cc)
 	if err != nil {
 		return Capabilities{}, PoolerInfo{}, 0, fmt.Errorf("connect: %w", err)
 	}
 	defer c.Close()
 	probePID := c.PID()
+	if !shared {
+		var v string
+		if err := c.QueryRow(ctx, Tag("SELECT current_setting('"+sharedProbeParam+"') FROM "+OwnRow)).Scan(&v); err != nil || v != "on" {
+			shared = true // dropped on the way: a pooler that ignores it
+		}
+	}
 
-	// Detect the pooler first (named prepared statements, session persistence).
-	pooler := detectPooler(ctx, c, cc)
+	// Detect the pooler (named prepared statements, session persistence). Its
+	// probes SET application_name, so they run only on an unshared connection.
+	var pooler PoolerInfo
+	if shared {
+		pooler = PoolerInfo{Detected: true, SharedSessions: true, Hint: poolerHint(cc)}
+	} else {
+		pooler = detectPooler(ctx, c, cc)
+		// PgDog passes the parameter on, and an endpoint can be known by its name.
+		pooler.SharedSessions = pooler.Detected
+	}
 
 	var caps Capabilities
 	var mk providerMarkers
@@ -254,7 +367,7 @@ func probe(ctx context.Context, cc *pggo.Config) (Capabilities, PoolerInfo, uint
 		       -- counter pgbot reports. to_regprocedure does neither.
 		       to_regprocedure('aurora_version()') IS NOT NULL
 		         OR to_regprocedure('aurora_replica_status()') IS NOT NULL`
-	err = c.QueryRow(ctx, q).Scan(&caps.VersionNum, &caps.VersionText, &caps.Database,
+	err = c.QueryRow(ctx, Tag(q)).Scan(&caps.VersionNum, &caps.VersionText, &caps.Database,
 		&caps.StartedAt, &caps.HasStatStatements, &caps.HasHypopg, &caps.HasPgMonitor,
 		&mk.HasRDS, &mk.HasCloudSQL, &mk.HasAzure, &caps.InRecovery, &mk.IsAurora)
 	if err != nil {
@@ -267,7 +380,7 @@ func probe(ctx context.Context, cc *pggo.Config) (Capabilities, PoolerInfo, uint
 	// system_identifier makes the baseline fingerprint survive a restore/rename;
 	// it needs pg_monitor/superuser on some providers, so it's best-effort.
 	var sysID int64
-	if err := c.QueryRow(ctx, `SELECT system_identifier FROM pg_control_system()`).Scan(&sysID); err == nil {
+	if err := c.QueryRow(ctx, Tag(`SELECT system_identifier FROM pg_control_system(), `+OwnRow)).Scan(&sysID); err == nil {
 		caps.SystemIdentifier = fmt.Sprintf("%d", sysID)
 	}
 
@@ -276,7 +389,7 @@ func probe(ctx context.Context, cc *pggo.Config) (Capabilities, PoolerInfo, uint
 	// by qualified name — Supabase and friends install them in "extensions", off
 	// the read-only role's search_path (issue #10). Best-effort: on failure the
 	// map stays empty and callers fall back to bare names.
-	if rows, err := c.Query(ctx, `SELECT e.extname, n.nspname FROM pg_extension e JOIN pg_namespace n ON n.oid = e.extnamespace ORDER BY e.extname`); err == nil {
+	if rows, err := c.Query(ctx, Tag(`SELECT e.extname, n.nspname FROM pg_extension e JOIN pg_namespace n ON n.oid = e.extnamespace ORDER BY e.extname`)); err == nil {
 		type extRow struct {
 			Name   string
 			Schema string
@@ -300,6 +413,24 @@ func (t *Target) ReadOnlyTx(ctx context.Context, fn func(*pggo.Tx) error) error 
 	if err != nil {
 		return err
 	}
+	if t.Pooler.SharedSessions {
+		// No session pins behind a pooler: the same limits, for this transaction only.
+		for _, p := range t.pins {
+			if p.name == "default_transaction_read_only" {
+				continue // BEGIN READ ONLY already
+			}
+			if _, err := tx.Exec(ctx, "SET LOCAL "+p.name+" = "+p.value); err != nil {
+				_ = tx.Rollback(context.Background())
+				return fmt.Errorf("pin %s: %w", p.name, err)
+			}
+		}
+		if t.Caps.hasJIT() {
+			if _, err := tx.Exec(ctx, "SET LOCAL "+jitOff); err != nil {
+				_ = tx.Rollback(context.Background())
+				return fmt.Errorf("pin jit: %w", err)
+			}
+		}
+	}
 	if err := fn(tx); err != nil {
 		_ = tx.Rollback(context.Background())
 		return err
@@ -309,4 +440,47 @@ func (t *Target) ReadOnlyTx(ctx context.Context, fn func(*pggo.Tx) error) error 
 	// xact_rollback counter pgbot reports — on a quiet database, pgbot observing
 	// itself would manufacture a "high rollback ratio" finding.
 	return tx.Commit(ctx)
+}
+
+// sharedProbeParam is sent as a startup parameter by the probe: PostgreSQL
+// applies it, a pooler refuses or drops it (see probe). The name is pgbot's own,
+// because PgBouncer forwards settings that PostgreSQL reports, such as
+// default_transaction_read_only from PostgreSQL 14 on, and then looks like a server.
+const sharedProbeParam = "pgbot.direct"
+
+// connectMarked connects with the startup parameter only a pooler refuses. If that
+// fails and the same connection works without it, the parameter was the reason:
+// something between pgbot and PostgreSQL refused it, and shared is true.
+func connectMarked(ctx context.Context, cc *pggo.Config) (c *pggo.Conn, shared bool, err error) {
+	marked := cc.Copy()
+	marked.RuntimeParams[sharedProbeParam] = "on"
+	c, err = pggo.ConnectConfig(ctx, marked)
+	if err == nil || ctx.Err() != nil || !mayBeRefusedParam(err) {
+		return c, false, err
+	}
+	c, err = pggo.ConnectConfig(ctx, cc)
+	return c, err == nil, err
+}
+
+// mayBeRefusedParam reports whether a failed connection is worth a second try
+// without the parameter. Every pooler refuses in its own words and with its own
+// SQLSTATE, or just hangs up, so this lists what is certainly something else: the
+// failures PostgreSQL itself reports at login, and those before the startup message.
+// A wrong password in particular is not sent twice: it can lock the account.
+func mayBeRefusedParam(err error) bool {
+	var pg *pggo.PgError
+	if errors.As(err, &pg) {
+		if strings.Contains(pg.Message, "startup parameter") || strings.Contains(pg.Message, sharedProbeParam) {
+			return true
+		}
+		switch pg.Code {
+		case "28P01", // wrong password
+			"3D000",                   // no such database
+			"53300",                   // no free connection slot
+			"57P01", "57P02", "57P03": // shutting down, crashed, starting up
+			return false
+		}
+		return true
+	}
+	return errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) || errors.Is(err, syscall.ECONNRESET)
 }

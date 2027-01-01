@@ -17,7 +17,7 @@
   <a href="https://pkg.go.dev/github.com/pgrundev/pgbot"><img alt="Go Reference" src="https://pkg.go.dev/badge/github.com/pgrundev/pgbot.svg"></a>
   <a href="https://goreportcard.com/report/github.com/pgrundev/pgbot"><img alt="Go Report Card" src="https://goreportcard.com/badge/github.com/pgrundev/pgbot"></a>
   <a href="LICENSE"><img alt="License: Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-blue"></a>
-  <img alt="PostgreSQL 14–18" src="https://img.shields.io/badge/postgres-14%E2%80%9318-336791">
+  <img alt="PostgreSQL 14–19" src="https://img.shields.io/badge/postgres-14%E2%80%9319-336791">
 </p>
 
 <p align="center">
@@ -32,7 +32,7 @@
   <a href="docs/providers.md">Provider notes</a>
 </p>
 
-> **Status: beta.** The `--json` contract is versioned (currently `1.6.0`, JSON
+> **Status: beta.** The `--json` contract is versioned (currently `1.8.0`, JSON
 > Schema published in [`schema/`](schema/)) and breaking changes to it are
 > treated as breaking changes to the tool. The human-readable report is **not**
 > a stable interface — parse `--json`, not the terminal output.
@@ -102,6 +102,9 @@ pgbot inspect "postgres://pgbot_ro@host:5432/db"
 ```
 
 → [All install options](#install): Go, Docker, AUR, pnpm, Yarn, bun, Windows
+→ [Quickstart on a sample database](docs/quickstart.md): from the first report to a reviewed change, in ten minutes
+→ [What pgbot answers on its own](docs/on-its-own.md): every diagnosis, with no account, AI key or other service
+→ [Everything pgbot has](docs/reference.md): commands, MCP tools, findings, advice, incident rules, metrics
 
 <sub>Click any section below to expand it.</sub>
 
@@ -149,7 +152,7 @@ pinning and model/endpoint overrides: [the AI layer](#explain--optional-ai-layer
 connected · db.example.com · postgres 17.4 · read-only · 6h20m window
 
   cache hit  [████████████████████]  99.4%     ok
-  lock wait  [████████████░░░░░░░░]  61.0%     query 4f2a
+  lock wait  [████████████░░░░░░░░]  61.0%     query 4711
   rollbacks  [██░░░░░░░░░░░░░░░░░░]  12.0%     watch
   idle idx   [██████░░░░░░░░░░░░░░]  18.0 GiB  review
 
@@ -221,9 +224,9 @@ needs structured Postgres findings it can reason over.
 
 <a name="requirements"></a>
 <details>
-<summary><b>Requirements</b> — PostgreSQL 14–18, pg_monitor, Linux / macOS / Windows</summary>
+<summary><b>Requirements</b> — PostgreSQL 14–19, pg_monitor, Linux / macOS / Windows</summary>
 
-- PostgreSQL 14–18 (16–18 fully supported, 14–15 best-effort); collectors
+- PostgreSQL 14–19 (16–19 fully supported, 14–15 best-effort); collectors
   degrade rather than fail on older feature sets — see
   [Version support](#version-support).
 - A login role holding `pg_monitor` — see
@@ -563,6 +566,13 @@ Every command takes the connection the same way — an argument, `$DATABASE_URL`
 | `activity` | live sessions right now — PIDs, ages, waits, and what each is running |
 | `report` | the full inspection as one self-contained HTML page (`pgbot report > report.html`) |
 | `advise` | planner-validated missing-index suggestions (needs hypopg) |
+| `advise --kind index\|query\|vacuum\|plan\|all` | the wider advisors, with evidence, risk, SQL and rollback; `advise list` · `show` · `dismiss` · `reopen` keep track |
+| `analyze --stdin` | the same analyzers on an evidence document: no database, no local store |
+| `evaluate` | the judgement behind every command, for programs: evidence in, findings and verdicts out — see [docs/evaluate.md](docs/evaluate.md) |
+| `plan import` · `list` · `show` · `diff` | keep and compare captured query plans, constants removed (offline) |
+| `workbook` | one query's optimization in one file: baseline, variants, plans, evidence (offline) |
+| `verify request` · `verify result` | exchange files with an external runner that tests a change on copies (offline) |
+| `prompt <advice-id\|finding-id\|incident>` | a review brief in Markdown, written without AI |
 | `sql explain "<SELECT …>"` | one query's plan, read in plain English — plan-only EXPLAIN, never executed (`--ai` for a prose reading) |
 | `ask "…"` · `explain` | a plain-language AI reading of the same deterministic findings |
 | `explain-finding <id>` | the catalogue page for a finding, offline |
@@ -649,6 +659,29 @@ $ pgbot queries "$DATABASE_URL"
   4h11m  61.0%  812.4k 18.55 ms   SELECT * FROM orders WHERE user_id = $1 AND …
   22m3s  17.8%  1.3k   1.02 s     SELECT count(*) FROM events WHERE created_at …
   15m2s  12.0%  99.8k  9.04 ms    INSERT INTO audit_log (actor, action, …) VAL …
+```
+
+`pgbot queries --analyze` explains the five queries with the most time in four steps:
+what each costs, what it waits for, the largest step of its plan, and what to do.
+Every comment follows from a rule; no AI is involved and no query is executed. Waits
+come from the history of `pgbot monitor run`, or from a live sample of a few seconds,
+and too few samples are called that. A blocked query gets its root blocker named
+instead of an index. `--json` and the MCP tool `analyze_queries` give the same result.
+
+```
+$ pgbot queries --analyze "$DATABASE_URL"
+The top 5 queries take 83% of all execution time.
+
+1. SELECT id, status FROM orders WHERE customer_id = $1
+  load   61.0% of the time · 812.4k calls · 29 ms mean
+         Both the time per call and the number of calls matter.
+  waits  No reported wait 75% · IO 25% (DataFileRead) · 165 samples, live
+         It mostly runs without a reported wait: neither locks nor the disk hold it up.
+  plan   Seq Scan on public.orders · 86% of the estimated cost · table 36.1 MiB, 300.0K rows ·
+         reads 300.0K · returns 14
+         It reads the whole table, 300.0K rows, to keep 14.
+  fix    Index on public.orders (customer_id): the planner would use it, estimated cost 99% lower.
+         CREATE INDEX CONCURRENTLY orders_customer_id_idx ON public.orders (customer_id);
 ```
 
 **`pgbot vacuum`** — autovacuum health per table: dead tuples, dead-tuple ratio,
@@ -740,6 +773,9 @@ are case-insensitive).
   placeholders need no values; older servers plan queries with literal values.
 - Only a **single plain SELECT** is accepted — no writes, no `WITH`, no multiple
   statements (exit 64 otherwise). pgbot never uses the executing form of EXPLAIN.
+- A query that calls one of your own functions with constant arguments is refused:
+  [planning alone would run it](SECURITY.md#planning-can-run-functions). On PostgreSQL 16+
+  you can write `$1` in place of the constant.
 - `--json` prints the raw `EXPLAIN (FORMAT JSON)` output; it cannot be combined
   with `--ai` (exit 64).
 - `--ai` appends a model's prose reading of the same rendered plan, behind the
@@ -776,10 +812,20 @@ index advisor · app · postgres 17 · hypopg validation — nothing was built
 Nothing is ever built — the hypothetical indexes live in backend memory and are
 discarded. Everything runs in a READ ONLY transaction; pgbot only *plans* your
 query (`EXPLAIN (GENERIC_PLAN)`), it never executes it and never uses the
-executing form of EXPLAIN. Requires **hypopg**, **pg_stat_statements**, and
+executing form of EXPLAIN. A query for which
+[planning alone would run one of your functions](SECURITY.md#planning-can-run-functions)
+is left out and named in `not_planned`. Requires **hypopg**, **pg_stat_statements**, and
 **PostgreSQL 16+**; when any is missing it prints exactly what to enable and does
 nothing else. `--json` gives structured recommendations for agents (also exposed
 as the MCP `suggest_indexes` tool).
+
+Planning a query needs `SELECT` on its tables, which a role with only
+`pg_monitor` does not have. `advise` then says how many queries it could not
+check, their share of SELECT time and why (`not_planned` in `--json`); it never
+reads that silence as good news. Granting `SELECT` also lets the role read those
+rows, so decide it table by table. Without a grant, `pgbot advise --kind index`
+proposes indexes from workload statistics, labelled `workload_evidence`; have one
+tested on a separate copy before you build it.
 
 > **Local Docker gotcha:** with a database in Docker Desktop, connect via
 > `127.0.0.1`, not `localhost`. `localhost` resolves to IPv6 (`::1`) first, which
@@ -789,6 +835,74 @@ as the MCP `suggest_indexes` tool).
 The baseline store lives at `$XDG_STATE_HOME/pgbot/baselines.db` (7 days at full
 resolution, hourly rollups to 90 days, 100 MB cap). It's yours — inspect and
 delete it with `pgbot baselines`.
+
+</details>
+
+<a name="advise-kind"></a>
+<details>
+<summary><b><code>advise --kind</code></b> — index, query, vacuum and plan advice, with the evidence</summary>
+
+```
+$ pgbot advise --kind all "$DATABASE_URL"
+● Index on public.orders (customer_id, created_at DESC): the planner would use it, estimated cost
+  100% lower
+  adv_8e965ae7d12cf4ce · index.missing · checked by the planner, not measured · confidence 60% · new
+    planner cost: 2662.33 cost units → 12.5 cost units (estimate)
+    index size: 23.2 MiB (estimate)
+  sql       CREATE INDEX CONCURRENTLY orders_customer_id_created_at_idx ON public.orders (customer_id, created_at DESC);
+  risk      every insert and every non-HOT update must also maintain it, beside the 3 index(es) …
+  undo      DROP INDEX CONCURRENTLY IF EXISTS public.orders_customer_id_created_at_idx;
+```
+
+- **index**: missing, duplicate, overlapping, invalid and little-used indexes, and
+  foreign keys without one. With hypopg the planner checks a proposal
+  (`planner_validated`). Without it the proposal rests on statistics
+  (`workload_evidence`) and says so. An index behind a constraint is never proposed
+  for removal, and none is called unused before 7 days of counters.
+- **query**: compares the recent period (`--since`, 15 minutes by default) with the
+  one before it, from the [`monitor run`](docs/monitor-run.md) history or else from
+  stored inspect runs, and says which. It separates slower calls from more calls,
+  rows, I/O, spills and lock waits, links the plans captured on both sides, and
+  names the reason when a comparison is weak.
+- **vacuum**: applies PostgreSQL's own trigger rules, with per-table settings and
+  the PostgreSQL 18 cap, and names what holds cleanup back. Dead rows are an
+  estimate, not a measure of bloat.
+- **plan**: reads the plans you imported with `pgbot plan import`.
+
+Everything that could not be checked is listed with the missing privilege or
+extension. Recommendations keep one id across runs: `pgbot advise list`,
+`show <id>`, `dismiss <id> --reason "…"`, `reopen <id>`. `--no-store` runs without
+any history. pgbot never runs the SQL it prints.
+
+</details>
+
+<a name="plans-and-workbooks"></a>
+<details>
+<summary><b><code>plan</code>, <code>workbook</code>, <code>verify</code>, <code>prompt</code></b> — from a slow query to a reviewed change</summary>
+
+```sh
+pgbot plan import before.json --query-id 4711   # EXPLAIN (FORMAT JSON) output or an auto_explain record
+pgbot plan diff plan_e2ea… plan_b98d…            # structure changed, only the time changed, or not enough evidence
+
+pgbot workbook create orders.json --title "Order lookup" --query-id 4711
+pgbot workbook add-variant orders.json baseline --median-ms 34 --stddev-ms 2 --runs 20
+pgbot workbook add-variant orders.json index --median-ms 3 --stddev-ms 0.3 --runs 20 \
+  --correctness equivalent --correctness-basis "same rows on 1000 samples"
+pgbot workbook compare orders.json
+
+pgbot prompt adv_8e96…                           # evidence, gaps, acceptance tests, rollback; no AI involved
+pgbot verify request adv_8e96… --target-alias shop --reviewed-by dana --out request.json
+pgbot verify result result.json --request request.json
+```
+
+Constants, parameter values and comments are removed from a plan before it is
+stored. A workbook variant that returns other rows never wins, however fast, and one
+nobody checked is not a winner. Neither is one whose lead is within the variation of
+its runs: without `--stddev-ms` on both sides, or with fewer than 5 runs, the answer
+is "not decided". `verify` moves files only: a separate runner tests the
+change on copies, and pgbot refuses a result that was edited, is incomplete or
+answers another request. Its exit code is 0 for pass, 2 for fail, 1 for anything
+undecided and 3 for a refused file. None of these commands connects to a database.
 
 </details>
 
@@ -827,7 +941,7 @@ study (the same engine as `pgbot waits`) and classifies the result through a
 deterministic, first-match cause table: **transaction lock contention** (only
 with a sustained, named blocker), **storage/WAL wait** (IO alone never claims
 a missing index), **client/application wait** (explicitly not a PostgreSQL
-problem), **saturated with active work**, **not significant** (waits on
+problem), **busy without a reported wait** (usually computing, but the CPU is not measured), **not significant** (waits on
 near-zero activity are noise), or **insufficient evidence** — refusing to
 conclude beats a confident guess. When the local store holds wait history, a
 labeled ratio corroborates: *"Lock waits 8× vs the previous 24h."* Shares are
@@ -871,7 +985,8 @@ at 1 Hz for a bounded window — no extension, no eBPF, no daemon, plain
 `pg_monitor`. Reports average active sessions, DB time by wait class, top wait
 events, waiting sessions, and **blockers with evidence**: a holder is named
 only when seen across several lock snapshots (one glimpse is listed as
-transient, never blamed). Every share is labeled *sampled* — the only exact
+transient, never blamed). Active time without a wait event is shown as "No reported wait"; the CPU
+is not measured (in `--json` its type is still `CPU`). Every share is labeled *sampled* — the only exact
 numbers are ages read from the server — and lock contention is explicitly
 called out as *not* evidence of a missing index. Aggregated wait counts fold
 into the local baseline store (`--no-store` skips), so `diff` and `why` gain
@@ -904,6 +1019,9 @@ needs a single extra grant, printed exactly when it's missing:
 ```sql
 GRANT EXECUTE ON FUNCTION pg_read_binary_file(text, bigint, bigint, boolean) TO pgbot_ro;
 ```
+
+Before PostgreSQL 17, `pg_monitor` may not call `pg_current_logfile()` either;
+pgbot then prints all the grants it needs.
 
 (`pgbot init` includes it commented out; `pgbot init --logs` emits it active.)
 
@@ -1035,7 +1153,16 @@ on stdio, so an AI agent can call pgbot as a read-only tool. It exposes
 
 - `inspect` — full findings as JSON
 - `unused_indexes`, `top_queries`, `vacuum_health` — the CLI's focused views
+- `analyze_queries` — the five queries with the most time: load, waits, plan and fix
 - `suggest_indexes` — planner-validated index recommendations (hypopg)
+- `advise` — the index, query, vacuum and plan advisors, and what they could not check
+- `list_advice`, `review_brief` — stored recommendations with their state, and a brief for one,
+  or for a finding or an incident
+- `list_plans`, `show_plan`, `diff_plans`, `workbook` — plans and optimization evidence
+  from the local store. They take ids only, never a file path
+- `incidents`, `history`, `fix_outcome` — what `pgbot monitor run` recorded on this machine:
+  problems and their causes, load over a time range, and whether a fix helped. No connection
+- `evaluate` — judge evidence you already have, by the same rules
 - `index_code_correlation` — grades each unused/redundant/invalid index
   (`catalog_proven` / `needs_code_check` / `inconclusive`) and, for the actionable
   ones, the exact identifiers to grep (all case conventions) with the instruction
@@ -1242,7 +1369,9 @@ pgbot inspect "$DATABASE_URL" --fail-on=critical --format=sarif > pgbot.sarif
 `--format=sarif` produces [SARIF 2.1.0](https://sarifweb.azurewebsites.net/);
 upload it with `github/codeql-action/upload-sarif` and every finding lands in your
 repo's **Security** tab, linked to its catalogue page. `--format=junit` feeds
-Jenkins/GitLab test panes. Suppressed findings stay visible (a SARIF suppression /
+Jenkins/GitLab test panes. GitHub wants every alert to point to a file: that is
+`.pgbot.toml` at the root of the repository, or the one you name with
+`--sarif-file db/schema.sql`. Keep it the same, since another file makes another alert. Suppressed findings stay visible (a SARIF suppression /
 a JUnit `skipped`) and never affect the exit code.
 
 </details>
@@ -1377,22 +1506,80 @@ including the per-finding object-identity table — in
 <details>
 <summary><b>The <code>--json</code> contract</b> — versioned, PII-free, JSON Schema in <code>schema/</code></summary>
 
-> **Status: beta.** The `--json` contract is versioned (currently `1.6.0`, JSON
+> **Status: beta.** The `--json` contract is versioned (currently `1.8.0`, JSON
 > Schema published in [`schema/`](schema/)) and breaking changes to it are
 > treated as breaking changes to the tool. The human-readable report is **not**
 > a stable interface — parse `--json`, not the terminal output.
 
 `--json` (and `--format=json`) is the interface to build on — a versioned,
-PII-free document (`schema_version`, currently `1.6.0`) whose machine-checkable
+PII-free document (`schema_version`, currently `1.8.0`) whose machine-checkable
 JSON Schema is published in [`schema/`](schema/). Every section carries an
 `exactness` label — `sampled`, `cumulative`, `scraped`, or `unavailable` — so a
 consumer never mistakes a cumulative total for a live rate.
 
+`health_score` is the grade every surface shows. `score` is 100 minus 10 for each open
+critical finding, 3 for a warning and 1 for a note, never below 0. A warning with a
+confidence under 0.5 ("possible") costs 1, and suppressed findings cost nothing. The
+points are the same in `categories`, each with the ids of the findings that cost them:
+
+| Category | Weight | What is wrong there |
+|---|---|---|
+| `performance` | 0.30 | statements are slower than they need to be, or wait |
+| `reliability` | 0.25 | data can get lost, or the database or a copy can stop |
+| `capacity` | 0.20 | something with a limit is running out: connections, ids, sequences, memory, disk |
+| `security` | 0.15 | somebody can reach what they should not |
+| `indexing` | 0.10 | indexes are missing, broken or of no use |
+
+Every finding belongs to exactly one ([reference](docs/reference.md#findings)). The weight says how
+much of `coverage` the category is; a finding costs the same everywhere. `other_findings` holds
+only ids that this version does not know, from a document of another version.
+
+`state` is `healthy` from 90, `good` from 75, `needs_attention` from 50, else `critical`.
+An open critical finding makes it `critical` whatever the number is. What was not visible
+is in `gaps`, and its category has `score: null`: that is not healthy, it is not known.
+With gaps the state is at most `good`; with less than 60% of `coverage` it is `unknown`
+unless there is a problem; and when neither the counters nor the sessions could be read
+there is no score. The same evidence always gives the same score.
+
+A finding's `fix` is its SQL, only where the catalog says exactly which statement it is
+(today `fk_unindexed` and `index_invalid`): `sql` with one statement per line, `risk`
+(`low` or `medium`) and `notes` to read first. PGBot never runs it. Without `fix`, the
+`remediation` says in words what to do.
+
+`outlook` says where the trends of earlier runs lead: the days until a sequence runs out,
+the database size in 30 and 90 days, connections that only rise, and the used share of
+the transaction-id limits. A part without enough history is absent.
+
 Versioning policy: additive fields bump the minor version and are not breaking —
-a `1.5.0` consumer parses `1.6.0` output unchanged; breaking changes to the
-contract are treated as breaking changes to the tool. `pgbot advise --json` has
+a `1.7.0` consumer parses `1.8.0` output unchanged; breaking changes to the
+contract are treated as breaking changes to the tool. Ignore fields you do not know:
+each schema file describes exactly its own version, so a strict validator needs the
+one named in the document. `pgbot advise --json` has
 its own schema
-([`schema/pgbot-advise-1.0.0.json`](schema/pgbot-advise-1.0.0.json)).
+([`schema/pgbot-advise-1.1.0.json`](schema/pgbot-advise-1.1.0.json)).
+
+The other documents have their own versions. A newer minor version is read; another
+major version is refused.
+
+| Document | Schema |
+|---|---|
+| standard input of `analyze --stdin` | [`pgbot-analyze-input-1.1.0.json`](schema/pgbot-analyze-input-1.1.0.json) |
+| output of `analyze` and `advise --kind … --json` | [`pgbot-analysis-1.1.0.json`](schema/pgbot-analysis-1.1.0.json) |
+| sanitized plan | [`pgbot-plan-1.0.0.json`](schema/pgbot-plan-1.0.0.json) |
+| workbook | [`pgbot-workbook-1.0.0.json`](schema/pgbot-workbook-1.0.0.json) |
+| verify request and result | [`request`](schema/pgbot-verify-request-1.0.0.json) · [`result`](schema/pgbot-verify-result-1.0.0.json) |
+
+`analyze` runs the code behind `inspect`, `advise --kind` and MCP, so a program that
+already holds a snapshot gets the same answer without a connection:
+
+```sh
+pgbot inspect --json --no-store "$DATABASE_URL" |
+  jq '{analyze_schema_version: "1.0.0", snapshot: .}' | pgbot analyze --stdin
+```
+
+It cannot ask the planner, and it reads no `.pgbot.toml`: a finding that is
+suppressed as a whole in the snapshot stays suppressed, thresholds and rules for single
+objects do not apply. `history` in the input holds earlier measurements for the outlook. A document it cannot read ends with exit code 64.
 
 </details>
 
@@ -1441,6 +1628,7 @@ Collectors degrade rather than fail when a capability is absent:
 | `pg_stat_wal` (WAL rates) | PG 14 | section marked unavailable |
 | `pg_stat_io` (buffers written) | PG 16 | `pg_stat_bgwriter` |
 | `pg_stat_checkpointer` | PG 17 | `pg_stat_bgwriter` |
+| `pg_stat_lock` (lock waits since the last reset, `locks.totals`) | PG 19 | marked unavailable |
 | `stats_fetch_consistency` | PG 15 | separate per-sample transactions |
 | `pg_stat_statements` | extension | queries section unavailable + install hint |
 
@@ -1448,7 +1636,7 @@ Collectors degrade rather than fail when a capability is absent:
 
 | Tier | Versions | In CI |
 |---|---|---|
-| **Supported** | PostgreSQL 16, 17, 18 | every PR + push |
+| **Supported** | PostgreSQL 16, 17, 18, 19 | every PR + push |
 | **Best-effort** | PostgreSQL 14, 15 | every PR + push |
 | Unsupported | PostgreSQL 13 and older | — (13 is [end-of-life](https://www.postgresql.org/support/versioning/)) |
 

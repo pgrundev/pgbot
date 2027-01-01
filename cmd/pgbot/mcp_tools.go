@@ -59,6 +59,7 @@ func explainPlanTool(ctx context.Context, args json.RawMessage) (string, error) 
 		"note":      "plain EXPLAIN — the query was planned, NOT executed. Costs and row counts are the planner's ESTIMATES, not measurements; state them as such.",
 	}
 	if root, perr := plan.Parse(planJSON); perr == nil {
+		_ = plan.FillTableRows(ctx, target, root) // best-effort, as in `pgbot sql explain`
 		var obs []map[string]string
 		for _, o := range plan.Observe(root) {
 			obs = append(obs, map[string]string{"level": o.Level, "text": o.Text})
@@ -137,7 +138,7 @@ func schemaOfTool(ctx context.Context, args json.RawMessage) (string, error) {
 		return nil
 	})
 	if err != nil {
-		return "", fmt.Errorf("schema_of %s: %s", a.Table, conn.RedactConnString(err.Error()))
+		return "", fmt.Errorf("schema_of %s: %s", a.Table, conn.ScrubErrorText(conn.RedactConnString(err.Error())))
 	}
 	return marshal(out)
 }

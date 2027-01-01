@@ -102,6 +102,5 @@ expires = "2027-01-01"
 - [connection_saturation](connection_saturation.md) — the opposite failure mode:
   usage pressing *against* `max_connections`. The healthy middle is a modest ceiling
   fronted by a pooler.
-- [work_mem_overcommit](work_mem_overcommit.md) — a high `max_connections` multiplies
-  the worst-case `work_mem` the server must be ready to allocate; the two findings
-  share the same memory-budget arithmetic.
+- [work_mem_overcommit](work_mem_overcommit.md) — whether the sessions that really are
+  active at the same time can fit their sorts and hashes into the server's memory.

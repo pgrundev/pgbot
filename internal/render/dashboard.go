@@ -2,9 +2,11 @@ package render
 
 import (
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 
+	"github.com/pgrundev/pgbot/internal/health"
 	"github.com/pgrundev/pgbot/internal/model"
 )
 
@@ -45,21 +47,7 @@ func renderGrouped(b *strings.Builder, st styler, c *model.Context, width int) {
 		renderChecked(b, st, buildChecked(c), width)
 	}
 
-	score := computeHealthScore(c)
-	paintScore := st.good
-	switch {
-	case score < 70:
-		paintScore = st.crit
-	case score < 90:
-		paintScore = st.warn
-	}
-	// Under --profile=schema the score grades only the schema; label it so, and it
-	// never reads as an overall "database health" verdict.
-	scoreLabel := "Database health:"
-	if c.Profile == "schema" {
-		scoreLabel = "Schema check:"
-	}
-	fmt.Fprintf(b, "%s %s\n\n", st.dim(scoreLabel), paintScore(fmt.Sprintf("%d/100", score)))
+	renderScore(b, st, c)
 
 	var crit, warn, note []model.Finding
 	hidden := 0      // suppressed non-criticals: counted in the footer, not listed
@@ -100,10 +88,15 @@ func renderGrouped(b *strings.Builder, st styler, c *model.Context, width int) {
 		}
 		fmt.Fprintln(b, paint(header))
 		for _, f := range fs {
-			lines := wrapText(f.Title, width-4)
+			lines := wrapText(headline(&f), width-4)
 			fmt.Fprintf(b, "%s %s\n", paint("●"), lines[0])
 			for _, l := range lines[1:] {
 				fmt.Fprintf(b, "  %s\n", l)
+			}
+			if names := objectNames(&f); names != "" {
+				for _, l := range wrapText(names, width-4) {
+					fmt.Fprintf(b, "  %s\n", l)
+				}
 			}
 			if f.Suppressed { // a rendered-but-suppressed critical
 				fmt.Fprintf(b, "  %s\n", st.dim("suppressed by config: "+suppReason(f)))
@@ -117,6 +110,7 @@ func renderGrouped(b *strings.Builder, st styler, c *model.Context, width int) {
 	emit("CRITICAL", st.crit, crit)
 	emit("WARNING", st.warn, warn)
 	emit("NOTE", st.info, note)
+	renderAdvice(b, st, c, width)
 
 	if hidden > 0 {
 		fmt.Fprintln(b, st.dim(fmt.Sprintf("%d finding(s) suppressed by config (see --full)", hidden)))
@@ -172,8 +166,6 @@ func safetyText(f *model.Finding) string {
 	return strings.Join(parts, " ")
 }
 
-// computeHealthScore is a coarse 0–100 grade: full marks minus a penalty per
-// finding by severity. It's an at-a-glance indicator, not a precise metric.
 // suppReason renders an ignore rule's reason, or a stand-in when none was given.
 func suppReason(f model.Finding) string {
 	if f.SuppressionReason != "" {
@@ -182,30 +174,28 @@ func suppReason(f model.Finding) string {
 	return "no reason given"
 }
 
-// HealthScore exposes the dashboard's 0–100 grade to sibling renderers (the
-// HTML report), so every surface shows the same number.
-func HealthScore(c *model.Context) int { return computeHealthScore(c) }
-
-func computeHealthScore(c *model.Context) int {
-	penalty := 0
-	for _, f := range c.Findings {
-		if f.Suppressed {
-			continue // a muted finding shouldn't drag the grade (B2-2)
-		}
-		switch f.Severity {
-		case model.SeverityCritical:
-			penalty += 10
-		case model.SeverityWarn:
-			penalty += 3
-		default:
-			penalty += 1
-		}
+// renderScore prints the grade: the number, what it means, and what it does not
+// cover. Under --profile=schema it grades only the schema, so it has no state.
+func renderScore(b *strings.Builder, st styler, c *model.Context) {
+	h := health.Of(c)
+	if c.Profile == "schema" {
+		fmt.Fprintf(b, "%s %s\n\n", st.dim("Schema check:"), health.Text(h))
+		return
 	}
-	s := 100 - penalty
-	if s < 0 {
-		s = 0
+	paint := st.dim
+	switch h.State {
+	case model.HealthHealthy:
+		paint = st.good
+	case model.HealthGood, model.HealthNeedsAttention:
+		paint = st.warn
+	case model.HealthCritical:
+		paint = st.crit
 	}
-	return s
+	fmt.Fprintf(b, "%s %s", st.dim("Database health:"), paint(health.Text(h)+" · "+health.StateText(h.State)))
+	if h.Completeness != model.HealthComplete {
+		fmt.Fprint(b, st.dim(fmt.Sprintf(" · %.0f%% observed", h.Coverage*100)))
+	}
+	fmt.Fprint(b, "\n\n")
 }
 
 // pgLower renders "postgres 16.3" for the header.
@@ -214,4 +204,42 @@ func pgLower(num int) string {
 		return "postgres"
 	}
 	return fmt.Sprintf("postgres %d.%d", num/10000, num%100)
+}
+
+// renderAdvice prints the recommendations no finding already tells, then the
+// areas this run could not see. Both are absent on a healthy, fully visible
+// database.
+func renderAdvice(b *strings.Builder, st styler, c *model.Context, width int) {
+	if len(c.Advice) > 0 {
+		fmt.Fprintln(b, st.info("ADVICE"))
+		for _, a := range c.Advice {
+			where := a.Object
+			if a.QueryID != "" && a.Advisor == "query" {
+				where = "query " + a.QueryID
+			}
+			title := a.Title
+			if where != "" && !strings.Contains(title, where) && a.Advisor != "index" {
+				title += " (" + where + ")"
+			}
+			for i, l := range wrapText(title, width-4) {
+				fmt.Fprintf(b, "%s %s\n", map[bool]string{true: st.info("●"), false: " "}[i == 0], l)
+			}
+		}
+		if q := c.QueryComparison; q != nil && slices.ContainsFunc(c.Advice, func(a model.AdviceRef) bool { return a.Advisor == "query" }) {
+			for _, l := range wrapText(comparisonLine(q.Source, q.Baseline, q.Current), width-4) {
+				fmt.Fprintf(b, "  %s\n", st.dim(l))
+			}
+		}
+		fmt.Fprintf(b, "%s\n\n", st.dim("  evidence, risk and SQL: pgbot advise --kind all"))
+	}
+	if len(c.NotChecked) > 0 {
+		fmt.Fprintln(b, st.dim("NOT CHECKED"))
+		for _, u := range c.NotChecked {
+			for i, l := range wrapText(u.Area+": "+u.Missing, width-4) {
+				fmt.Fprintf(b, "%s %s\n", map[bool]string{true: st.dim("○"), false: " "}[i == 0], st.dim(l))
+			}
+			fmt.Fprintf(b, "  %s\n", st.dim("→ "+u.Next))
+		}
+		fmt.Fprintln(b)
+	}
 }

@@ -43,6 +43,8 @@ type narrowIdentityRow struct {
 type sequencesSample struct {
 	Seqs   []sequenceRow
 	Narrow []narrowIdentityRow
+	// NarrowRead: the best-effort query for them worked.
+	NarrowRead bool
 }
 
 func (sequencesCollector) Name() string { return "sequences" }
@@ -56,8 +58,8 @@ func (sequencesCollector) Sample(ctx context.Context, t *conn.Target, _ conn.Cap
 	if err != nil {
 		return nil, err
 	}
-	narrow, _ := queryMany[narrowIdentityRow](ctx, t, sqlNarrowIdentity) // best-effort
-	return sequencesSample{Seqs: seqs, Narrow: narrow}, nil
+	narrow, err := queryMany[narrowIdentityRow](ctx, t, sqlNarrowIdentity) // best-effort
+	return sequencesSample{Seqs: seqs, Narrow: narrow, NarrowRead: err == nil}, nil
 }
 
 func (sequencesCollector) Assemble(c *model.Context, _ conn.Capabilities, s sampled, _ time.Duration, _ Options) {
@@ -66,7 +68,7 @@ func (sequencesCollector) Assemble(c *model.Context, _ conn.Capabilities, s samp
 		c.Sequences = &model.Sequences{Section: unavail(s.Err, "sequence usage unavailable")}
 		return
 	}
-	seq := &model.Sequences{Section: model.Section{Exactness: model.ExactnessScraped}}
+	seq := &model.Sequences{Section: model.Section{Exactness: model.ExactnessScraped}, NarrowIdentityRead: ss.NarrowRead}
 	for _, r := range ss.Seqs {
 		seq.Items = append(seq.Items, model.SequenceUsage{
 			Schema: r.Schema, Name: r.Name, LastValue: r.LastValue, Ceiling: r.Ceiling,

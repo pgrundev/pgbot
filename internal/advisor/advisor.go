@@ -1,6 +1,6 @@
 // Package advisor is pgbot's evidential index advisor (B1). It NEVER guesses:
 // candidate indexes are generated deterministically in Go by reading the
-// planner's own Seq Scan filters, then each candidate is VALIDATED against
+// planner's own scan filters, join conditions and sort keys, then each candidate is VALIDATED against
 // PostgreSQL — created HYPOTHETICALLY with hypopg (nothing is built on disk),
 // re-planned, and surfaced only if the planner actually switches to it and the
 // estimated cost drops. "The advisor proposes; PostgreSQL's planner validates."
@@ -19,27 +19,48 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+
+	"github.com/pgrundev/pgbot/internal/conn"
 )
 
 // Candidate is a proposed index: a table and an ordered column list.
 type Candidate struct {
 	Schema  string
 	Table   string
-	Columns []string // equality columns first, then range columns
+	Columns []string // equality columns first, then sort or range columns
+	// Order is the sort direction of each column ("DESC", "ASC NULLS FIRST", ...),
+	// aligned with Columns; "" or missing means the default. Only columns taken
+	// from a sort key carry one.
+	Order []string
+}
+
+func (c Candidate) order(i int) string {
+	if i < len(c.Order) {
+		return c.Order[i]
+	}
+	return ""
 }
 
 // DDL renders the CREATE INDEX statement (schema-qualified, quoted identifiers).
 func (c Candidate) DDL() string {
 	cols := make([]string, len(c.Columns))
 	for i, col := range c.Columns {
-		cols[i] = quoteIdent(col)
+		cols[i] = conn.QuoteIdent(col)
+		if o := c.order(i); o != "" {
+			cols[i] += " " + o
+		}
 	}
-	return fmt.Sprintf("CREATE INDEX ON %s.%s (%s)", quoteIdent(c.Schema), quoteIdent(c.Table), strings.Join(cols, ", "))
+	return fmt.Sprintf("CREATE INDEX ON %s.%s (%s)", conn.QuoteIdent(c.Schema), conn.QuoteIdent(c.Table), strings.Join(cols, ", "))
 }
 
 // key uniquely identifies a candidate for dedup.
 func (c Candidate) key() string {
-	return c.Schema + "." + c.Table + "(" + strings.Join(c.Columns, ",") + ")"
+	var b strings.Builder
+	fmt.Fprintf(&b, "%s.%s(", c.Schema, c.Table)
+	for i, col := range c.Columns {
+		fmt.Fprintf(&b, "%q%s,", col, c.order(i))
+	}
+	return b.String() + ")"
 }
 
 // Recommendation is a candidate the planner confirmed it would use.
@@ -80,6 +101,12 @@ type planNode struct {
 	Schema       string     `json:"Schema"`
 	Alias        string     `json:"Alias"`
 	Filter       string     `json:"Filter"`
+	IndexCond    string     `json:"Index Cond"`
+	RecheckCond  string     `json:"Recheck Cond"`
+	HashCond     string     `json:"Hash Cond"`
+	MergeCond    string     `json:"Merge Cond"`
+	JoinFilter   string     `json:"Join Filter"`
+	SortKey      []string   `json:"Sort Key"`
 	IndexName    string     `json:"Index Name"`
 	TotalCost    float64    `json:"Total Cost"`
 	Plans        []planNode `json:"Plans"`
@@ -116,72 +143,214 @@ func walk(n planNode, fn func(planNode)) {
 // systemSchemas are never index-advised.
 var systemSchemas = map[string]bool{"pg_catalog": true, "information_schema": true, "pg_toast": true}
 
-var (
-	reEqCol    = regexp.MustCompile(`([A-Za-z_][A-Za-z0-9_]*)\s*=\s*\$\d+`)
-	reRangeCol = regexp.MustCompile(`([A-Za-z_][A-Za-z0-9_]*)\s*(?:<|>|<=|>=)\s*\$\d+`)
+// A column as the planner prints it: optionally qualified, optionally quoted,
+// optionally wrapped in the no-op varchar→text cast. Any other expression around
+// a column does not match, so it never becomes a candidate.
+const (
+	reIdent  = `(?:"(?:[^"]|"")+"|[A-Za-z_\x80-\x{10FFFF}][A-Za-z0-9_$\x80-\x{10FFFF}]*)`
+	reColumn = `(?:(` + reIdent + `)\.)?(` + reIdent + `)`
+	reCol    = `(?:` + reColumn + `|\(` + reColumn + `\)::text)`
+	reParam  = `\(?\$\d+`
 )
 
-// candidatesFromPlan extracts index candidates from every Seq Scan whose filter
-// references parameter placeholders. Equality columns lead (they belong at the
-// front of a composite index), then range columns. Extraction is heuristic on
-// purpose — hypopg validation is the safety net, so a useless candidate simply
-// never gets recommended. Bad/complex filters yield nothing rather than junk DDL.
+var (
+	reEqCol    = regexp.MustCompile(`(?:^|[( ])` + reCol + `\s*=\s*(?:ANY\s*)?\(?` + reParam)
+	reRangeCol = regexp.MustCompile(`(?:^|[( ])` + reCol + `\s*(?:<=|>=|<|>)\s*` + reParam)
+	reJoinEq   = regexp.MustCompile(`\(` + reCol + ` = ` + reCol + `\)`)
+	reSortKey  = regexp.MustCompile(`^` + reCol + `(?: (DESC|ASC))?(?: (NULLS (?:FIRST|LAST)))?$`)
+)
+
+// colRef picks the qualifier and name out of one reCol match.
+func colRef(m []string) (qual, name string) {
+	if m[1] == "" { // the ::text form
+		return unquoteIdent(m[2]), unquoteIdent(m[3])
+	}
+	return unquoteIdent(m[0]), unquoteIdent(m[1])
+}
+
+func unquoteIdent(s string) string {
+	if len(s) >= 2 && s[0] == '"' {
+		return strings.ReplaceAll(s[1:len(s)-1], `""`, `"`)
+	}
+	return s
+}
+
+// candidatesFromPlan extracts index candidates from every table scan that reads
+// rows it then throws away, plus the join columns of sequentially scanned
+// tables. A scan already using an index counts too: a query with ORDER BY … LIMIT
+// often walks an index on the sort column and filters row by row, which is the
+// same missing index as a Seq Scan with a filter. (pg_stat_statements turns
+// LIMIT 20 into LIMIT $n and a generic plan then assumes a tenth of the rows, so
+// this shape is common here even where the real execution scans the table.)
+//
+// Extraction is heuristic on purpose — hypopg validation is the safety net, so a
+// useless candidate never gets recommended. Complex filters yield nothing rather
+// than junk DDL.
 func candidatesFromPlan(root planNode) []Candidate {
 	var out []Candidate
 	seen := map[string]bool{}
-	walk(root, func(n planNode) {
-		if n.NodeType != "Seq Scan" || n.RelationName == "" || n.Filter == "" {
-			return
-		}
+	add := func(n planNode, cols []string) {
 		// PostgreSQL emits Schema only for a VERBOSE plan. Without it there is
 		// no safe way to distinguish same-named relations resolved by search_path.
-		schema := n.Schema
-		if schema == "" {
+		if n.RelationName == "" || n.Schema == "" || systemSchemas[n.Schema] || len(cols) == 0 {
 			return
 		}
-		if systemSchemas[schema] {
-			return
-		}
-		cols := filterColumns(n.Filter)
-		if len(cols) == 0 {
-			return
-		}
-		c := Candidate{Schema: schema, Table: n.RelationName, Columns: cols}
+		c := Candidate{Schema: n.Schema, Table: n.RelationName, Columns: cols}
 		if !seen[c.key()] {
 			seen[c.key()] = true
 			out = append(out, c)
 		}
+	}
+	walk(root, func(n planNode) {
+		if n.Filter == "" {
+			return
+		}
+		switch n.NodeType {
+		case "Seq Scan", "Index Scan", "Index Only Scan", "Bitmap Heap Scan":
+			// The index condition is already selective; keep its columns in front.
+			add(n, filterColumns(n.IndexCond+" "+n.RecheckCond+" "+n.Filter))
+		}
+	})
+	// Join columns of a table read in full.
+	walk(root, func(j planNode) {
+		cond := j.HashCond + j.MergeCond + j.JoinFilter
+		if cond == "" {
+			return
+		}
+		walkJoinSide(j, func(n planNode) {
+			if n.NodeType != "Seq Scan" {
+				return
+			}
+			cols := joinColumns(cond, n.Alias)
+			for _, c := range filterColumns(n.Filter) {
+				cols = appendNew(cols, c)
+			}
+			if len(joinColumns(cond, n.Alias)) > 0 {
+				add(n, capCols(cols))
+			}
+		})
 	})
 	return out
 }
 
-// filterColumns pulls candidate columns from a Seq Scan filter string: equality
-// columns (col = $N) first, in first-seen order, then range columns, deduped.
-// Only bare column identifiers are taken — a filter over an expression or
-// function yields nothing (we won't propose an index we can't express safely).
-func filterColumns(filter string) []string {
-	var cols []string
-	seen := map[string]bool{}
-	add := func(c string) {
-		c = strings.TrimPrefix(c, "") // identifiers already bare
-		if c == "" || seen[c] || isNoiseIdent(c) {
-			return
+// walkJoinSide visits the scans directly under a join, not those of a nested join.
+func walkJoinSide(j planNode, fn func(planNode)) {
+	for _, c := range j.Plans {
+		if c.HashCond+c.MergeCond+c.JoinFilter != "" || c.NodeType == "Nested Loop" {
+			continue
 		}
-		seen[c] = true
-		cols = append(cols, c)
+		fn(c)
+		walkJoinSide(c, fn)
 	}
-	for _, m := range reEqCol.FindAllStringSubmatch(filter, -1) {
-		add(m[1])
-	}
-	for _, m := range reRangeCol.FindAllStringSubmatch(filter, -1) {
-		add(m[1])
-	}
-	// Cap composite width — beyond a few columns the planner rarely benefits and
-	// the candidate stops being reviewable.
-	if len(cols) > 4 {
-		cols = cols[:4]
+}
+
+// joinColumns returns alias's columns in "(a.x = b.y)" join conditions.
+func joinColumns(cond, alias string) []string {
+	var cols []string
+	for _, m := range reJoinEq.FindAllStringSubmatch(cond, -1) {
+		lq, lc := colRef(m[1:5])
+		rq, rc := colRef(m[5:9])
+		if lq == rq {
+			continue
+		}
+		if lq == alias {
+			cols = appendNew(cols, lc)
+		} else if rq == alias {
+			cols = appendNew(cols, rc)
+		}
 	}
 	return cols
+}
+
+// maxIndexCols caps composite width — beyond a few columns the planner rarely
+// benefits and the candidate stops being reviewable.
+const maxIndexCols = 4
+
+func capCols(cols []string) []string { return cols[:min(len(cols), maxIndexCols)] }
+
+func appendNew(cols []string, c string) []string {
+	for _, have := range cols {
+		if have == c {
+			return cols
+		}
+	}
+	return append(cols, c)
+}
+
+// filterColumns pulls candidate columns from a scan filter: equality columns
+// (col = $N, col = ANY ($N)) first, in first-seen order, then range columns,
+// deduped. Only bare columns are taken — a filter over an expression or function
+// yields nothing (we won't propose an index we can't express safely).
+func filterColumns(filter string) []string {
+	eq, rng := predicateColumns(filter)
+	for _, c := range rng {
+		eq = appendNew(eq, c)
+	}
+	return capCols(eq)
+}
+
+func predicateColumns(filter string) (eq, rng []string) {
+	pick := func(re *regexp.Regexp) (cols []string) {
+		for _, m := range re.FindAllStringSubmatch(filter, -1) {
+			if _, c := colRef(m[1:5]); c != "" && !isNoiseIdent(c) {
+				cols = appendNew(cols, c)
+			}
+		}
+		return cols
+	}
+	return pick(reEqCol), pick(reRangeCol)
+}
+
+// withSortKey extends an equality candidate with the sort the plan still does on
+// top of it, so the index can deliver rows in order and the sort (and, under a
+// LIMIT, most of the reading) disappears. ok is false when the plan has no such
+// sort or its keys are not plain columns of the same table.
+func (c Candidate) withSortKey(plan planNode) (Candidate, bool) {
+	var keys []string
+	alias, scans, eq := "", 0, []string(nil)
+	walk(plan, func(n planNode) {
+		if strings.Contains(n.NodeType, "Sort") && len(n.SortKey) > 0 && keys == nil {
+			keys = n.SortKey
+		}
+		if n.RelationName != "" {
+			scans++
+			if n.RelationName == c.Table && n.Schema == c.Schema {
+				alias = n.Alias
+				eq, _ = predicateColumns(n.IndexCond + " " + n.RecheckCond + " " + n.Filter)
+			}
+		}
+	})
+	if len(keys) == 0 || alias == "" {
+		return c, false
+	}
+	out := Candidate{Schema: c.Schema, Table: c.Table}
+	// Only equality columns can stand before a sort column: after a range the
+	// index no longer returns rows in sort order.
+	for _, col := range c.Columns {
+		for _, e := range eq {
+			if col == e {
+				out.Columns, out.Order = append(out.Columns, col), append(out.Order, "")
+			}
+		}
+	}
+	added := false
+	for _, k := range keys {
+		m := reSortKey.FindStringSubmatch(k)
+		if m == nil {
+			return c, false
+		}
+		qual, col := colRef(m[1:5])
+		if qual != alias && (qual != "" || scans > 1) {
+			return c, false
+		}
+		if n := len(out.Columns); n == len(appendNew(out.Columns, col)) {
+			continue // fixed by an equality; it does not affect the order
+		}
+		out.Columns = append(out.Columns, col)
+		out.Order = append(out.Order, strings.TrimSpace(m[5]+" "+m[6]))
+		added = true
+	}
+	return out, added && len(out.Columns) <= maxIndexCols
 }
 
 // isNoiseIdent rejects SQL keywords that the regex can catch as "columns".
@@ -204,17 +373,6 @@ func usesIndex(root planNode, indexName string) bool {
 	})
 	return found
 }
-
-// quoteIdent double-quotes an identifier only when needed (keeps common DDL
-// readable) and escapes embedded quotes.
-func quoteIdent(s string) string {
-	if reSafeIdent.MatchString(s) {
-		return s
-	}
-	return `"` + strings.ReplaceAll(s, `"`, `""`) + `"`
-}
-
-var reSafeIdent = regexp.MustCompile(`^[a-z_][a-z0-9_]*$`)
 
 // dedupeRecommendations keeps the highest-share recommendation per candidate
 // index — the same index often helps several queries; we attribute it to the

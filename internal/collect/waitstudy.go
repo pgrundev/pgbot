@@ -142,13 +142,10 @@ func sessionRollup(samples []WaitSample, scrub func(string) string) []model.Sess
 		if s.QueryText != "" {
 			a.s.SampleText = scrub(s.QueryText)
 		}
-		typ := "CPU"
-		if s.WaitEventType != nil && *s.WaitEventType != "" {
-			typ = *s.WaitEventType
-		}
+		typ, ev := s.wait()
 		a.types[typ]++
-		if s.WaitEvent != nil && *s.WaitEvent != "" {
-			a.evs[typ+":"+*s.WaitEvent]++
+		if ev != "" {
+			a.evs[typ+":"+ev]++
 		}
 	}
 	total := len(samples)
@@ -306,7 +303,7 @@ func RunWaitStudy(ctx context.Context, t *conn.Target, caps conn.Capabilities, o
 		snapshot := func() {
 			pctx, cancel := context.WithTimeout(ctx, ashPollBudget)
 			defer cancel()
-			rows, err := t.Pool.Query(pctx, sql)
+			rows, err := t.Pool.Query(pctx, conn.Tag(sql))
 			if err != nil {
 				snapFails++
 				return

@@ -11,8 +11,12 @@ import (
 	"path/filepath"
 
 	"github.com/pgrundev/pgbot/internal/advisor"
+	"github.com/pgrundev/pgbot/internal/analysis"
 	"github.com/pgrundev/pgbot/internal/findings"
 	"github.com/pgrundev/pgbot/internal/model"
+	"github.com/pgrundev/pgbot/internal/plan"
+	"github.com/pgrundev/pgbot/internal/verifydoc"
+	"github.com/pgrundev/pgbot/internal/workbook"
 )
 
 func main() {
@@ -30,6 +34,13 @@ func main() {
 	}{
 		{fmt.Sprintf("pgbot-context-%s.json", model.SchemaVersion), model.ContextSchema()},
 		{fmt.Sprintf("pgbot-advise-%s.json", advisor.SchemaVersion), advisor.ReportSchema()},
+		{fmt.Sprintf("pgbot-analyze-input-%s.json", analysis.SchemaVersion), analysis.InputSchema()},
+		{fmt.Sprintf("pgbot-analysis-%s.json", analysis.SchemaVersion), analysis.ReportSchema()},
+		{fmt.Sprintf("pgbot-query-analysis-%s.json", analysis.TopVersion), analysis.TopSchema()},
+		{fmt.Sprintf("pgbot-plan-%s.json", plan.DocumentVersion), plan.Schema()},
+		{fmt.Sprintf("pgbot-workbook-%s.json", workbook.SchemaVersion), workbook.Schema()},
+		{fmt.Sprintf("pgbot-verify-request-%s.json", verifydoc.RequestVersion), verifydoc.RequestSchema()},
+		{fmt.Sprintf("pgbot-verify-result-%s.json", verifydoc.ResultVersion), verifydoc.ResultSchema()},
 	}
 	for _, w := range writes {
 		p := filepath.Join(dir, w.name)

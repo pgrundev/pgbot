@@ -1,0 +1,30 @@
+# /etc/systemd/system/pgbot-monitor.service
+# DATABASE_URL lives in /etc/pgbot/monitor.env (root:root, mode 0600), never here.
+[Unit]
+Description=PGBot continuous PostgreSQL collector
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+ExecStart=/usr/local/bin/pgbot monitor run --settings /etc/pgbot/monitor.toml
+EnvironmentFile=/etc/pgbot/monitor.env
+Environment=XDG_STATE_HOME=/var/lib
+StateDirectory=pgbot
+StateDirectoryMode=0700
+DynamicUser=yes
+Restart=on-failure
+RestartSec=10
+# SIGTERM flushes the open minute before exiting.
+TimeoutStopSec=30
+MemoryMax=256M
+CPUQuota=25%
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+CapabilityBoundingSet=
+
+[Install]
+WantedBy=multi-user.target

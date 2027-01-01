@@ -9,7 +9,9 @@ import (
 )
 
 func TestWithStore_ConfigOverrideHistory(t *testing.T) {
-	baseTime := time.Date(2026, 9, 22, 9, 0, 0, 0, time.UTC)
+	// Relative, not a pinned date: the store prunes by wall clock, so a fixed
+	// baseline ages out of the 90-day horizon and the test starts failing.
+	baseTime := time.Now().UTC().Add(-time.Hour).Truncate(time.Second)
 	contextAt := func(fp string, at time.Time, overrides map[string]string) *model.Context {
 		var settings *model.Settings
 		if overrides != nil {

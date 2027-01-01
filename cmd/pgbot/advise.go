@@ -20,6 +20,7 @@ type adviseFlags struct {
 	top            int
 	minImprovement float64
 	timeout        time.Duration
+	deep           deepFlags // only read with --kind
 }
 
 type adviseRunner func(context.Context, string, int, float64) (adviseResult, error)
@@ -39,9 +40,18 @@ func newAdviseCmdWithRunner(run adviseRunner) *cobra.Command {
 			"planner actually switches to it and the estimated cost drops. Nothing is ever built.\n\n" +
 			"Requires the hypopg extension, pg_stat_statements, and PostgreSQL 16+ (for\n" +
 			"EXPLAIN (GENERIC_PLAN)). Everything runs in a READ ONLY transaction; pgbot only\n" +
-			"plans your query — it never executes it.",
+			"plans your query — it never executes it.\n\n" +
+			"--kind index|query|vacuum|plan|all runs the wider advisors instead. They work from\n" +
+			"collected statistics on any supported version, use hypopg when it is there, compare\n" +
+			"with earlier runs from the local store, and print evidence, risk, SQL and rollback.",
 		Args: cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
+			if cmd.Flags().Changed("kind") {
+				return runAdviseKind(cmd, args, f)
+			}
+			if name := f.deep.changed(cmd); name != "" {
+				return usageErrf("--%s only applies together with --kind", name)
+			}
 			if run == nil {
 				return runAdvise(cmd, args, f)
 			}
@@ -54,6 +64,8 @@ func newAdviseCmdWithRunner(run adviseRunner) *cobra.Command {
 	fl.IntVar(&f.top, "top", 15, "how many of the slowest queries to consider")
 	fl.Float64Var(&f.minImprovement, "min-improvement", 0.5, "required estimated cost drop (0.5 = 50%)")
 	fl.DurationVar(&f.timeout, "timeout", 60*time.Second, "total wall-clock budget")
+	f.deep.register(cmd)
+	addAdviceStateCmds(cmd)
 	return cmd
 }
 
@@ -124,23 +136,26 @@ func runAdviseWithRunner(cmd *cobra.Command, args []string, f adviseFlags, run a
 	}
 	if res.Reason != "" {
 		fmt.Fprintln(os.Stderr, "pgbot advise: "+res.Reason)
+		if f.json {
+			return json.NewEncoder(cmd.OutOrStdout()).Encode(advisor.Report{Database: res.Database, Reason: res.Reason, Recommendations: []advisor.Recommendation{}})
+		}
 		return nil
 	}
 	recs, stats := res.Recs, res.Stats
 
 	if f.json {
-		return json.NewEncoder(os.Stdout).Encode(map[string]any{
-			"recommendations": recs,
-			"considered":      stats.QueriesConsidered,
-			"planned":         stats.QueriesPlanned,
-			"candidates":      stats.CandidatesTested,
-			"skipped_stale":   stats.SkippedStaleStats,
-		})
+		if recs == nil {
+			recs = []advisor.Recommendation{}
+		}
+		return json.NewEncoder(cmd.OutOrStdout()).Encode(advisor.Report{Database: res.Database, Available: true, Recommendations: recs,
+			Considered: stats.QueriesConsidered, Planned: stats.QueriesPlanned, Candidates: stats.CandidatesTested,
+			SkippedStale: stats.SkippedStaleStats, NotPlanned: stats.NotPlanned()})
 	}
 	return render.AdvisorReport(cmd.OutOrStdout(), render.AdvisorInput{
 		Color: useColor(f.noColor), Database: res.Database, VersionNum: res.VersionNum,
 		Recommendations: recs, Considered: stats.QueriesConsidered, Planned: stats.QueriesPlanned,
 		Candidates: stats.CandidatesTested, SkippedStale: stats.SkippedStaleStats,
+		NotPlanned: stats.NotPlanned(),
 	})
 }
 
@@ -165,6 +180,10 @@ func suggestIndexesTool(ctx context.Context, args json.RawMessage) (string, erro
 		"candidates":      res.Stats.CandidatesTested,
 		"skipped_stale":   res.Stats.SkippedStaleStats,
 		"note":            "hypothetical validation with hypopg — nothing was built; recommend, don't act",
+	}
+	if gap := res.Stats.NotPlanned(); gap != nil {
+		out["not_planned"] = gap
+		out["note"] = "INCOMPLETE: " + gap.Summary() + ". Do not report that no index is missing. " + out["note"].(string)
 	}
 	if res.Reason != "" {
 		out["available"] = false
@@ -211,10 +230,15 @@ func topSlowSelects(ctx context.Context, t *conn.Target, top int) ([]advisor.Que
 		FROM %[2]s
 		WHERE queryid IS NOT NULL AND calls > 0
 		  AND query ~* '^\s*select\M'
+		  -- this database only, and never PGBot's own monitoring: both would take
+		  -- the slots of queries that can be advised
+		  AND dbid = (SELECT oid FROM pg_database WHERE datname = current_database())
+		  AND position('/* pgbot:' IN query) = 0
+		  AND query NOT ILIKE '%%pg_stat_statements%%'
 		ORDER BY %[1]s DESC
 		LIMIT $1`, col, t.Caps.Pgss("pg_stat_statements"))
 
-	rows, err := t.Pool.Query(ctx, sql, top)
+	rows, err := t.Pool.Query(ctx, conn.Tag(sql), top)
 	if err != nil {
 		return nil, err
 	}
@@ -241,12 +265,12 @@ func topSlowSelects(ctx context.Context, t *conn.Target, top int) ([]advisor.Que
 // new index is maintained on every write). Both keyed "schema.table".
 func relationStats(ctx context.Context, t *conn.Target) (stale, writeHeavy map[string]bool) {
 	stale, writeHeavy = map[string]bool{}, map[string]bool{}
-	rows, err := t.Pool.Query(ctx, `
+	rows, err := t.Pool.Query(ctx, conn.Tag(`
 		SELECT schemaname || '.' || relname AS rel,
 		       (last_analyze IS NULL AND last_autoanalyze IS NULL)
 		         OR n_mod_since_analyze > 0.2 * n_live_tup + 50           AS stale,
 		       (n_tup_ins + n_tup_upd + n_tup_del) > 100000               AS write_heavy
-		FROM pg_stat_user_tables`)
+		FROM pg_stat_user_tables`))
 	if err != nil {
 		return stale, writeHeavy
 	}
@@ -297,7 +321,10 @@ func (p txPlanner) GenericPlan(ctx context.Context, query string) ([]byte, error
 	// the server byte-for-byte.
 	var js []byte
 	err := p.inSavepoint(ctx, func() error {
-		res, err := p.tx.Conn().SimpleQuery(ctx, "EXPLAIN (GENERIC_PLAN, VERBOSE, FORMAT JSON) "+query)
+		if err := advisor.RefuseFunctionRun(ctx, p.tx, query); err != nil {
+			return err
+		}
+		res, err := p.tx.Conn().SimpleQuery(ctx, genericPlanSQL(query))
 		if err != nil {
 			return err
 		}
@@ -318,18 +345,18 @@ func (p txPlanner) CreateHypoIndex(ctx context.Context, ddl string) (string, int
 	var estBytes int64
 	err := p.inSavepoint(ctx, func() error {
 		// The DDL is passed as a bind parameter to hypopg_create_index — not spliced.
-		if err := p.tx.QueryRow(ctx, "SELECT indexrelid, indexname FROM "+p.hypo("hypopg_create_index")+"($1)", ddl).Scan(&oid, &name); err != nil {
+		if err := p.tx.QueryRow(ctx, "SELECT "+conn.Marker+" indexrelid, indexname FROM "+p.hypo("hypopg_create_index")+"($1)", ddl).Scan(&oid, &name); err != nil {
 			return err
 		}
 		// hypopg's size estimate for the index that would be built (best-effort).
-		_ = p.tx.QueryRow(ctx, "SELECT "+p.hypo("hypopg_relation_size")+"($1)", oid).Scan(&estBytes)
+		_ = p.tx.QueryRow(ctx, "SELECT "+conn.Marker+" "+p.hypo("hypopg_relation_size")+"($1)", oid).Scan(&estBytes)
 		return nil
 	})
 	return name, estBytes, err
 }
 
 func (p txPlanner) ResetHypo(ctx context.Context) error {
-	_, err := p.tx.Exec(ctx, "SELECT "+p.hypo("hypopg_reset")+"()")
+	_, err := p.tx.Exec(ctx, "SELECT "+conn.Marker+" "+p.hypo("hypopg_reset")+"()")
 	return err
 }
 
@@ -346,4 +373,10 @@ func (p txPlanner) inSavepoint(ctx context.Context, fn func() error) error {
 	}
 	_, err := p.tx.Exec(ctx, "RELEASE SAVEPOINT pgbot_adv")
 	return err
+}
+
+// genericPlanSQL is the advisor's EXPLAIN, marked as pgbot's own so it never ranks
+// among the application's top statements.
+func genericPlanSQL(query string) string {
+	return conn.Tag("EXPLAIN (GENERIC_PLAN, VERBOSE, FORMAT JSON) " + query)
 }

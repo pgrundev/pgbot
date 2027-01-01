@@ -1,0 +1,488 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pgbot.dev/schema/pgbot-workbook-1.0.0.json",
+  "$ref": "#/$defs/Workbook",
+  "$defs": {
+    "DocNode": {
+      "properties": {
+        "type": {
+          "type": "string"
+        },
+        "operation": {
+          "type": "string"
+        },
+        "strategy": {
+          "type": "string"
+        },
+        "partial_mode": {
+          "type": "string"
+        },
+        "parent": {
+          "type": "string"
+        },
+        "join_type": {
+          "type": "string"
+        },
+        "schema": {
+          "type": "string"
+        },
+        "relation": {
+          "type": "string"
+        },
+        "alias": {
+          "type": "string"
+        },
+        "index": {
+          "type": "string"
+        },
+        "scan_direction": {
+          "type": "string"
+        },
+        "cte": {
+          "type": "string"
+        },
+        "subplan": {
+          "type": "string"
+        },
+        "function": {
+          "type": "string"
+        },
+        "parallel_aware": {
+          "type": "boolean"
+        },
+        "disabled": {
+          "type": "boolean"
+        },
+        "filter": {
+          "type": "string"
+        },
+        "index_cond": {
+          "type": "string"
+        },
+        "recheck_cond": {
+          "type": "string"
+        },
+        "hash_cond": {
+          "type": "string"
+        },
+        "merge_cond": {
+          "type": "string"
+        },
+        "join_filter": {
+          "type": "string"
+        },
+        "other_cond": {
+          "type": "string"
+        },
+        "sort_key": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "presorted_key": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "group_key": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "startup_cost": {
+          "type": "number"
+        },
+        "total_cost": {
+          "type": "number"
+        },
+        "plan_rows": {
+          "type": "number"
+        },
+        "plan_width": {
+          "type": "number"
+        },
+        "workers_planned": {
+          "type": "number"
+        },
+        "actual_rows": {
+          "type": "number"
+        },
+        "actual_loops": {
+          "type": "number"
+        },
+        "actual_startup_ms": {
+          "type": "number"
+        },
+        "actual_total_ms": {
+          "type": "number"
+        },
+        "workers_launched": {
+          "type": "number"
+        },
+        "rows_removed_by_filter": {
+          "type": "number"
+        },
+        "rows_removed_by_join_filter": {
+          "type": "number"
+        },
+        "rows_removed_by_recheck": {
+          "type": "number"
+        },
+        "heap_fetches": {
+          "type": "number"
+        },
+        "index_searches": {
+          "type": "number"
+        },
+        "shared_hit_blocks": {
+          "type": "number"
+        },
+        "shared_read_blocks": {
+          "type": "number"
+        },
+        "shared_dirtied_blocks": {
+          "type": "number"
+        },
+        "temp_read_blocks": {
+          "type": "number"
+        },
+        "temp_written_blocks": {
+          "type": "number"
+        },
+        "io_read_ms": {
+          "type": "number"
+        },
+        "sort_method": {
+          "type": "string"
+        },
+        "space_type": {
+          "type": "string"
+        },
+        "space_used_kb": {
+          "type": "number"
+        },
+        "hash_batches": {
+          "type": "number"
+        },
+        "disk_usage_kb": {
+          "type": "number"
+        },
+        "peak_memory_kb": {
+          "type": "number"
+        },
+        "children": {
+          "items": {
+            "$ref": "#/$defs/DocNode"
+          },
+          "type": "array"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "type"
+      ]
+    },
+    "Document": {
+      "properties": {
+        "plan_schema_version": {
+          "type": "string"
+        },
+        "plan_id": {
+          "type": "string"
+        },
+        "structure_hash": {
+          "type": "string"
+        },
+        "observed_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "source": {
+          "type": "string"
+        },
+        "mode": {
+          "type": "string"
+        },
+        "version_num": {
+          "type": "integer"
+        },
+        "query_id": {
+          "type": "string"
+        },
+        "linkage": {
+          "type": "string"
+        },
+        "query": {
+          "type": "string"
+        },
+        "duration_ms": {
+          "type": "number"
+        },
+        "planning_time_ms": {
+          "type": "number"
+        },
+        "has_timing": {
+          "type": "boolean"
+        },
+        "has_buffers": {
+          "type": "boolean"
+        },
+        "settings": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object"
+        },
+        "jit_time_ms": {
+          "type": "number"
+        },
+        "trigger_time_ms": {
+          "type": "number"
+        },
+        "nodes": {
+          "type": "integer"
+        },
+        "removed_fields": {
+          "type": "integer"
+        },
+        "root": {
+          "$ref": "#/$defs/DocNode"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "plan_schema_version",
+        "plan_id",
+        "structure_hash",
+        "observed_at",
+        "source",
+        "mode",
+        "linkage",
+        "has_timing",
+        "has_buffers",
+        "nodes",
+        "root"
+      ]
+    },
+    "Link": {
+      "properties": {
+        "title": {
+          "type": "string"
+        },
+        "url": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "title",
+        "url"
+      ]
+    },
+    "Measurement": {
+      "properties": {
+        "at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "source": {
+          "type": "string"
+        },
+        "runs": {
+          "type": "integer"
+        },
+        "median_ms": {
+          "type": "number"
+        },
+        "mean_ms": {
+          "type": "number"
+        },
+        "p95_ms": {
+          "type": "number"
+        },
+        "stddev_ms": {
+          "type": "number"
+        },
+        "shared_blocks": {
+          "type": "number"
+        },
+        "environment": {
+          "type": "string"
+        },
+        "result_digest": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "at",
+        "source",
+        "runs"
+      ]
+    },
+    "Note": {
+      "properties": {
+        "at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "text": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "at",
+        "text"
+      ]
+    },
+    "Query": {
+      "properties": {
+        "query_id": {
+          "type": "string"
+        },
+        "database": {
+          "type": "string"
+        },
+        "fingerprint": {
+          "type": "string"
+        },
+        "version_num": {
+          "type": "integer"
+        },
+        "text": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object"
+    },
+    "Revision": {
+      "properties": {
+        "n": {
+          "type": "integer"
+        },
+        "at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "what": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "n",
+        "at",
+        "what"
+      ]
+    },
+    "Variant": {
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "sql": {
+          "type": "string"
+        },
+        "plan": {
+          "$ref": "#/$defs/Document"
+        },
+        "measurements": {
+          "items": {
+            "$ref": "#/$defs/Measurement"
+          },
+          "type": "array"
+        },
+        "correctness": {
+          "type": "string"
+        },
+        "correctness_basis": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "name",
+        "correctness"
+      ]
+    },
+    "Workbook": {
+      "properties": {
+        "workbook_schema_version": {
+          "type": "string"
+        },
+        "workbook_id": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updated_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "query": {
+          "$ref": "#/$defs/Query"
+        },
+        "baseline": {
+          "$ref": "#/$defs/Variant"
+        },
+        "variants": {
+          "items": {
+            "$ref": "#/$defs/Variant"
+          },
+          "type": "array"
+        },
+        "notes": {
+          "items": {
+            "$ref": "#/$defs/Note"
+          },
+          "type": "array"
+        },
+        "links": {
+          "items": {
+            "$ref": "#/$defs/Link"
+          },
+          "type": "array"
+        },
+        "revisions": {
+          "items": {
+            "$ref": "#/$defs/Revision"
+          },
+          "type": "array"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "workbook_schema_version",
+        "workbook_id",
+        "title",
+        "created_at",
+        "updated_at",
+        "query",
+        "variants",
+        "revisions"
+      ]
+    }
+  },
+  "description": "A pgbot workbook file."
+}

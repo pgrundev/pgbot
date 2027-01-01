@@ -56,5 +56,5 @@ func (schemaCollector) Assemble(c *model.Context, _ conn.Capabilities, s sampled
 			Bytes:          r.Bytes,
 		})
 	}
-	c.Schema = fp
+	c.Schema, c.SchemaRead = fp, true
 }

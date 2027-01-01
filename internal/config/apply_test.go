@@ -187,3 +187,36 @@ func TestAddInlineIgnores(t *testing.T) {
 		t.Errorf("finding:object parse wrong: %+v", c.Ignore[1])
 	}
 }
+
+func TestApply_fixFollowsItsRows(t *testing.T) {
+	rows := []string{"", "CREATE INDEX b;", "CREATE INDEX c;"}
+	fix := func(ignore ...string) *model.Fix {
+		c := &Config{}
+		c.AddInlineIgnores(ignore)
+		return c.Apply([]model.Finding{{ID: "fk_unindexed", Title: "3 foreign key(s)", Objects: []string{"a", "b", "c"},
+			Fix: model.NewFix(rows, model.RiskLow, []string{"note"})}}, time.Now())[0].Fix
+	}
+	if f := fix("fk_unindexed:b"); f == nil || f.SQL != "CREATE INDEX c;" || f.Risk != model.RiskLow || len(f.Notes) != 1 {
+		t.Errorf("one row hidden: %+v", f)
+	}
+	if f := fix("fk_unindexed:b", "fk_unindexed:c"); f != nil {
+		t.Errorf("no row with a statement left: %+v", f)
+	}
+}
+
+// Ignoring every row of a list that was cut says nothing about the rows left out.
+func TestApply_cutListStaysOpen(t *testing.T) {
+	mk := func() []model.Finding {
+		return []model.Finding{{ID: "table_exposed_without_rls", Severity: model.SeverityWarn, Title: "7 table(s) open",
+			Evidence: []string{"public.a", "public.b"}, Objects: []string{"public.a", "public.b"}, Unlisted: 5}}
+	}
+	c := &Config{Ignore: []IgnoreRule{{Finding: "table_exposed_without_rls", Object: "public.*"}}}
+	f := find(c.Apply(mk(), fixedNow()), "table_exposed_without_rls")
+	if f.Suppressed || len(f.Objects) != 0 || !strings.HasPrefix(f.Title, "5 table(s)") || len(f.Evidence) != 1 {
+		t.Errorf("%+v", f)
+	}
+	c = &Config{Ignore: []IgnoreRule{{Finding: "table_exposed_without_rls"}}}
+	if f := find(c.Apply(mk(), fixedNow()), "table_exposed_without_rls"); !f.Suppressed {
+		t.Error("a rule without an object means all of them")
+	}
+}

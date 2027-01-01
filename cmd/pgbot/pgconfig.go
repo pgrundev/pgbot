@@ -1,9 +1,12 @@
 package main
 
 import (
+	"github.com/pgrundev/pgbot/internal/analysis"
 	"github.com/pgrundev/pgbot/internal/config"
 	"github.com/pgrundev/pgbot/internal/findings"
+	"github.com/pgrundev/pgbot/internal/health"
 	"github.com/pgrundev/pgbot/internal/model"
+	"github.com/pgrundev/pgbot/internal/outlook"
 	"github.com/pgrundev/pgbot/internal/store"
 )
 
@@ -23,6 +26,10 @@ func computeFindings(c *model.Context, f inspectFlags) error {
 	fileRules := append([]config.IgnoreRule(nil), cfg.Ignore...)
 	cfg.AddInlineIgnores(f.ignore)
 
+	if !f.noHistory && !f.schemaProfile() {
+		historyMemory(f.historyPath, c)
+	}
+	c.Outlook = outlook.Compute(c)
 	c.Findings = findings.ComputeWithTunables(c, cfg.Tunables)
 	now := c.CollectedAt
 	c.Findings = cfg.Apply(c.Findings, now)
@@ -53,6 +60,19 @@ func computeFindings(c *model.Context, f inspectFlags) error {
 		}
 		c.Findings = kept
 	}
+
+	// The strongest advice no finding already tells, and what could not be seen.
+	if !f.schemaProfile() {
+		var ev analysis.Evidence
+		if !f.noStore && !f.noHistory {
+			ev = historyEvidence(f, c)
+		}
+		analysis.Fold(c, ev)
+	}
+
+	// Graded here, before --all-databases drops repeated cluster-wide findings, so a
+	// database has the same score alone and in a cluster run.
+	c.HealthScore = health.Compute(c)
 
 	// --fail-on-new: mark findings already in the base report as preexisting, so
 	// only what this change introduced moves the exit code and the annotations

@@ -2,7 +2,9 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"io"
 	"os"
 	"strings"
 	"time"
@@ -18,7 +20,7 @@ import (
 // `explain` but question-driven and AI-first (no report printed above).
 func newAskCmd() *cobra.Command {
 	var f inspectFlags
-	var yes bool
+	var yes, markdown, contextStdin bool
 	var url string
 	cmd := &cobra.Command{
 		Use:   `ask "<question>"`,
@@ -29,7 +31,15 @@ func newAskCmd() *cobra.Command {
 			"configured — Gemini, Anthropic, OpenAI, xAI, or an OpenAI-compatible endpoint.",
 		Args: cobra.MinimumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			return runAsk(cmd, strings.Join(args, " "), url, f, yes)
+			evidence := ""
+			if contextStdin {
+				b, err := io.ReadAll(io.LimitReader(cmd.InOrStdin(), 256<<10))
+				if err != nil {
+					return fmt.Errorf("read context from stdin: %w", err)
+				}
+				evidence = string(b)
+			}
+			return runAsk(cmd, strings.Join(args, " "), url, f, yes, markdown, evidence)
 		},
 	}
 	fl := cmd.Flags()
@@ -39,11 +49,20 @@ func newAskCmd() *cobra.Command {
 	fl.BoolVar(&f.noStore, "no-store", false, "do not read or write the local baseline store")
 	fl.BoolVar(&f.strictPooler, "strict-pooler", false, "refuse (exit 3) behind a transaction pooler")
 	fl.BoolVar(&yes, "yes", false, "skip the data-disclosure confirmation prompt")
+	fl.BoolVar(&markdown, "markdown", false, "format the answer as Markdown (for chat front ends)")
+	fl.BoolVar(&contextStdin, "context-stdin", false, "read a front end's monitoring evidence from stdin (sent as its own section)")
 	return cmd
 }
 
-func runAsk(cmd *cobra.Command, question, url string, f inspectFlags, yes bool) error {
+func runAsk(cmd *cobra.Command, question, url string, f inspectFlags, yes, markdown bool, evidence string) error {
 	llm, err := ai.Resolve()
+	if errors.Is(err, ai.ErrNoModel) && !markdown {
+		// A missing key is a setup step, not a failure: say how to add one and
+		// exit 0. The deterministic report needs no key at all. A front end
+		// (--markdown) shows stdout as the answer, so it gets the error instead.
+		printNoModelHelp(os.Stdout, "pgbot ask")
+		return nil
+	}
 	if err != nil {
 		return err
 	}
@@ -69,7 +88,7 @@ func runAsk(cmd *cobra.Command, question, url string, f inspectFlags, yes bool) 
 	// budget. Local models may need substantially longer than hosted providers.
 	aiCtx, aiCancel := context.WithTimeout(cmd.Context(), 3*time.Minute)
 	defer aiCancel()
-	answer, aiErr := ai.Ask(aiCtx, llm, c, question)
+	answer, aiErr := ai.Ask(aiCtx, llm, c, question, ai.AskOptions{Markdown: markdown, Evidence: evidence})
 	printAnswer(useColor(false), llm.Model(), answer, aiErr)
 	if aiErr == nil {
 		// `ask` prints only the model's prose, so a destructive-action guard that

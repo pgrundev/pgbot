@@ -24,11 +24,13 @@ import (
 func newSQLCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "sql",
-		Short: "Statement-level tools: explain a query's plan in plain language",
-		Long: "Tools that take one SQL statement rather than inspecting the whole database.\n" +
-			"Everything here is read-only: a statement is planned, never executed.",
+		Short: "Statement-level tools: explain a plan, or run your own SQL read-only",
+		Long: "Tools that take SQL rather than inspecting the whole database. Everything here is\n" +
+			"read-only: `explain` plans a statement without executing it; `run` executes inside\n" +
+			"a READ ONLY transaction that is always rolled back.",
 	}
 	cmd.AddCommand(newSQLExplainCmd())
+	cmd.AddCommand(newSQLRunCmd())
 	return cmd
 }
 
@@ -149,12 +151,16 @@ func runSQLExplain(cmd *cobra.Command, args []string, f sqlExplainFlags) error {
 	// --ai: resolve the model and get consent BEFORE connecting, so a missing key
 	// fails fast and the user knows exactly what leaves the machine.
 	var llm ai.LanguageModel
+	var noModel error // --ai without a key: show the plan, then the setup help
 	if f.useAI {
 		llm, err = ai.Resolve()
+		if errors.Is(err, ai.ErrNoModel) {
+			noModel, err = err, nil
+		}
 		if err != nil {
 			return err
 		}
-		if !confirmDisclosureOf("pgbot sql explain", "your SQL text and its query plan", llm, f.yes) {
+		if llm != nil && !confirmDisclosureOf("pgbot sql explain", "your SQL text and its query plan", llm, f.yes) {
 			return fmt.Errorf("aborted")
 		}
 	}
@@ -187,6 +193,8 @@ func runSQLExplain(cmd *cobra.Command, args []string, f sqlExplainFlags) error {
 		return err
 	}
 
+	_ = plan.FillTableRows(ctx, target, root) // best-effort: without it a scan is judged by its result alone
+
 	color := useColor(f.noColor)
 	// The generic-plan caveat matters only when there were parameters for the
 	// planner not to know.
@@ -202,6 +210,8 @@ func runSQLExplain(cmd *cobra.Command, args []string, f sqlExplainFlags) error {
 		defer aiCancel()
 		text, aiErr := ai.ExplainPlan(aiCtx, llm, query, plain.String())
 		printAISection(color, llm.Model(), text, aiErr, aiOnPlan)
+	} else if noModel != nil {
+		printAISection(color, "", "", noModel, aiOnPlan)
 	}
 	return nil
 }

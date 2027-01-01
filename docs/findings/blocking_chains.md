@@ -1,7 +1,7 @@
 ---
 id: blocking_chains
-severity: critical
-critical_when: ""
+severity: warn
+critical_when: "the longest wait reaches 5 minutes"
 dimension: risk
 object: cluster
 scope: workload
@@ -12,18 +12,29 @@ related: [long_running_transaction, idle_in_transaction]
 
 # blocking_chains
 
-**Severity:** critical · **Dimension:** risk · **Object identity:** `cluster` (see [configuration](../configuration.md)) · **Requires:** —
+**Severity:** warn (critical when the longest wait reaches 5 minutes) · **Dimension:** risk · **Object identity:** `cluster` (see [configuration](../configuration.md)) · **Requires:** —
 
 ## What pgbot observed
 
 At the instant pgbot sampled the lock graph, **at least one session was waiting on
-a lock held by another session** (`c.Locks.BlockedCount > 0`). There is no
-threshold to cross and nothing to override in `[thresholds]` — a single blocked
-session trips it, and the severity is always `critical` at confidence `1.0`,
-because it is happening *right now*. The impact score climbs with both how many
-sessions are blocked and how long the longest one has waited
-(`min(100, 80 + blocked×3 + maxWait÷10)`), and the evidence names each blocked PID
-and its wait in seconds.
+a lock held by another session** (`c.Locks.BlockedCount > 0`). A single blocked
+session trips it, at confidence `1.0`, because it is happening *right now*. The
+severity follows the **longest wait** (`BlockingSeverity`), and the
+`sustained_blocking` incident of `pgbot monitor run` uses the same function:
+
+| Longest wait | Severity | Why |
+|---|---|---|
+| under 30 s | `info` | short waits are how locks work |
+| 30 s to 5 min | `warn` | people notice |
+| 5 min and more | `critical` | an application has usually run out of connections by now |
+| not known | `warn` | the role may not see the waiting session, so neither claim can be made |
+
+The number of blocked sessions raises the impact score, not the severity: twenty
+sessions that queue for one second are ordinary. The score is
+`min(100, 80 + blocked×3 + maxWait÷10)`, from 40 instead of 80 for `info`. The
+evidence names each blocked PID and its wait in seconds. The wait is counted from the
+start of the waiting statement, so a statement that worked before it had to wait
+looks blocked for longer than it was.
 
 ## Why it matters
 

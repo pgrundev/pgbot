@@ -1,0 +1,2709 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pgbot.dev/schema/pgbot-context-1.8.0.json",
+  "$ref": "#/$defs/Context",
+  "$defs": {
+    "ActivePeak": {
+      "properties": {
+        "sessions": {
+          "type": "integer"
+        },
+        "observed_seconds": {
+          "type": "number"
+        },
+        "source": {
+          "type": "string",
+          "enum": [
+            "sampler",
+            "monitor_history"
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "sessions",
+        "observed_seconds",
+        "source"
+      ]
+    },
+    "Activity": {
+      "properties": {
+        "exactness": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "total": {
+          "type": "integer"
+        },
+        "active": {
+          "type": "integer"
+        },
+        "idle": {
+          "type": "integer"
+        },
+        "idle_in_transaction": {
+          "type": "integer"
+        },
+        "waiting": {
+          "type": "integer"
+        },
+        "by_state": {
+          "additionalProperties": {
+            "type": "integer"
+          },
+          "type": "object"
+        },
+        "wait_events": {
+          "additionalProperties": {
+            "type": "integer"
+          },
+          "type": "object"
+        },
+        "longest_xact_sec": {
+          "type": "number"
+        },
+        "longest_idle_xact_sec": {
+          "type": "number"
+        },
+        "longest_active_sec": {
+          "type": "number"
+        },
+        "connections": {
+          "items": {
+            "$ref": "#/$defs/ConnGroup"
+          },
+          "type": "array"
+        },
+        "autovacuum_workers": {
+          "type": "integer"
+        },
+        "autovacuum_max_age_sec": {
+          "type": "number"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "exactness",
+        "total",
+        "active",
+        "idle",
+        "idle_in_transaction",
+        "waiting",
+        "by_state",
+        "longest_xact_sec",
+        "longest_active_sec"
+      ]
+    },
+    "AdviceRef": {
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "advisor": {
+          "type": "string"
+        },
+        "rule": {
+          "type": "string"
+        },
+        "severity": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "object": {
+          "type": "string"
+        },
+        "query_id": {
+          "type": "string"
+        },
+        "basis": {
+          "type": "string"
+        },
+        "confidence": {
+          "type": "number"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "id",
+        "advisor",
+        "rule",
+        "severity",
+        "title",
+        "basis",
+        "confidence"
+      ]
+    },
+    "Archiver": {
+      "properties": {
+        "exactness": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "archived_count": {
+          "type": "integer"
+        },
+        "last_archived_wal": {
+          "type": "string"
+        },
+        "last_archived_time": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "failed_count": {
+          "type": "integer"
+        },
+        "last_failed_wal": {
+          "type": "string"
+        },
+        "last_failed_time": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "stats_reset": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "has_archive_command": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "exactness",
+        "archived_count",
+        "failed_count",
+        "has_archive_command"
+      ]
+    },
+    "BlockingRoot": {
+      "properties": {
+        "pid": {
+          "type": "integer"
+        },
+        "blocks": {
+          "type": "integer"
+        },
+        "state": {
+          "type": "string"
+        },
+        "application_name": {
+          "type": "string"
+        },
+        "xact_seconds": {
+          "type": "number"
+        },
+        "other_database": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "pid",
+        "blocks"
+      ]
+    },
+    "BlockingRow": {
+      "properties": {
+        "blocked_pid": {
+          "type": "integer"
+        },
+        "blocking_pids": {
+          "items": {
+            "type": "integer"
+          },
+          "type": "array"
+        },
+        "wait_event": {
+          "type": "string"
+        },
+        "wait_seconds": {
+          "type": "number"
+        },
+        "blocked_query": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "blocked_pid",
+        "blocking_pids",
+        "wait_seconds",
+        "blocked_query"
+      ]
+    },
+    "CategoryScore": {
+      "properties": {
+        "category": {
+          "type": "string",
+          "enum": [
+            "performance",
+            "indexing",
+            "reliability",
+            "capacity",
+            "security"
+          ]
+        },
+        "score": {
+          "oneOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "state": {
+          "type": "string",
+          "enum": [
+            "healthy",
+            "good",
+            "needs_attention",
+            "critical",
+            "unknown"
+          ]
+        },
+        "weight": {
+          "type": "number"
+        },
+        "findings": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "category",
+        "score",
+        "state",
+        "weight"
+      ]
+    },
+    "ChecksumFailure": {
+      "properties": {
+        "database": {
+          "type": "string"
+        },
+        "count": {
+          "type": "integer"
+        },
+        "last_failure": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "database",
+        "count"
+      ]
+    },
+    "Checksums": {
+      "properties": {
+        "exactness": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "failures": {
+          "items": {
+            "$ref": "#/$defs/ChecksumFailure"
+          },
+          "type": "array"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "exactness"
+      ]
+    },
+    "Collation": {
+      "properties": {
+        "exactness": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "mismatches": {
+          "items": {
+            "$ref": "#/$defs/CollationMismatch"
+          },
+          "type": "array"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "exactness"
+      ]
+    },
+    "CollationMismatch": {
+      "properties": {
+        "kind": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "provider": {
+          "type": "string"
+        },
+        "recorded_version": {
+          "type": "string"
+        },
+        "actual_version": {
+          "type": "string"
+        },
+        "unreferenced": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "kind",
+        "name",
+        "provider",
+        "recorded_version",
+        "actual_version"
+      ]
+    },
+    "ComparedPeriods": {
+      "properties": {
+        "source": {
+          "type": "string"
+        },
+        "baseline": {
+          "$ref": "#/$defs/Period"
+        },
+        "current": {
+          "$ref": "#/$defs/Period"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "source",
+        "baseline",
+        "current"
+      ]
+    },
+    "ConnGroup": {
+      "properties": {
+        "app_name": {
+          "type": "string"
+        },
+        "user": {
+          "type": "string"
+        },
+        "state": {
+          "type": "string"
+        },
+        "count": {
+          "type": "integer"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "app_name",
+        "user",
+        "state",
+        "count"
+      ]
+    },
+    "ConnectionGrowth": {
+      "properties": {
+        "from": {
+          "type": "number"
+        },
+        "to": {
+          "type": "number"
+        },
+        "hours": {
+          "type": "number"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "from",
+        "to",
+        "hours"
+      ]
+    },
+    "Context": {
+      "properties": {
+        "schema_version": {
+          "type": "string"
+        },
+        "profile": {
+          "type": "string"
+        },
+        "collected_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "fingerprint": {
+          "type": "string"
+        },
+        "server": {
+          "$ref": "#/$defs/ServerInfo"
+        },
+        "window": {
+          "$ref": "#/$defs/Window"
+        },
+        "health": {
+          "$ref": "#/$defs/Health"
+        },
+        "activity": {
+          "$ref": "#/$defs/Activity"
+        },
+        "locks": {
+          "$ref": "#/$defs/Locks"
+        },
+        "queries": {
+          "$ref": "#/$defs/Queries"
+        },
+        "tables": {
+          "$ref": "#/$defs/Tables"
+        },
+        "indexes": {
+          "$ref": "#/$defs/Indexes"
+        },
+        "wal": {
+          "$ref": "#/$defs/WAL"
+        },
+        "io": {
+          "$ref": "#/$defs/IO"
+        },
+        "replication": {
+          "$ref": "#/$defs/Replication"
+        },
+        "settings": {
+          "$ref": "#/$defs/Settings"
+        },
+        "limits": {
+          "$ref": "#/$defs/Limits"
+        },
+        "horizon": {
+          "$ref": "#/$defs/VacuumHorizon"
+        },
+        "sequences": {
+          "$ref": "#/$defs/Sequences"
+        },
+        "progress": {
+          "$ref": "#/$defs/Progress"
+        },
+        "archiver": {
+          "$ref": "#/$defs/Archiver"
+        },
+        "checksums": {
+          "$ref": "#/$defs/Checksums"
+        },
+        "standby": {
+          "$ref": "#/$defs/StandbyStatus"
+        },
+        "collation": {
+          "$ref": "#/$defs/Collation"
+        },
+        "replica_identity": {
+          "$ref": "#/$defs/ReplicaIdentity"
+        },
+        "security": {
+          "$ref": "#/$defs/Security"
+        },
+        "schema_read": {
+          "type": "boolean"
+        },
+        "deltas": {
+          "$ref": "#/$defs/Deltas"
+        },
+        "delta_suppressed_reason": {
+          "type": "string"
+        },
+        "events": {
+          "items": {
+            "$ref": "#/$defs/Event"
+          },
+          "type": "array"
+        },
+        "wait_profile": {
+          "$ref": "#/$defs/WaitProfile"
+        },
+        "active_peak": {
+          "$ref": "#/$defs/ActivePeak"
+        },
+        "host_memory": {
+          "$ref": "#/$defs/HostMemory"
+        },
+        "findings": {
+          "items": {
+            "$ref": "#/$defs/Finding"
+          },
+          "type": "array"
+        },
+        "health_score": {
+          "$ref": "#/$defs/HealthScore"
+        },
+        "outlook": {
+          "$ref": "#/$defs/Outlook"
+        },
+        "advice": {
+          "items": {
+            "$ref": "#/$defs/AdviceRef"
+          },
+          "type": "array"
+        },
+        "query_comparison": {
+          "$ref": "#/$defs/ComparedPeriods"
+        },
+        "not_checked": {
+          "items": {
+            "$ref": "#/$defs/Unchecked"
+          },
+          "type": "array"
+        },
+        "config_warnings": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "schema_version",
+        "collected_at",
+        "fingerprint",
+        "server",
+        "window",
+        "findings"
+      ]
+    },
+    "DefinerFunction": {
+      "properties": {
+        "schema": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "arguments": {
+          "type": "string"
+        },
+        "public_execute": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "schema",
+        "name",
+        "arguments",
+        "public_execute"
+      ]
+    },
+    "Delta": {
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "subject": {
+          "type": "string"
+        },
+        "severity": {
+          "type": "string"
+        },
+        "before": {
+          "type": "number"
+        },
+        "after": {
+          "type": "number"
+        },
+        "pct_change": {
+          "type": "number"
+        },
+        "first_observed": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "note": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "id",
+        "subject",
+        "severity",
+        "before",
+        "after"
+      ]
+    },
+    "Deltas": {
+      "properties": {
+        "against": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "yesterday_hour": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "changes": {
+          "items": {
+            "$ref": "#/$defs/Delta"
+          },
+          "type": "array"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "against",
+        "changes"
+      ]
+    },
+    "Event": {
+      "properties": {
+        "kind": {
+          "type": "string"
+        },
+        "object": {
+          "type": "string"
+        },
+        "before": {
+          "type": "string"
+        },
+        "after": {
+          "type": "string"
+        },
+        "occurred_after": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "occurred_before": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "confidence": {
+          "type": "number"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "kind",
+        "confidence"
+      ]
+    },
+    "Finding": {
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "object": {
+          "type": "string"
+        },
+        "category": {
+          "type": "string"
+        },
+        "severity": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "detail": {
+          "type": "string"
+        },
+        "evidence": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "objects": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "unlisted": {
+          "type": "integer"
+        },
+        "remediation": {
+          "type": "string"
+        },
+        "impact": {
+          "$ref": "#/$defs/Impact"
+        },
+        "confidence": {
+          "type": "number"
+        },
+        "caveats": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "related": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "safety": {
+          "$ref": "#/$defs/Safety"
+        },
+        "suppressed": {
+          "type": "boolean"
+        },
+        "suppression_reason": {
+          "type": "string"
+        },
+        "suppression_rule": {
+          "type": "string"
+        },
+        "severity_remapped": {
+          "type": "string"
+        },
+        "cluster_scoped": {
+          "type": "boolean"
+        },
+        "preexisting": {
+          "type": "boolean"
+        },
+        "new_objects": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "row_keys": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "fix": {
+          "$ref": "#/$defs/Fix"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "id",
+        "severity",
+        "title",
+        "detail",
+        "impact",
+        "confidence"
+      ]
+    },
+    "Fix": {
+      "properties": {
+        "sql": {
+          "type": "string"
+        },
+        "risk": {
+          "type": "string"
+        },
+        "notes": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "sql",
+        "risk"
+      ]
+    },
+    "Health": {
+      "properties": {
+        "exactness": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "connections": {
+          "type": "integer"
+        },
+        "tps": {
+          "type": "number"
+        },
+        "commits_per_sec": {
+          "type": "number"
+        },
+        "rollbacks_per_sec": {
+          "type": "number"
+        },
+        "rollback_ratio": {
+          "type": "number"
+        },
+        "cache_hit_ratio": {
+          "type": "number"
+        },
+        "cache_blocks_sampled": {
+          "type": "integer"
+        },
+        "deadlocks_per_min": {
+          "type": "number"
+        },
+        "deadlocks_total": {
+          "type": "integer"
+        },
+        "temp_bytes_per_sec": {
+          "type": "number"
+        },
+        "tuples_returned_per_sec": {
+          "type": "number"
+        },
+        "tuples_written_per_sec": {
+          "type": "number"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "exactness",
+        "connections"
+      ]
+    },
+    "HealthScore": {
+      "properties": {
+        "score": {
+          "oneOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "state": {
+          "type": "string",
+          "enum": [
+            "healthy",
+            "good",
+            "needs_attention",
+            "critical",
+            "unknown"
+          ]
+        },
+        "completeness": {
+          "type": "string",
+          "enum": [
+            "complete",
+            "partial",
+            "unavailable"
+          ]
+        },
+        "gaps": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "coverage": {
+          "type": "number"
+        },
+        "categories": {
+          "items": {
+            "$ref": "#/$defs/CategoryScore"
+          },
+          "type": "array"
+        },
+        "other_findings": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "score",
+        "state",
+        "completeness",
+        "coverage",
+        "categories"
+      ]
+    },
+    "HorizonHolder": {
+      "properties": {
+        "source": {
+          "type": "string"
+        },
+        "holder": {
+          "type": "string"
+        },
+        "xmin_age": {
+          "type": "integer"
+        },
+        "age_s": {
+          "type": "number"
+        },
+        "detail": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "source",
+        "holder",
+        "xmin_age"
+      ]
+    },
+    "HostMemory": {
+      "properties": {
+        "total_bytes": {
+          "type": "integer"
+        },
+        "scope": {
+          "type": "string"
+        },
+        "measured_at": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "total_bytes",
+        "scope",
+        "measured_at"
+      ]
+    },
+    "IO": {
+      "properties": {
+        "exactness": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "checkpoints_timed": {
+          "type": "integer"
+        },
+        "checkpoints_requested": {
+          "type": "integer"
+        },
+        "buffers_written_per_sec": {
+          "type": "number"
+        },
+        "backend_fsyncs": {
+          "type": "integer"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "exactness",
+        "checkpoints_timed",
+        "checkpoints_requested",
+        "backend_fsyncs"
+      ]
+    },
+    "Impact": {
+      "properties": {
+        "score": {
+          "type": "number"
+        },
+        "dimension": {
+          "type": "string"
+        },
+        "estimate": {
+          "type": "string"
+        },
+        "basis": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "score",
+        "dimension",
+        "estimate",
+        "basis"
+      ]
+    },
+    "IndexDetail": {
+      "properties": {
+        "schema": {
+          "type": "string"
+        },
+        "table": {
+          "type": "string"
+        },
+        "index": {
+          "type": "string"
+        },
+        "method": {
+          "type": "string"
+        },
+        "keys": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "options": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "opclasses": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "collations": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "include": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "predicate": {
+          "type": "string"
+        },
+        "expression": {
+          "type": "boolean"
+        },
+        "unique": {
+          "type": "boolean"
+        },
+        "primary": {
+          "type": "boolean"
+        },
+        "replica_identity": {
+          "type": "boolean"
+        },
+        "constraint": {
+          "type": "string"
+        },
+        "valid": {
+          "type": "boolean"
+        },
+        "scans": {
+          "type": "integer"
+        },
+        "last_scan": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "bytes": {
+          "type": "integer"
+        },
+        "definition": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "schema",
+        "table",
+        "index",
+        "method",
+        "keys",
+        "valid",
+        "scans",
+        "bytes",
+        "definition"
+      ]
+    },
+    "IndexStat": {
+      "properties": {
+        "schema": {
+          "type": "string"
+        },
+        "table": {
+          "type": "string"
+        },
+        "index": {
+          "type": "string"
+        },
+        "scans": {
+          "type": "integer"
+        },
+        "bytes": {
+          "type": "integer"
+        },
+        "definition": {
+          "type": "string"
+        },
+        "columns": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "method": {
+          "type": "string"
+        },
+        "unique": {
+          "type": "boolean"
+        },
+        "primary": {
+          "type": "boolean"
+        },
+        "partial": {
+          "type": "boolean"
+        },
+        "expression": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "schema",
+        "table",
+        "index",
+        "scans",
+        "bytes"
+      ]
+    },
+    "Indexes": {
+      "properties": {
+        "exactness": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "total": {
+          "type": "integer"
+        },
+        "scanned": {
+          "type": "integer"
+        },
+        "unused": {
+          "items": {
+            "$ref": "#/$defs/IndexStat"
+          },
+          "type": "array"
+        },
+        "largest": {
+          "items": {
+            "$ref": "#/$defs/IndexStat"
+          },
+          "type": "array"
+        },
+        "redundant": {
+          "items": {
+            "$ref": "#/$defs/RedundantIndex"
+          },
+          "type": "array"
+        },
+        "unindexed_fks": {
+          "items": {
+            "$ref": "#/$defs/UnindexedFK"
+          },
+          "type": "array"
+        },
+        "catalog": {
+          "items": {
+            "$ref": "#/$defs/IndexDetail"
+          },
+          "type": "array"
+        },
+        "catalog_truncated": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "exactness",
+        "total",
+        "scanned"
+      ]
+    },
+    "Limits": {
+      "properties": {
+        "exactness": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "connections_used": {
+          "type": "integer"
+        },
+        "connections_max": {
+          "type": "integer"
+        },
+        "max_xid_age": {
+          "type": "integer"
+        },
+        "max_mxid_age": {
+          "type": "integer"
+        },
+        "connections_usable": {
+          "type": "integer"
+        },
+        "connections_reserved": {
+          "type": "integer"
+        },
+        "connections_unclassified": {
+          "type": "integer"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "exactness",
+        "connections_used",
+        "connections_max",
+        "max_xid_age"
+      ]
+    },
+    "LockTotals": {
+      "properties": {
+        "exactness": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "stats_reset_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "by_type": {
+          "items": {
+            "$ref": "#/$defs/LockTypeTotal"
+          },
+          "type": "array"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "exactness"
+      ]
+    },
+    "LockTypeTotal": {
+      "properties": {
+        "lock_type": {
+          "type": "string"
+        },
+        "waits": {
+          "type": "integer"
+        },
+        "wait_ms": {
+          "type": "number"
+        },
+        "fastpath_exceeded": {
+          "type": "integer"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "lock_type",
+        "waits",
+        "wait_ms",
+        "fastpath_exceeded"
+      ]
+    },
+    "Locks": {
+      "properties": {
+        "exactness": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "blocked_count": {
+          "type": "integer"
+        },
+        "chains": {
+          "items": {
+            "$ref": "#/$defs/BlockingRow"
+          },
+          "type": "array"
+        },
+        "roots": {
+          "items": {
+            "$ref": "#/$defs/BlockingRoot"
+          },
+          "type": "array"
+        },
+        "totals": {
+          "$ref": "#/$defs/LockTotals"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "exactness",
+        "blocked_count"
+      ]
+    },
+    "NarrowIdentityColumn": {
+      "properties": {
+        "schema": {
+          "type": "string"
+        },
+        "table": {
+          "type": "string"
+        },
+        "column": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "schema",
+        "table",
+        "column",
+        "type"
+      ]
+    },
+    "Outlook": {
+      "properties": {
+        "xid_share": {
+          "type": "number"
+        },
+        "mxid_share": {
+          "type": "number"
+        },
+        "database_size": {
+          "$ref": "#/$defs/SizeOutlook"
+        },
+        "connections": {
+          "$ref": "#/$defs/ConnectionGrowth"
+        },
+        "sequences": {
+          "items": {
+            "$ref": "#/$defs/SequenceOutlook"
+          },
+          "type": "array"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object"
+    },
+    "PartitionRollup": {
+      "properties": {
+        "schema": {
+          "type": "string"
+        },
+        "table": {
+          "type": "string"
+        },
+        "partitions": {
+          "type": "integer"
+        },
+        "total_bytes": {
+          "type": "integer"
+        },
+        "live_tuples": {
+          "type": "integer"
+        },
+        "seq_scans": {
+          "type": "integer"
+        },
+        "index_scans": {
+          "type": "integer"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "schema",
+        "table",
+        "partitions",
+        "total_bytes",
+        "live_tuples",
+        "seq_scans",
+        "index_scans"
+      ]
+    },
+    "Period": {
+      "properties": {
+        "from": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "to": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "coverage": {
+          "type": "number"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "from",
+        "to"
+      ]
+    },
+    "Progress": {
+      "properties": {
+        "exactness": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "operations": {
+          "items": {
+            "$ref": "#/$defs/ProgressOp"
+          },
+          "type": "array"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "exactness"
+      ]
+    },
+    "ProgressOp": {
+      "properties": {
+        "pid": {
+          "type": "integer"
+        },
+        "operation": {
+          "type": "string"
+        },
+        "relation": {
+          "type": "string"
+        },
+        "phase": {
+          "type": "string"
+        },
+        "pct": {
+          "type": "number"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "pid",
+        "operation"
+      ]
+    },
+    "PublishedTable": {
+      "properties": {
+        "schema": {
+          "type": "string"
+        },
+        "table": {
+          "type": "string"
+        },
+        "identity": {
+          "type": "string"
+        },
+        "publications": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "schema",
+        "table",
+        "identity",
+        "publications"
+      ]
+    },
+    "Queries": {
+      "properties": {
+        "exactness": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "total_exec_ms": {
+          "type": "number"
+        },
+        "pgss_dealloc": {
+          "type": "integer"
+        },
+        "pgss_count": {
+          "type": "integer"
+        },
+        "pgss_max": {
+          "type": "integer"
+        },
+        "pgss_hidden": {
+          "type": "integer"
+        },
+        "pgss_stats_reset_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "top": {
+          "items": {
+            "$ref": "#/$defs/QueryStat"
+          },
+          "type": "array"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "exactness",
+        "enabled"
+      ]
+    },
+    "QueryStat": {
+      "properties": {
+        "queryid": {
+          "type": "integer"
+        },
+        "query": {
+          "type": "string"
+        },
+        "calls": {
+          "type": "integer"
+        },
+        "total_ms": {
+          "type": "number"
+        },
+        "mean_ms": {
+          "type": "number"
+        },
+        "max_ms": {
+          "type": "number"
+        },
+        "rows": {
+          "type": "integer"
+        },
+        "cache_hit": {
+          "type": "number"
+        },
+        "wal_bytes": {
+          "type": "integer"
+        },
+        "shared_blks_hit": {
+          "type": "integer"
+        },
+        "shared_blks_read": {
+          "type": "integer"
+        },
+        "temp_blks": {
+          "type": "integer"
+        },
+        "io_ms": {
+          "type": "number"
+        },
+        "stats_since": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "queryid",
+        "query",
+        "calls",
+        "total_ms",
+        "mean_ms",
+        "max_ms",
+        "rows",
+        "wal_bytes"
+      ]
+    },
+    "QueryWaits": {
+      "properties": {
+        "query_id": {
+          "type": "integer"
+        },
+        "sample_text": {
+          "type": "string"
+        },
+        "count": {
+          "type": "integer"
+        },
+        "share": {
+          "type": "number"
+        },
+        "lock_share": {
+          "type": "number"
+        },
+        "io_share": {
+          "type": "number"
+        },
+        "top_type": {
+          "type": "string"
+        },
+        "top_event": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "query_id",
+        "count",
+        "share",
+        "lock_share",
+        "io_share"
+      ]
+    },
+    "RedundantIndex": {
+      "properties": {
+        "schema": {
+          "type": "string"
+        },
+        "table": {
+          "type": "string"
+        },
+        "index": {
+          "type": "string"
+        },
+        "covered_by": {
+          "type": "string"
+        },
+        "bytes": {
+          "type": "integer"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "schema",
+        "table",
+        "index",
+        "covered_by",
+        "bytes"
+      ]
+    },
+    "ReplicaIdentity": {
+      "properties": {
+        "exactness": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "unidentifiable": {
+          "items": {
+            "$ref": "#/$defs/PublishedTable"
+          },
+          "type": "array"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "exactness"
+      ]
+    },
+    "ReplicaRow": {
+      "properties": {
+        "client_addr": {
+          "type": "string"
+        },
+        "application_name": {
+          "type": "string"
+        },
+        "state": {
+          "type": "string"
+        },
+        "sync_state": {
+          "type": "string"
+        },
+        "sync_priority": {
+          "type": "integer"
+        },
+        "replay_lag_sec": {
+          "type": "number"
+        },
+        "write_lag_bytes": {
+          "type": "integer"
+        },
+        "flush_lag_bytes": {
+          "type": "integer"
+        },
+        "replay_lag_bytes": {
+          "type": "integer"
+        },
+        "send_lag_bytes": {
+          "type": "integer"
+        },
+        "reply_age_sec": {
+          "type": "number"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "client_addr",
+        "state",
+        "sync_state",
+        "write_lag_bytes",
+        "flush_lag_bytes",
+        "replay_lag_bytes"
+      ]
+    },
+    "Replication": {
+      "properties": {
+        "exactness": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "is_replica": {
+          "type": "boolean"
+        },
+        "replicas": {
+          "items": {
+            "$ref": "#/$defs/ReplicaRow"
+          },
+          "type": "array"
+        },
+        "receiver_lag_sec": {
+          "type": "number"
+        },
+        "slots": {
+          "items": {
+            "$ref": "#/$defs/ReplicationSlot"
+          },
+          "type": "array"
+        },
+        "subscriptions": {
+          "items": {
+            "$ref": "#/$defs/Subscription"
+          },
+          "type": "array"
+        },
+        "replay_behind_bytes": {
+          "type": "integer"
+        },
+        "receiver_status": {
+          "type": "string"
+        },
+        "receiver_msg_age_sec": {
+          "type": "number"
+        },
+        "unavailable": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "exactness",
+        "is_replica"
+      ]
+    },
+    "ReplicationSlot": {
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string"
+        },
+        "active": {
+          "type": "boolean"
+        },
+        "database": {
+          "type": "string"
+        },
+        "retained_bytes": {
+          "type": "integer"
+        },
+        "wal_status": {
+          "type": "string"
+        },
+        "xmin_age": {
+          "type": "integer"
+        },
+        "catalog_xmin_age": {
+          "type": "integer"
+        },
+        "safe_wal_bytes": {
+          "type": "integer"
+        },
+        "inactive_since": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "invalidation_reason": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "name",
+        "type",
+        "active",
+        "retained_bytes"
+      ]
+    },
+    "Safety": {
+      "properties": {
+        "blocking_caveats": {
+          "items": {
+            "$ref": "#/$defs/SafetyGuard"
+          },
+          "type": "array"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "blocking_caveats"
+      ]
+    },
+    "SafetyGuard": {
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "action": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        },
+        "verify": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "id",
+        "kind",
+        "action",
+        "text",
+        "verify"
+      ]
+    },
+    "SecuredRelation": {
+      "properties": {
+        "schema": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "table",
+            "partitioned table",
+            "view",
+            "materialized view"
+          ]
+        },
+        "forced": {
+          "type": "boolean"
+        },
+        "anon": {
+          "type": "string"
+        },
+        "authenticated": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "schema",
+        "name",
+        "kind"
+      ]
+    },
+    "Security": {
+      "properties": {
+        "exactness": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "api_roles": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "checks": {
+          "items": {
+            "$ref": "#/$defs/SecurityCheck"
+          },
+          "type": "array"
+        },
+        "exposed": {
+          "items": {
+            "$ref": "#/$defs/SecuredRelation"
+          },
+          "type": "array"
+        },
+        "exposed_total": {
+          "type": "integer"
+        },
+        "no_policy": {
+          "items": {
+            "$ref": "#/$defs/SecuredRelation"
+          },
+          "type": "array"
+        },
+        "no_policy_total": {
+          "type": "integer"
+        },
+        "owner_views": {
+          "items": {
+            "$ref": "#/$defs/SecuredRelation"
+          },
+          "type": "array"
+        },
+        "owner_views_total": {
+          "type": "integer"
+        },
+        "definers": {
+          "items": {
+            "$ref": "#/$defs/DefinerFunction"
+          },
+          "type": "array"
+        },
+        "definers_total": {
+          "type": "integer"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "exactness"
+      ]
+    },
+    "SecurityCheck": {
+      "properties": {
+        "finding": {
+          "type": "string"
+        },
+        "state": {
+          "type": "string",
+          "enum": [
+            "checked",
+            "not_applicable"
+          ]
+        },
+        "reason": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "finding",
+        "state"
+      ]
+    },
+    "SequenceOutlook": {
+      "properties": {
+        "sequence": {
+          "type": "string"
+        },
+        "values_per_day": {
+          "type": "number"
+        },
+        "days_left": {
+          "type": "number"
+        },
+        "basis_days": {
+          "type": "number"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "sequence",
+        "values_per_day",
+        "days_left",
+        "basis_days"
+      ]
+    },
+    "SequenceUsage": {
+      "properties": {
+        "schema": {
+          "type": "string"
+        },
+        "sequence": {
+          "type": "string"
+        },
+        "last_value": {
+          "type": "integer"
+        },
+        "ceiling": {
+          "type": "integer"
+        },
+        "pct_used": {
+          "type": "number"
+        },
+        "owned_by": {
+          "type": "string"
+        },
+        "floor": {
+          "type": "integer"
+        },
+        "increment": {
+          "type": "integer"
+        },
+        "cycle": {
+          "type": "boolean"
+        },
+        "column_limited": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "schema",
+        "sequence",
+        "last_value",
+        "ceiling",
+        "pct_used"
+      ]
+    },
+    "Sequences": {
+      "properties": {
+        "exactness": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "items": {
+          "items": {
+            "$ref": "#/$defs/SequenceUsage"
+          },
+          "type": "array"
+        },
+        "narrow_identity": {
+          "items": {
+            "$ref": "#/$defs/NarrowIdentityColumn"
+          },
+          "type": "array"
+        },
+        "narrow_identity_read": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "exactness"
+      ]
+    },
+    "ServerInfo": {
+      "properties": {
+        "version_num": {
+          "type": "integer"
+        },
+        "version_text": {
+          "type": "string"
+        },
+        "database": {
+          "type": "string"
+        },
+        "provider": {
+          "type": "string"
+        },
+        "in_recovery": {
+          "type": "boolean"
+        },
+        "via_pooler": {
+          "type": "boolean"
+        },
+        "instance": {
+          "type": "string"
+        },
+        "instance_role": {
+          "type": "string"
+        },
+        "started_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "uptime_seconds": {
+          "type": "integer"
+        },
+        "extensions": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "capabilities": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "has_pg_monitor": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "version_num",
+        "version_text",
+        "database",
+        "uptime_seconds",
+        "extensions",
+        "capabilities",
+        "has_pg_monitor"
+      ]
+    },
+    "Settings": {
+      "properties": {
+        "exactness": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "overrides": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object"
+        },
+        "params": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "exactness",
+        "overrides"
+      ]
+    },
+    "SizeOutlook": {
+      "properties": {
+        "bytes_per_day": {
+          "type": "number"
+        },
+        "in_30_days": {
+          "type": "number"
+        },
+        "in_90_days": {
+          "type": "number"
+        },
+        "basis_days": {
+          "type": "number"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "bytes_per_day",
+        "in_30_days",
+        "in_90_days",
+        "basis_days"
+      ]
+    },
+    "StandbyStatus": {
+      "properties": {
+        "exactness": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "confl_tablespace": {
+          "type": "integer"
+        },
+        "confl_lock": {
+          "type": "integer"
+        },
+        "confl_snapshot": {
+          "type": "integer"
+        },
+        "confl_bufferpin": {
+          "type": "integer"
+        },
+        "confl_deadlock": {
+          "type": "integer"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "exactness",
+        "confl_tablespace",
+        "confl_lock",
+        "confl_snapshot",
+        "confl_bufferpin",
+        "confl_deadlock"
+      ]
+    },
+    "Subscription": {
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "worker_running": {
+          "type": "boolean"
+        },
+        "last_msg_age_sec": {
+          "type": "number"
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "apply_errors": {
+          "type": "integer"
+        },
+        "sync_errors": {
+          "type": "integer"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "name",
+        "worker_running"
+      ]
+    },
+    "TableStat": {
+      "properties": {
+        "schema": {
+          "type": "string"
+        },
+        "table": {
+          "type": "string"
+        },
+        "total_bytes": {
+          "type": "integer"
+        },
+        "live_tuples": {
+          "type": "integer"
+        },
+        "dead_tuples": {
+          "type": "integer"
+        },
+        "dead_ratio": {
+          "type": "number"
+        },
+        "seq_scans": {
+          "type": "integer"
+        },
+        "index_scans": {
+          "type": "integer"
+        },
+        "mods_since_analyze": {
+          "type": "integer"
+        },
+        "updates": {
+          "type": "integer"
+        },
+        "hot_updates": {
+          "type": "integer"
+        },
+        "last_analyze": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "last_autoanalyze": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "analyze_scale_override": {
+          "type": "number"
+        },
+        "analyze_threshold_override": {
+          "type": "number"
+        },
+        "autovacuum_count": {
+          "type": "integer"
+        },
+        "autovacuum_disabled": {
+          "type": "boolean"
+        },
+        "vacuum_scale_override": {
+          "type": "number"
+        },
+        "vacuum_threshold_override": {
+          "type": "number"
+        },
+        "last_vacuum": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "last_autovacuum": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "inserts": {
+          "type": "integer"
+        },
+        "deletes": {
+          "type": "integer"
+        },
+        "reltuples": {
+          "type": "number"
+        },
+        "relpages": {
+          "type": "integer"
+        },
+        "relallfrozen": {
+          "type": "integer"
+        },
+        "inserts_since_vacuum": {
+          "type": "integer"
+        },
+        "xid_age": {
+          "type": "integer"
+        },
+        "mxid_age": {
+          "type": "integer"
+        },
+        "vacuum_count": {
+          "type": "integer"
+        },
+        "storage_options": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "schema",
+        "table",
+        "total_bytes",
+        "live_tuples",
+        "dead_tuples",
+        "dead_ratio",
+        "seq_scans",
+        "index_scans",
+        "mods_since_analyze"
+      ]
+    },
+    "Tables": {
+      "properties": {
+        "exactness": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "db_size_bytes": {
+          "type": "integer"
+        },
+        "top": {
+          "items": {
+            "$ref": "#/$defs/TableStat"
+          },
+          "type": "array"
+        },
+        "partitioned": {
+          "items": {
+            "$ref": "#/$defs/PartitionRollup"
+          },
+          "type": "array"
+        },
+        "watch": {
+          "items": {
+            "$ref": "#/$defs/TableStat"
+          },
+          "type": "array"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "exactness",
+        "db_size_bytes"
+      ]
+    },
+    "Unchecked": {
+      "properties": {
+        "area": {
+          "type": "string"
+        },
+        "missing": {
+          "type": "string"
+        },
+        "next": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "area",
+        "missing",
+        "next"
+      ]
+    },
+    "UnindexedFK": {
+      "properties": {
+        "schema": {
+          "type": "string"
+        },
+        "table": {
+          "type": "string"
+        },
+        "constraint": {
+          "type": "string"
+        },
+        "columns": {
+          "type": "string"
+        },
+        "child_bytes": {
+          "type": "integer"
+        },
+        "column_names": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "partitioned": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "schema",
+        "table",
+        "constraint",
+        "columns",
+        "child_bytes"
+      ]
+    },
+    "VacuumHorizon": {
+      "properties": {
+        "exactness": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "holders": {
+          "items": {
+            "$ref": "#/$defs/HorizonHolder"
+          },
+          "type": "array"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "exactness"
+      ]
+    },
+    "WAL": {
+      "properties": {
+        "exactness": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "bytes_per_sec": {
+          "type": "number"
+        },
+        "records_per_sec": {
+          "type": "number"
+        },
+        "buffers_full": {
+          "type": "integer"
+        },
+        "dir_bytes": {
+          "type": "integer"
+        },
+        "dir_files": {
+          "type": "integer"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "exactness",
+        "buffers_full"
+      ]
+    },
+    "WaitBucket": {
+      "properties": {
+        "type": {
+          "type": "string",
+          "description": "wait class; CPU means no reported wait, not measured CPU"
+        },
+        "count": {
+          "type": "integer"
+        },
+        "share": {
+          "type": "number"
+        },
+        "events": {
+          "items": {
+            "$ref": "#/$defs/WaitEvent"
+          },
+          "type": "array"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "type",
+        "count",
+        "share"
+      ]
+    },
+    "WaitEvent": {
+      "properties": {
+        "event": {
+          "type": "string"
+        },
+        "count": {
+          "type": "integer"
+        },
+        "share": {
+          "type": "number"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "event",
+        "count",
+        "share"
+      ]
+    },
+    "WaitProfile": {
+      "properties": {
+        "available": {
+          "type": "boolean"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "samples": {
+          "type": "integer"
+        },
+        "window_seconds": {
+          "type": "number"
+        },
+        "buckets": {
+          "items": {
+            "$ref": "#/$defs/WaitBucket"
+          },
+          "type": "array"
+        },
+        "by_query": {
+          "items": {
+            "$ref": "#/$defs/QueryWaits"
+          },
+          "type": "array"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "available",
+        "samples",
+        "window_seconds"
+      ]
+    },
+    "Window": {
+      "properties": {
+        "sample_seconds": {
+          "type": "number"
+        },
+        "stats_reset_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "postmaster_start_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "window_age_seconds": {
+          "type": "integer"
+        },
+        "stats_window_days": {
+          "type": "number"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "sample_seconds"
+      ]
+    }
+  },
+  "description": "pgbot inspect --json — the versioned Context contract for agents and scripts."
+}

@@ -1,6 +1,7 @@
 package findings
 
 import (
+	"strings"
 	"testing"
 	"unicode/utf8"
 
@@ -24,7 +25,7 @@ func TestCompute_flagsRealIssues(t *testing.T) {
 		Window:   model.Window{StatsWindowDays: ptr(120), SampleSeconds: 1},
 		Health:   &model.Health{CacheHitRatio: ptr(0.80), CacheBlocks: i64(50_000), RollbackRatio: ptr(0.15), TPS: ptr(200)}, // enough volume to trust the ratios
 		Activity: &model.Activity{IdleInTransaction: 2, LongestXactSec: 400},
-		Locks:    &model.Locks{BlockedCount: 1, Chains: []model.BlockingRow{{BlockedPID: 42, WaitSeconds: 30}}},
+		Locks:    &model.Locks{BlockedCount: 1, Chains: []model.BlockingRow{{BlockedPID: 42, WaitSeconds: 300}}},
 		Indexes: &model.Indexes{Unused: []model.IndexStat{
 			{Schema: "public", Table: "orders", Name: "big_idx", Bytes: 5 << 20},
 		}},
@@ -184,6 +185,47 @@ func TestWaitFindings_ioBound(t *testing.T) {
 	)}
 	if has(Compute(c), "wait_io_bound") == nil {
 		t.Error(">50% IO should fire wait_io_bound")
+	}
+}
+
+// 80 DataFileRead, 20 BufFileRead and 100 waits for a block, out of 230: 87% is IO,
+// in a new profile and in one an older pgbot grouped by PostgreSQL's class.
+func TestWaitFindings_waitingForABlockIsIO(t *testing.T) {
+	const n = 230.0
+	ev := func(name string, count int) model.WaitEvent {
+		return model.WaitEvent{Event: name, Count: count, Share: float64(count) / n}
+	}
+	reads := []model.WaitEvent{ev("DataFileRead", 80), ev("BufFileRead", 20)}
+	other := model.WaitBucket{Type: "CPU", Count: 30, Share: 30 / n}
+	for _, name := range [][2]string{{"IPC", "BufferIO"}, {"IPC", "BufferIo"}, {"LWLock", "BufferIO"}, {"LWLock", "buffer_io"}} {
+		older := []model.WaitBucket{{Type: name[0], Count: 100, Share: 100 / n, Events: []model.WaitEvent{ev(name[1], 100)}},
+			{Type: "IO", Count: 100, Share: 100 / n, Events: reads}, other}
+		newer := []model.WaitBucket{{Type: "IO", Count: 200, Share: 200 / n, Events: append([]model.WaitEvent{ev(name[0]+":"+name[1], 100)}, reads...)}, other}
+		for _, buckets := range [][]model.WaitBucket{older, newer} {
+			fs := Compute(&model.Context{WaitProfile: waitProfile(n, buckets, nil)})
+			f := has(fs, "wait_io_bound")
+			if f == nil || !strings.HasPrefix(f.Title, "87%") || !strings.Contains(strings.Join(f.Evidence, "\n"), name[0]+":"+name[1]) {
+				t.Errorf("%s in %+v: %+v", name, buckets, f)
+			}
+			if has(fs, "wait_lwlock_pressure") != nil {
+				t.Errorf("%s was taken for LWLock pressure", name)
+			}
+		}
+	}
+}
+
+// PostgreSQL 19 reports the buffer content lock as Buffer:*, one event per mode.
+func TestWaitFindings_bufferContentOn19(t *testing.T) {
+	fire := func(events ...model.WaitEvent) *model.Finding {
+		return has(Compute(&model.Context{WaitProfile: waitProfile(100,
+			[]model.WaitBucket{{Type: "CPU", Count: 60, Share: 0.6}, {Type: "Buffer", Count: 40, Share: 0.4, Events: events}}, nil)}), "wait_lwlock_pressure")
+	}
+	f := fire(model.WaitEvent{Event: "BufferExclusive", Count: 22, Share: 0.22}, model.WaitEvent{Event: "BufferShared", Count: 18, Share: 0.18})
+	if f == nil || !strings.Contains(f.Title, "40%") || !strings.Contains(f.Title, "BufferExclusive+BufferShared") {
+		t.Errorf("40%% on the buffer content lock: %+v", f)
+	}
+	if f := fire(model.WaitEvent{Event: "BufferCleanup", Count: 40, Share: 0.4}); f != nil {
+		t.Errorf("waiting for buffer pins is not lock pressure: %+v", f)
 	}
 }
 

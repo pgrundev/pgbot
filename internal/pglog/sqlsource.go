@@ -23,8 +23,11 @@ var ErrNoCollector = errors.New(
 		"Enable it (logging_collector=on, and optionally jsonlog in log_destination), or on a\n" +
 		"Docker container read the log with: docker logs <container>")
 
+// ErrLogName marks a failure to look up the current logfile's name.
+var ErrLogName = errors.New("pg_current_logfile")
+
 // SQLSource tails the server's own logfile over SQL: pg_current_logfile() to
-// name it (pg_monitor), pg_ls_logdir() for its size (pg_monitor), and
+// name it (pg_monitor from PostgreSQL 17 on), pg_ls_logdir() for its size (pg_monitor), and
 // pg_read_binary_file() for content — the one call needing an extra GRANT.
 type SQLSource struct {
 	q RowQuerier
@@ -44,12 +47,12 @@ func NewSQLSource(ctx context.Context, q RowQuerier) (*SQLSource, error) {
 			return &SQLSource{q: q, destination: dest}, nil
 		}
 		if err != nil {
-			return nil, fmt.Errorf("pg_current_logfile: %w", err)
+			return nil, fmt.Errorf("%w: %w", ErrLogName, err)
 		}
 	}
 	var p *string
 	if err := q.QueryRow(ctx, "SELECT pg_current_logfile()").Scan(&p); err != nil {
-		return nil, fmt.Errorf("pg_current_logfile: %w", err)
+		return nil, fmt.Errorf("%w: %w", ErrLogName, err)
 	}
 	if p == nil || *p == "" {
 		return nil, ErrNoCollector
@@ -66,7 +69,7 @@ func (s *SQLSource) Stat(ctx context.Context) (TailPos, error) {
 		err = s.q.QueryRow(ctx, "SELECT pg_current_logfile()").Scan(&name)
 	}
 	if err != nil {
-		return TailPos{}, fmt.Errorf("pg_current_logfile: %w", err)
+		return TailPos{}, fmt.Errorf("%w: %w", ErrLogName, err)
 	}
 	if name == nil || *name == "" {
 		return TailPos{}, ErrNoCollector
@@ -99,4 +102,11 @@ func (s *SQLSource) ReadAt(ctx context.Context, name string, off, length int64) 
 func ReadGrantSQL(user string) string {
 	return fmt.Sprintf(
 		"GRANT EXECUTE ON FUNCTION pg_read_binary_file(text, bigint, bigint, boolean) TO %s;", conn.QuoteIdent(user))
+}
+
+// NameGrantSQL lets a role ask for the logfile's name before PostgreSQL 17, where
+// pg_monitor does not include it.
+func NameGrantSQL(user string) string {
+	u := conn.QuoteIdent(user)
+	return "GRANT EXECUTE ON FUNCTION pg_current_logfile() TO " + u + ";\nGRANT EXECUTE ON FUNCTION pg_current_logfile(text) TO " + u + ";"
 }

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"sort"
+	"strconv"
 	"strings"
 	"text/tabwriter"
 	"time"
@@ -96,6 +97,11 @@ func Terminal(w io.Writer, c *model.Context, opts Options) error {
 		fmt.Fprintln(&b)
 	}
 
+	if note := versionSupportNote(c.Server.VersionNum); note != "" {
+		fmt.Fprintln(&b, st.warn("! "+note))
+		fmt.Fprintln(&b)
+	}
+
 	if !c.Server.HasPgMonitor {
 		fmt.Fprintln(&b, st.warn("! role lacks pg_monitor — some stats are partial. Fix: GRANT pg_monitor TO <role>;"))
 		fmt.Fprintln(&b)
@@ -136,6 +142,7 @@ func Terminal(w io.Writer, c *model.Context, opts Options) error {
 		// every section.
 		renderBoard(&b, st, buildBoard(c))
 		renderFindings(&b, st, c.Findings, width)
+		renderAdvice(&b, st, c, width)
 		renderHealth(&b, st, c, opts)
 		renderActivity(&b, st, c)
 		renderWaits(&b, st, c)
@@ -156,7 +163,7 @@ func Terminal(w io.Writer, c *model.Context, opts Options) error {
 		renderGrouped(&b, st, c, width)
 	}
 
-	_, err := io.WriteString(w, b.String())
+	_, err := io.WriteString(w, Plain(b.String()))
 	return err
 }
 
@@ -220,7 +227,7 @@ func renderFindings(b *strings.Builder, st styler, fs []model.Finding, width int
 			icon, color = "⚠", st.warn
 		}
 		// Below 0.5 confidence we present a possibility, not an assertion.
-		title := f.Title
+		title := headline(&f)
 		if f.Confidence > 0 && f.Confidence < 0.5 {
 			title += st.dim(" (possible)")
 		}
@@ -230,6 +237,11 @@ func renderFindings(b *strings.Builder, st styler, fs []model.Finding, width int
 		}
 		if f.Preexisting {
 			fmt.Fprintf(b, "     %s\n", st.dim("preexisting — already in the base report, not introduced by this change"))
+		}
+		if len(f.NewNames) > 0 {
+			for _, line := range wrapText(objectNames(&f), width-5) {
+				fmt.Fprintf(b, "     %s\n", line)
+			}
 		}
 		for _, line := range wrapText(f.Detail, width-5) {
 			fmt.Fprintf(b, "     %s\n", st.dim(line))
@@ -259,7 +271,7 @@ func renderFindings(b *strings.Builder, st styler, fs []model.Finding, width int
 			}
 		}
 		if f.Remediation != "" {
-			for i, line := range wrapText(f.Remediation, width-7) {
+			for i, line := range wrapText(remediation(&f), width-7) {
 				prefix := "→ "
 				if i > 0 {
 					prefix = "  "
@@ -267,6 +279,7 @@ func renderFindings(b *strings.Builder, st styler, fs []model.Finding, width int
 				fmt.Fprintf(b, "     %s\n", st.dim(prefix+line))
 			}
 		}
+		renderFix(b, st, f.Fix, width)
 		renderSafetyGuards(b, st, f, width, "     ")
 		// Every finding references its catalogue page — offline via the subcommand.
 		fmt.Fprintf(b, "     %s\n", st.dim("docs: pgbot explain-finding "+f.ID))
@@ -375,7 +388,7 @@ func renderWaits(b *strings.Builder, st styler, c *model.Context) {
 		fmt.Fprintf(b, "  %s\n", st.warn(fmt.Sprintf("only %d samples — treat the shares below as indicative, not precise", w.Samples)))
 	}
 
-	// Flatten buckets to "Type:Event share%" lines (CPU has no event), share-desc.
+	// Flatten buckets to "Type:Event share%" lines (no reported wait has no event), share-desc.
 	type line struct {
 		label string
 		share float64
@@ -383,8 +396,8 @@ func renderWaits(b *strings.Builder, st styler, c *model.Context) {
 	}
 	var lines []line
 	for _, bk := range w.Buckets {
-		if bk.Type == "CPU" || len(bk.Events) == 0 {
-			lines = append(lines, line{label: bk.Type, share: bk.Share, typ: bk.Type})
+		if bk.Type == model.NoWait || len(bk.Events) == 0 {
+			lines = append(lines, line{label: model.WaitText(bk.Type), share: bk.Share, typ: bk.Type})
 			continue
 		}
 		for _, ev := range bk.Events {
@@ -428,8 +441,8 @@ func sampleParen(text string) string {
 	return " (" + truncate(text, 32) + ")"
 }
 
-// queryTag mirrors findings.queryTag: the low 4 hex digits of a query_id.
-func queryTag(id int64) string { return fmt.Sprintf("%04x", uint64(id)&0xffff) }
+// queryTag mirrors findings.queryTag: the whole id, so it can be looked up.
+func queryTag(id int64) string { return strconv.FormatInt(id, 10) }
 
 // trimZero formats a seconds value without a trailing ".0".
 func trimZero(v float64) string {
@@ -454,7 +467,28 @@ func renderLocks(b *strings.Builder, st styler, c *model.Context) {
 		fmt.Fprintf(tw, "  %d\t%v\t%.0fs\t%s\n", ch.BlockedPID, ch.BlockingPIDs, ch.WaitSeconds, truncate(ch.BlockedQuery, 40))
 	}
 	tw.Flush()
+	if line := lockTotalsLine(c.Locks.Totals); line != "" {
+		fmt.Fprintf(b, "  %s\n", st.dim(line))
+	}
 	fmt.Fprintln(b)
+}
+
+// lockTotalsLine puts the sessions blocked now next to what the server has counted
+// since its statistics were reset (PG19+). A total, so nothing is judged by it.
+func lockTotalsLine(t *model.LockTotals) string {
+	if t == nil || t.StatsResetAt == nil {
+		return ""
+	}
+	var parts []string
+	for _, r := range t.ByType {
+		if r.Waits > 0 {
+			parts = append(parts, fmt.Sprintf("%s %s (%s s)", r.LockType, humanNum(float64(r.Waits)), humanNum(r.WaitMS/1000)))
+		}
+	}
+	if len(parts) == 0 {
+		return ""
+	}
+	return fmt.Sprintf("whole server, waits over deadlock_timeout since %s: %s", t.StatsResetAt.UTC().Format("2006-01-02 15:04 UTC"), strings.Join(parts, ", "))
 }
 
 func renderQueries(b *strings.Builder, st styler, c *model.Context) {
@@ -532,7 +566,15 @@ func renderInfra(b *strings.Builder, st styler, c *model.Context) {
 	}
 	if c.Replication != nil && c.Replication.Exactness == model.ExactnessScraped {
 		if c.Replication.IsReplica {
-			fmt.Fprintf(b, "%s  %s   replica · receiver lag %s\n", st.head("REPLICATION"), st.dim("scraped"), f2(c.Replication.ReceiverLagSec, func(v float64) string { return fmt.Sprintf("%.1fs", v) }))
+			lag := "receiver lag " + f2(c.Replication.ReceiverLagSec, func(v float64) string { return fmt.Sprintf("%.1fs", v) })
+			// All received WAL is replayed: the clock only measures an idle primary.
+			if bh := c.Replication.ReplayBehindBytes; bh != nil && *bh == 0 {
+				lag = "caught up with everything received"
+			}
+			if s := c.Replication.ReceiverStatus; s != "" {
+				lag += " · receiver " + s
+			}
+			fmt.Fprintf(b, "%s  %s   replica · %s\n", st.head("REPLICATION"), st.dim("scraped"), lag)
 		} else if len(c.Replication.Replicas) > 0 {
 			fmt.Fprintf(b, "%s  %s   %d standby(s) connected\n", st.head("REPLICATION"), st.dim("scraped"), len(c.Replication.Replicas))
 		}
@@ -634,3 +676,19 @@ func truncate(s string, n int) string {
 func humanBytes2(v float64) string { return humanBytes(int64(v)) }
 
 var _ = time.Now // keep time imported for future use
+
+// versionSupportNote says plainly when the server is outside the supported
+// range (README "Supported versions"): 13 and older are unsupported, 14–15
+// best-effort, and anything newer than the last tested release (19) is
+// untested. Empty for a supported or unknown version.
+func versionSupportNote(v int) string {
+	switch major := v / 10000; {
+	case v <= 0:
+		return ""
+	case major <= 13:
+		return fmt.Sprintf("PostgreSQL %d is not supported (end-of-life; pgbot supports 14+): some checks may be missing or wrong — a missing check is not a healthy one.", major)
+	case major > 19:
+		return fmt.Sprintf("PostgreSQL %d is newer than pgbot has been tested with (up to 19): findings that depend on renamed statistics may be missing.", major)
+	}
+	return ""
+}

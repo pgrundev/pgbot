@@ -16,7 +16,7 @@ func fs(id, obj, sev, title string) FindingState {
 }
 
 func run(at time.Time, score int, f ...FindingState) *RunRecord {
-	return &RunRecord{At: at, Fingerprint: "fp1", Database: "production", Score: score, Findings: f}
+	return &RunRecord{At: at, Fingerprint: "fp1", Database: "production", Score: &score, Findings: f}
 }
 
 func ok(at time.Time, r *RunRecord) Outcome { return Outcome{At: at, Run: r} }
@@ -329,8 +329,8 @@ func TestSnapshotExcludesSuppressedAndInfo(t *testing.T) {
 		{ID: "d", Object: "x", Severity: model.SeverityCritical, Title: "D2"},
 		{ID: "e", Severity: model.SeverityWarn, Preexisting: true},
 	}
-	r := Snapshot(c, 80, nil)
-	if len(r.Findings) != 2 || r.Notes != 1 || r.Version != "18.1" {
+	r := Snapshot(c, nil)
+	if len(r.Findings) != 2 || r.Notes != 1 || r.Version != "18.1" || r.Score != nil || r.ScoreText() != "not graded" {
 		t.Fatalf("snapshot: %+v", r)
 	}
 	if r.Findings[0].ID != "d" || r.Findings[0].Severity != model.SeverityCritical {

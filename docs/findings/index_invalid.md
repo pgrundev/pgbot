@@ -86,6 +86,8 @@ FROM pg_stat_progress_create_index;
 If **no build is running**, the index is dead and must be rebuilt:
 
 1. Drop it without locking the table: `DROP INDEX CONCURRENTLY schema.index_name;`
+   PGBot writes this statement (`fix` in `--json`) unless a build is running, builds are
+   not visible, or the index belongs to a partitioned one.
 2. Recreate it online: `CREATE INDEX CONCURRENTLY schema.index_name ON …;`
    (a plain `CREATE INDEX` takes an `ACCESS EXCLUSIVE`-adjacent `SHARE` lock that
    blocks writes for the whole build).

@@ -3,7 +3,7 @@
 All notable changes to pgbot are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/), and the project aims for
 [Semantic Versioning](https://semver.org/). The `--json` contract is versioned
-separately by `model.SchemaVersion` (currently 1.6.0).
+separately by `model.SchemaVersion` (currently 1.8.0).
 
 ## [Unreleased]
 
@@ -15,6 +15,446 @@ separately by `model.SchemaVersion` (currently 1.6.0).
   OpenRouter key. A `PGBOT_AI_BASE_URL` / `PGBOT_OPENAI_URL` override that
   points anywhere other than `https://api.aimlapi.com/v1` is refused before
   any request is sent.
+
+## [0.13.1] - 2026-12-31
+
+### Security
+- Built with Go 1.27.5, which fixes GO-2026-7049, GO-2026-7051 and GO-2026-7052 in the
+  standard library's `net/http`. 0.13.0 was built with Go 1.27.4. pgbot's own code is unchanged.
+
+### Fixed
+- `nix build` builds the checkout it is run in, and the packaged version is 0.13.0. It
+  fetched 0.9.0 before, whose tests no longer pass.
+
+## [0.13.0] - 2026-12-29
+
+Security release, and everything since 0.11.1. Update if you use `pgbot sql explain`,
+`pgbot advise` or the MCP server, if you connect through a pooler, or if you share, store or
+send pgbot's output. The fixes were prepared as 0.11.2, which was not released on its own.
+
+### Security (prepared as 0.11.2, released here)
+- `pgbot sql explain`, `pgbot advise` and the MCP tools `explain_plan` and
+  `suggest_indexes` could run functions of the inspected database. PostgreSQL evaluates
+  `IMMUTABLE` and `STABLE` functions with constant arguments while it plans a query, so
+  the plan-only `EXPLAIN` ran them with the rights of pgbot's role. Such a query is now
+  refused and the function is named. `advise` says which queries it left out for this
+  reason. `SECURITY.md` lists what the check cannot see. Connect with a `pg_monitor`
+  role, not as a superuser.
+- Query text could keep a literal value readable in reports, `--json`, the baseline
+  store and text sent to an AI provider: after a quote inside a quoted identifier
+  (`"it's"`) or inside another kind of quote, and when PostgreSQL had cut the statement
+  short inside a literal. pgbot now reads quotes the way the server does and masks a cut
+  literal to its end. Numbers such as `1e10`, `1_000_000` and `0xFF` are masked too.
+  Baselines stored by an earlier version are not rewritten.
+- Query text could show the value of a setting that was written without quotes or in
+  double quotes: `SET my.token TO "abc"`, `SET my.token = abc`, `ALTER ROLE … SET …`.
+  An application can keep a secret there. pgbot masks what a setting is set to, in the
+  server log's messages too, and keeps its name.
+- `pgbot logs --json`, and the errors of `pgbot sql explain` and of the MCP tools
+  `explain_plan` and `schema_of`, could show values that the server quotes in its own
+  error text, such as `Key (email)=(...) already exists` or `invalid input syntax for
+  type integer: "..."`. They are masked now; column and constraint names stay. Text that
+  a function raises itself (`RAISE`) has no known form: only its literals and numbers
+  are masked. `pgbot logs` without `--json` prints the server's lines unchanged, as before.
+
+### Fixed: limits stay with pgbot behind a pooler
+- Through a transaction pooler such as PgBouncer or PgDog, pgbot left its 15-second
+  statement timeout, and with older versions of PgBouncer its read-only mode, on server
+  connections that the application got next. Long statements of the application were
+  cancelled, or its writes refused. Behind a pooler pgbot now sets its limits for each of
+  its own transactions only. This also holds for a pooler that refuses pgbot's test
+  parameter in its own words or by closing the connection, such as Amazon RDS Proxy.
+
+### Added: the top queries, explained
+- `pgbot queries --analyze` explains the 5 queries with the most time in four steps, each with its
+  facts and a comment that follows from a rule: load, the query's own waits, the largest step of
+  its plan, and the fix the advisors propose. A headline says how much of the time they cover.
+- Waits come from the history of `pgbot monitor run` when it has the query, else from a live sample
+  of 5 seconds. Fewer than 20 samples are reported as too few.
+- The plan is a captured one, or the planner's own; the query is never executed. Without a plan it
+  says why. A blocked query gets its root blocker named, and no index proposed.
+- `--json` emits the document (`schema/pgbot-query-analysis-1.0.0.json`); the MCP tool
+  `analyze_queries` returns the same.
+
+### Fixed: a Seq Scan is judged by the rows it reads
+- `pgbot sql explain` and `explain_plan` looked at the rows a scan returns. A selective filter on a
+  large table, the missing index, got no remark, and a scan that returns most of its table was
+  advised to use an index. They now compare with the size of the table.
+
+### Added: one cause, one message
+- A forgotten transaction that blocks 50 clients opened three incidents, and the one about
+  connections advised to look for idle ones. `monitor run` now links incidents by session,
+  statement and time: each has a `role` (cause, symptom, independent) and `links` with evidence for
+  and against, confidence and alternatives. The next step shown is that of the cause.
+- `evaluate` answers `notices` for `incidents` (version 1.2.0): one message for each problem, which
+  is updated when its cause is found later. stderr of `monitor run` follows them.
+- The transaction of a root blocker opens its own incident, as the cause. Before, it was hidden
+  while it blocked somebody.
+- A statement that does not wait for locks is judged also while others do.
+
+### Added: a slower query names the index it lost
+- When a statement gets slower because an index was dropped, the incident names the index, with the
+  evidence, the confidence and what else it could be. The next step is about that index. Before, it
+  only said to compare plans. `evaluate` kind `incidents` (version 1.3.0) takes `changes`,
+  `statements` and `plans` for it and answers `change` in the notice.
+
+### Fixed: a long lock queue has one root
+- Sessions that queue for one row wait for the holder and for everybody ahead, so the pairs grow
+  with the square of the queue. `monitor run` stopped at its limit in the middle of a look, and a
+  waiter whose blockers were cut off was reported as a second root blocker (from about 45 clients
+  in a minute, or 63 in one look). A look is now kept with every waiter and every root, or left
+  out whole and counted as dropped. Batches from older collectors are judged without the look
+  that was cut.
+
+### Added: did the fix help?
+- `pgbot fix add`, `mark`, `list` and `show` keep what was done about a problem in the local
+  history, linked to an incident or a recommendation. They open no connection.
+- `pgbot monitor run` judges an applied fix after 1 hour, 24 hours and 7 days: `confirmed`,
+  `no_change`, `worse` or `inconclusive`, with the numbers, whether a new index is used, its size
+  and what writes cost, and everything else that changed in the period. A fix whose problem
+  returns is `reopened`. A proposed index or setting is marked applied when an inspection sees it.
+- `evaluate` answers the same question for other stores: the kind `fix_outcome`.
+
+### Added: what a wait event means
+- `evaluate` kind `wait_events`: a sentence on what the session waits for and what to look at next,
+  for the common events of PostgreSQL 14 to 19. Others are explained by their type, and a name
+  pgbot does not know is said to be unknown.
+
+### Added: a brief for every finding and incident
+- `evaluate` answers the kind `brief`: the text to paste into a coding agent, the parts it was
+  made of, and in `unknown` what was missing. It takes a finding, a recommendation or an incident,
+  and what else is known: the inspection, statements, a captured plan, a fix and its checks.
+- The brief now has the incident with its measured evidence, the inferred cause apart from it
+  (evidence for and against, confidence, other explanations), the captured plan, the existing
+  indexes of the affected tables, and how the fix will be confirmed, with the `pgbot fix add`
+  command that records it.
+- `pgbot prompt` and the MCP tool `review_brief` give the same, with what the history of
+  `pgbot monitor run` has. They also take an incident: `pgbot prompt sustained_blocking`.
+
+### Added: an agent sees the history
+- Three read-only MCP tools over what `pgbot monitor run` recorded: `incidents`, `history` (load,
+  waits, queries, blocking, metrics) and `fix_outcome`. They open no connection, are limited to
+  50 rows a list and 64 KiB, and name in `left_out` what did not fit. Without a history they say
+  that nobody collected, not that nothing happened.
+
+### Changed: a brief names no roles
+- `pgbot prompt` and `review_brief` replace role and application names and the constants in index
+  definitions, as `monitor run` does: the text is made to be handed on. SQL from which a constant
+  was removed says so.
+
+### Changed: waiting for a block is I/O
+- When several sessions need the same block, one reads it and the others wait. PostgreSQL
+  reports them as `IPC:BufferIO` (`BufferIo` from 17 on), and pgbot counted them as neither
+  I/O nor anything else, so a server that mostly waited for reads got no finding. They are
+  `IO` now in `inspect`, `waits`, `why --duration`, `monitor run` and `wait_io_bound`. The
+  event keeps PostgreSQL's name (`IPC:BufferIo`).
+- History written by older versions is counted the same way when it is read, so the update
+  does not look like a change of the workload. `evaluate` needs `wait_event` in the rows of
+  `load` for that; without it the answer has a `remark`.
+
+### Changed: memory and CPU are not guessed
+- `work_mem_overcommit` multiplied `work_mem` by `max_connections` and compared it with
+  `effective_cache_size`, which is no memory. It now takes the most active sessions seen,
+  `hash_mem_multiplier` and the measured memory of the host, and says what was observed and
+  what is assumed. The memory comes from `pgbot monitor run --host`. Without it there is no
+  finding: `inspect` and `tune` list the question as not checked, with the estimate.
+- `inspect --json` has `active_peak` and `host_memory` for that.
+- Active sessions without a wait event are shown as "No reported wait" in the terminal, the
+  HTML report, `waits`, `why --duration` and AI prompts, no longer as CPU, which nobody
+  measured. In `--json` the type is still `CPU` and the cause of `why` still `cpu_saturated`.
+
+### Added: security findings
+- `table_exposed_without_rls`: `anon` or `authenticated` can reach a table without row level
+  security. Critical when `anon` can write to it, else a warning.
+- `rls_without_policy` (note): row level security is on and no policy lets anybody in.
+- `view_bypasses_rls` (warning, PostgreSQL 15 and later): a view without `security_invoker`, or
+  a materialized view, is open to these roles.
+- `security_definer_search_path` (warning): a `SECURITY DEFINER` function has no `search_path`.
+- The first three need a role named `anon` or `authenticated`. Elsewhere they are
+  `not_applicable` in `security.checks` of `--json`, which is not a pass.
+- They need only the catalog, so `lint` reports them too. **A pipeline that passed can fail after
+  this update** without a change to its migrations. The findings are real; `[[ignore]]` takes
+  one table, view or function each, and `--fail-on-new` compares with a base report that was
+  written again with this version.
+- Each lists at most 50 objects, and `unlisted` in `--json` counts the rest. Ignoring every
+  listed object does not hide the others. An `[[ignore]]` object may name an array type, as in
+  `app.f(integer[])`.
+
+### Added: incidents
+- `pgbot monitor run` follows problems over time and keeps incidents in `history.db`. It
+  logs one line when one opens, gets worse or ends, and `pgbot history incidents` lists
+  them. Limits are set in `.pgbot.toml` (`[incidents.<kind>]`); `--config` names the file.
+- Rules for a disk nearly full, failing WAL archiving, WAL kept by an inactive slot, and a replica
+  that disconnected. Any other critical finding of the periodic inspection opens an incident of
+  its own (`critical_finding`), which ends only when a later inspection has read the same data.
+- `pgbot evaluate` has two more kinds: `incidents` and `incident_rules`. Critical findings are
+  followed when the caller sends `follow_findings`, see `docs/evaluate.md`.
+- The metric `pg_replicas` no longer counts a running `pg_basebackup`.
+- `--json` says whether the catalog and the narrow identity columns could be read (`schema_read`,
+  `sequences.narrow_identity_read`).
+- Batches carry `pg_connections_usable` and `backend_type` of sessions that are no clients.
+  A receiver that checks metric names must know the new one before collectors are updated.
+
+### Changed: faster on large schemas
+- pgbot's own catalog queries run with `jit = off`. On 5,000 tables PostgreSQL spent more
+  time compiling them than running them: an inspection's work beyond its sampling window
+  fell from 1.6 to 0.9 seconds. Statements of `pgbot sql run` keep the server's setting.
+- `docs/reference.md` lists every command, MCP tool, finding, advice, incident rule and metric.
+
+### PostgreSQL 19
+- PostgreSQL 19 is supported and tested like 16 to 18. HypoPG is packaged for it, so
+  `advise` works too.
+- `locks.totals` in `--json` holds the server's own counters of lock waits
+  (`pg_stat_lock`, 19+) per lock type, with the time of their last reset. The terminal
+  shows them under the sessions blocked now. They are totals, and no finding uses them.
+  Older versions give the reason why they are missing.
+- Fixed on 19: logical subscriptions could not be read at all, so their errors went
+  unnoticed (`sync_error_count` was split in two); `pgbot logs` did not recognize
+  completed checkpoints; `wait_lwlock_pressure` missed contention on buffer content, which
+  19 reports as `Buffer:*` (the load history keeps it in the class `LWLock`); a `REPACK`
+  in progress was shown as `cluster`.
+- On 17 and newer a subscription is listed once, also while it copies sequences or
+  applies a transaction in parallel.
+
+### Changed severity
+- `blocking_chains` was `critical` for a wait of any length. It is now `info` below 30
+  seconds, `warn` from there on or when the wait is not known, and `critical` from 5
+  minutes. A pipeline with `--fail-on critical` passes where it failed before.
+- `txid_wraparound` and `mxid_wraparound` become `critical` at 1.6 billion.
+
+### Changed exit code: `--fail-on-new`
+A pipeline that passed can fail after this update, without a change to the migration
+or the base report. The new failures are real.
+
+- `lint` and `inspect` with `--fail-on-new` exit non-zero when a table that already had
+  an unindexed foreign key gets another one, also when an old one was fixed at the same
+  time. Before, the finding was taken for an old one and the run passed. The same goes
+  for a second narrow identity column of a table and another collation whose version
+  changed.
+- Rows are told apart by the columns, column or collation name (`row_keys` in `--json`),
+  not by sizes or counts in the text. A base report of an older version has no
+  `row_keys`: those rows are compared by count per object, and stderr says so. Write
+  the base report again to compare exactly.
+
+### Health score
+- `inspect --json`, `analyze`, `advise --kind … --json`, MCP `inspect`, the terminal, the
+  HTML report and `monitor` show one `health_score`: the score, a state in words, what
+  could not be seen, and five categories with the findings that cost points: performance,
+  indexing, reliability, capacity and security. Every finding belongs to exactly one.
+  `--json` → **1.8.0**, the analysis documents → **1.1.0** (additive).
+- A category whose evidence could not be read has no score and is `unknown`. An inspection
+  from an older version has no evidence for security, so its state is at most `good`.
+- The formula is the old one (10 / 3 / 1 per critical, warning and note) with one change:
+  a warning with a confidence under 0.5 costs 1 instead of 3, so some scores rise by 2.
+- An open critical finding makes the state `critical` at any score. Without the
+  database's counters and sessions there is no score any more ("not graded"), where an
+  empty report used to read 100/100.
+- Under `--all-databases` a database's score counts the cluster-wide findings that are
+  listed only once, so it is the same as when the database is inspected alone.
+
+### Added
+- `outlook` in `--json`: days until a sequence runs out, database size in 30 and 90 days,
+  connections that only rise, and the used share of the transaction-id limits, from
+  earlier runs in the local store or from `history` in the input of `analyze`.
+- `sequence_exhaustion` also counts the date: a warning under 180 days, critical under 30
+  days once half the range is used.
+- `replication_slot_inactive` is critical when `wal_status` is `unreserved`.
+- New notes `connections_growing` and `idle_connections_high`.
+- Every finding names its `category`.
+- `fk_unindexed` and `index_invalid` carry `fix`: the statement for review with every name
+  quoted, its risk, and what to check first. It is in `--json`, the terminal, the HTML
+  report and `pgbot prompt`. No statement is given where it cannot be stated exactly.
+- `analyze` keeps the suppressions marked in the snapshot.
+- `pgbot evaluate` has the kind `history`: a program that keeps collected batches in a
+  store of its own sends grouped rows and gets the sections of `pgbot history` back. The
+  request is described in `docs/evaluate.md`, the defaults in `--describe`.
+- `pgbot history --json` (schema 1.1.0) says when a statement ran inside a function
+  (`top_level`), which plan a statement had before its shape changed
+  (`previous_plan_id`), and gives each gap and missing comparison a `code`.
+
+### Query advice
+- `pgbot evaluate` has the kind `query_windows`: another store gets the same comparison
+  of statements, with the same remarks on gaps and dropped records.
+- A statement that also runs inside a function is compared once for each, and the time
+  inside the function no longer counts twice in shares. The advice says which it is.
+
+### Changed in `pgbot history`
+- `calls` and `total_ms` are null in `--json`, no longer 0, for a statement without
+  `pg_stat_statements` counters; `mean_ms` is then null, no longer left out.
+  `hidden_housekeeping` and `seconds_by_class` are always there.
+- A statement that ran both by itself and inside a function is two rows. The time inside
+  functions is part of the caller's and no longer counts twice in `total_ms` and in what
+  is not listed.
+- Time in the future is not a gap, and an open bucket is measured up to now only.
+- A gap before the first batch says that collection had not started.
+- Where only hours are kept, the period ends on a whole hour, like the one it is compared
+  with. It used to be compared with hours cut in half.
+- The load chart uses finer steps (up to 120 points) for periods above two hours.
+- With `--category`, hidden events that name no database are counted for that category.
+- The collector counts as running for 3 minutes after its last batch, not 2.5.
+
+### Fixed
+- Behind a transaction pooler (PgBouncer, PgDog, Supabase `:6543`, Neon `-pooler`) pgbot no
+  longer changes the session. Its read-only mode and its 15-second statement timeout stayed
+  on server connections that the application got next, whose writes could then fail. pgbot
+  sets both per transaction now. `scripts/topologies.sh` tests this with real poolers.
+- The "checked" line of `inspect` no longer lists a subsystem the role could not read, or
+  deadlocks when the server counted some and no earlier run says when.
+- The periodic inspection inside the batches of `monitor run` (`--push`, `--ndjson`, the
+  spool and `history.db`) held role names, application names, standby addresses, constants
+  of index and constraint definitions, and setting values such as `primary_conninfo`. They
+  are now numbered or left out, as `docs/monitor-run.md` promises. Role names and unquoted
+  setting values are also removed from utility statements (`GRANT`, `SET ROLE`). What an
+  older collector has already written to a history file or its spool, or sent, is not
+  cleaned: delete it there if it matters. `inspect` and `activity` still show everything
+  to the person at the terminal, and `inspect` keeps its own comparison file unchanged.
+- `pgbot analyze --stdin` applies the same rules to the document it reads, so its answer
+  holds no such value even when an older collector sent it.
+- `sync_rep_degraded` no longer reports missing standbys, as critical, when the list of
+  standbys could not be read.
+- `vacuum_horizon_blocked` no longer blames a logical slot that holds only `catalog_xmin`
+  for dead rows in user tables. It names the holder that does block them; if there is
+  none, it is an `info` about the system catalogs. Near the wraparound limit it stays
+  `critical`. `table_bloat` points to it only when user tables are held back.
+- `pgbot workbook compare` takes the spread of the runs into account. A variant wins, or
+  is called slower, only when the difference is larger than its 95% margin. With no
+  `--stddev-ms` on one side, or fewer than 5 runs, the answer is "not decided" with the
+  reason (new standing `not_decided` in `--json`). Old workbook files still open; one
+  without a recorded spread no longer has a winner.
+- `pgbot logs` on PostgreSQL 16 and older names the grants that are missing for
+  `pg_current_logfile()`, not only the one for reading the file.
+- `monitor run` keeps reporting a missing `pg_monitor` once sessions were hidden,
+  instead of turning healthy whenever nobody else is connected.
+- `pgbot advise` no longer reports "a good sign" when it could not plan some of
+  the slow queries. A role with only `pg_monitor` has no `SELECT` on application
+  tables, and that failure used to be dropped silently. The report, `--json` and
+  MCP `suggest_indexes` now count those queries, their share of SELECT time and
+  the reason (`not_planned`, advise schema 1.1.0).
+- `pgbot advise --json` holds `database` and `available`, as its schema always said,
+  and prints a document with the reason when the advisor cannot run. It used to
+  print nothing.
+- Vacuum advice and `vacuum_horizon_blocked` no longer blame sessions of other
+  databases, running vacuums, or (advice only) a logical slot that holds back system
+  catalogs alone: none of them keeps dead rows of your tables.
+- Index advice: an index that differs in NULLS order is no duplicate, one partition's
+  part of a partitioned index is never proposed for dropping, a partitioned index is
+  dropped without CONCURRENTLY, and an unused index is not given an age.
+- Query comparison: a query that newly enters the stored list no longer looks slower,
+  and a rare baseline no longer gives an infinite ratio.
+- A stored plan whose statement held a line comment or two dollar-quoted texts was
+  refused as edited after it was exported and read again.
+- `workbook`: timings of a replaced text no longer count for the new one.
+- `verify request` also asks before it exports constants in the rollback.
+- Names from the server can no longer send control characters to the terminal.
+- `monitor run` lost the log records of a poll, uncounted, when a later read of the same
+  poll failed, for example at a timeout while working off a backlog.
+- History put the load and coverage totals of each batch (`pg_load`, `pg_covered`) into
+  the following minute. Average active sessions were not affected.
+- A jump of the local clock no longer deletes the collected history as expired.
+- Load is no longer counted twice when the database server's clock is set back.
+- A correction of the collector machine's clock no longer produces a batch in the future.
+- `--push`: batches of a database whose clock is minutes behind were all marked as late,
+  which receivers ignore for alerts, and dropped when it was a day behind.
+- `--push`: large captured plans no longer cost the whole batch.
+- `monitor run` refused to start for ever after its database had been created anew at the
+  same address. It now stops once and then collects it as a new target.
+- Plain text server logs written with `log_error_verbosity = verbose` are classified; before,
+  every record in them was of unknown kind and no plan was captured.
+- A new baseline store is created readable by its owner only, as the history file was already.
+  An existing file keeps its mode.
+- `monitor run` on a server with more than 20,000 distinct statements could count PGBot's own
+  statements as the application's.
+- Plain text logs without a session id: equal records of one process in the same millisecond
+  could be stored as one, after a restart or with another process's record in between.
+- After the database server's clock was set back, history could claim full coverage although
+  minutes were missing.
+- The history's `-wal` file shrinks back to 8 MB after a large write.
+- Text, SARIF and JUnit name the objects of a finding, up to ten. With
+  `--fail-on-new` they name and count only the new ones: "1 new foreign key(s)
+  without a supporting index, new: public.refunds" instead of "2 foreign key(s)"
+  at "cluster". JSON keeps every field and adds `new_objects`. Space to reclaim is
+  added up for the new indexes only.
+- SARIF results point to a file (`physicalLocation`), which GitHub documents as required
+  and earlier versions left out: `.pgbot.toml`, or the file given with `--sarif-file`
+  (action input `sarif-file`). The object names stay in `logicalLocations`. This follows
+  GitHub's documentation; an upload to GitHub was not tried.
+- SARIF of a suppressed finding contained `null` members, which SARIF 2.1.0 does not allow.
+- SARIF results carry `partialFingerprints.primaryLocationLineHash`, made of the
+  finding and its single object. GitHub documents that it recognizes an alert by this
+  value and the rule id, so an alert now stays the same when a finding gains an object.
+  Earlier versions sent none, and GitHub does not document how it matches those:
+  existing alerts may be closed and opened once more after the update.
+- The lock wait gauge no longer says `ok` when sampled sessions waited on locks but
+  none was blocked at the end of the window.
+- `pgbot advise` finds the index missing behind `ORDER BY … LIMIT`, looks only at
+  the connected database, and leaves out pgbot's own statements.
+- `pgbot ask` answers the question that was asked. It used `explain`'s
+  whole-report prompt, so every question got the same health summary. It also
+  sees the top statements by total time, so questions about a query id can be
+  answered.
+
+### Added
+- `pgbot evaluate` and the MCP tool `evaluate`: one versioned interface to PGBot's
+  judgement for other programs. Evidence goes in as JSON, findings, advice and verdicts come
+  out, with no connection, configuration or state. `--describe` lists the kinds and their
+  default thresholds. See `docs/evaluate.md`; `testdata/scenarios` holds shared examples.
+- The verdict on a tested change (kind `verify`) is now decided here, from the timings and
+  checks a runner recorded, so any runner reaches the same one.
+- `scripts/oss-only.sh` shows that pgbot alone, on a network without a way out, answers every
+  diagnostic question.
+- `pgbot monitor run --connect-socket PATH` connects through a local forwarder
+  while TLS keeps checking the real host; `--status-file PATH` reports the
+  collector's state from the start, also when the database was never reached;
+  `--collector-id NAME` keeps a collector's name when it is replaced.
+- `pgbot ask --markdown` formats the answer for chat front ends.
+- `pgbot advise --kind index|query|vacuum|plan|all`: advisors with evidence,
+  confidence, risk, SQL to review and rollback, and a list of what could not be
+  checked. `advise list|show|dismiss|reopen` keep their state. Plain
+  `pgbot advise` keeps its options and output.
+- `pgbot analyze --stdin` runs the same analyzers on a versioned JSON document,
+  without a database or the local store.
+- `pgbot plan import|list|show|diff` for captured plans, with constants removed
+  before anything is stored.
+- `pgbot workbook` records one query's optimization in one file.
+- `pgbot verify request|result` exchange files with an external test runner.
+- `inspect` and `advise --kind query` compare periods of the `pgbot monitor run`
+  history when there is one, say so, and state how much of each period was
+  observed. `--no-store` reads no history; `--history` names another file.
+- For a query that got slower or busier, the advice names the last captured plan
+  before the change and the first after it, says whether the structure changed,
+  and prints the `pgbot plan diff` command. `plan show` and `plan diff` also find
+  the plans `monitor run` captured.
+- [docs/quickstart.md](docs/quickstart.md): one slow query from the first report to a
+  test request, on a sample database.
+- `pgbot prompt` writes a review brief for a recommendation or finding, without AI.
+- `pgbot inspect` shows the strongest recommendations its findings do not already
+  tell, and a NOT CHECKED list with the missing privilege and the next command.
+- MCP tools `advise`, `list_advice`, `review_brief`, `list_plans`, `show_plan`,
+  `diff_plans` and `workbook`.
+- Findings `deadlocks`, `replica_behind` and `subscription_errors`.
+- `--json` 1.7.0 (additive): usable connection slots, root blockers, per-query
+  blocks and temp use, vacuum counters and ages, the index catalogue, replication
+  positions with what the role could not read, `advice` and `not_checked`.
+- **`pgbot monitor run` — continuous collection on Linux and macOS.** Samples
+  activity, waits, blocking, statement and throughput movement in the
+  foreground and keeps it in a local file; `pgbot history` reads any past period
+  back with its coverage, gaps and the previous period. No account or network
+  service. `monitor check-config` and `monitor health` go with it. See
+  [docs/monitor-run.md](docs/monitor-run.md).
+- `pgbot logs import` classifies server log files offline, and
+  `monitor run --log-file` or `--server-log` follows a live log. Only sanitized
+  events are stored; `auto_explain` JSON plans become captured plans.
+- `monitor run --host` adds CPU, memory, disk and filesystem figures of a
+  machine that you map to the database explicitly.
+- `monitor run --push` (off by default) also sends the batches to an address of
+  your choice, through a bounded spool on disk.
+
+### Changed
+- Findings and gauges print the whole query id instead of four hex digits that no
+  command accepted.
+- `connection_saturation` counts against the slots an ordinary role can use.
+- `pgbot vacuum` and MCP `vacuum_health` apply PostgreSQL's own rule: planner row
+  counts, insert-triggered vacuums and the PostgreSQL 18 cap.
 
 ## [0.11.1] - 2026-11-24
 
@@ -874,6 +1314,8 @@ separately by `model.SchemaVersion` (currently 1.6.0).
   1.25.13, and golang.org/x/text to v0.39.0; `govulncheck` now runs in CI and
   reports no vulnerabilities.
 
+[0.13.1]: https://github.com/pgrundev/pgbot/releases/tag/v0.13.1
+[0.13.0]: https://github.com/pgrundev/pgbot/releases/tag/v0.13.0
 [0.11.1]: https://github.com/pgrundev/pgbot/releases/tag/v0.11.1
 [0.11.0]: https://github.com/pgrundev/pgbot/releases/tag/v0.11.0
 [0.10.0]: https://github.com/pgrundev/pgbot/releases/tag/v0.10.0

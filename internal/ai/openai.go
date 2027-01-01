@@ -163,16 +163,16 @@ func (m *openaiModel) Generate(ctx context.Context, c Call) (*Response, error) {
 	var werr wireError
 	if err := json.Unmarshal(body, &werr); err == nil {
 		if msg := werr.message(); msg != "" {
-			return nil, fmt.Errorf("%s error (HTTP %d): %s", Host(m.provider.BaseURL), resp.StatusCode, msg)
+			return nil, statusErr(resp.StatusCode, "%s error (HTTP %d): %s", Host(m.provider.BaseURL), resp.StatusCode, msg)
 		}
 	}
 
 	var cr chatResponse
 	if err := json.Unmarshal(body, &cr); err != nil {
-		return nil, fmt.Errorf("%s returned unparseable response (HTTP %d)", Host(m.provider.BaseURL), resp.StatusCode)
+		return nil, statusErr(resp.StatusCode, "%s returned unparseable response (HTTP %d)", Host(m.provider.BaseURL), resp.StatusCode)
 	}
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("%s HTTP %d", Host(m.provider.BaseURL), resp.StatusCode)
+		return nil, statusErr(resp.StatusCode, "%s HTTP %d", Host(m.provider.BaseURL), resp.StatusCode)
 	}
 	if len(cr.Choices) == 0 {
 		return nil, fmt.Errorf("%s returned no choices", Host(m.provider.BaseURL))

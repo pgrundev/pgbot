@@ -5,7 +5,7 @@ connected · app · postgres 17.10 · read-only · — window
   rollbacks  [░░░░░░░░░░░░░░░░░░░░]  —         not measurable
   idle idx   [░░░░░░░░░░░░░░░░░░░░]  —         not measurable
 
-Database health: 97/100
+Database health: 97/100 · unknown · 0% observed
 
 WARNING
 ● 1 unused index

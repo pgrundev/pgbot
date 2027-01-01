@@ -2,7 +2,9 @@ package main
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
+	"slices"
 	"strings"
 
 	"github.com/pgrundev/pgbot/internal/model"
@@ -21,7 +23,9 @@ func applyFailOnNew(c *model.Context, path string) error {
 	if err := validateBase(base, c); err != nil {
 		return err
 	}
-	markPreexisting(c, base)
+	if ids := markPreexisting(c, base); len(ids) > 0 {
+		fmt.Fprintf(os.Stderr, "pgbot: the base report is from an older version, so %s could only be compared by count per object; write it again with this version\n", strings.Join(ids, " and "))
+	}
 	return nil
 }
 
@@ -70,49 +74,99 @@ func profileName(p string) string {
 	return p
 }
 
-// markPreexisting flags every head finding whose findings are all already in base
-// at the same or lower severity. Identity is (id, object) — the stable Object from
-// B2-0. An aggregate finding expands to one identity per Objects[] row, so a new
-// evidence entry inside an otherwise-existing finding (a fourth unindexed FK on
-// top of three) is correctly seen as new; a finding is preexisting only when EVERY
-// one of its rows is old AND un-escalated. Cluster-scoped findings have an empty
-// object, so identity is the id alone.
-func markPreexisting(head, base *model.Context) {
-	baseRank := map[findingKey]int{}
-	for _, bf := range base.Findings {
-		r := severityRank(bf.Severity)
-		for _, k := range expandKeys(bf) {
-			if r > baseRank[k] {
-				baseRank[k] = r
-			}
+// markPreexisting flags every head finding whose rows are all already in base at
+// the same or a lower severity, and names the rows that are not.
+//
+// A row is identified by finding, object and key (model.Finding.RowKeys), never by
+// its text, so a changed size is not news while a second unindexed foreign key on
+// the same table is. Equal rows are counted. A base written before RowKeys existed
+// can only be counted per object; the findings that needed this are returned.
+func markPreexisting(head, base *model.Context) (countedOnly []string) {
+	type seen struct{ count, rank int }
+	exact, perObject := map[rowID]seen{}, map[rowID]seen{}
+	keyed := map[string]bool{}
+	note := func(m map[rowID]seen, id rowID, rank int) {
+		s := m[id]
+		m[id] = seen{s.count + 1, max(s.rank, rank)}
+	}
+	for _, f := range base.Findings {
+		keyed[f.ID] = keyed[f.ID] || len(f.RowKeys) > 0
+		for _, r := range findingRows(f) {
+			note(exact, r, severityRank(f.Severity))
+			r.key = ""
+			note(perObject, r, severityRank(f.Severity))
+		}
+		if len(f.Objects) == 0 { // an old base lists such rows only as evidence
+			id := rowID{finding: f.ID, object: f.Object}
+			perObject[id] = seen{max(len(f.Evidence), 1), perObject[id].rank}
 		}
 	}
 	for i := range head.Findings {
 		f := &head.Findings[i]
-		hr := severityRank(f.Severity)
-		anyNew := false
-		for _, k := range expandKeys(*f) {
-			br, ok := baseRank[k]
-			if !ok || hr > br { // absent from base, or severity escalated (regression)
-				anyNew = true
-				break
+		rows, known, rank := findingRows(*f), exact, severityRank(f.Severity)
+		// The base may not have the finding at all; then everything is new anyway.
+		old := len(f.RowKeys) > 0 && !keyed[f.ID]
+		if old {
+			known = perObject
+		}
+		used := map[rowID]int{}
+		var added, escalated []int
+		for i, r := range rows {
+			if old {
+				r.key = ""
+			}
+			b := known[r]
+			if used[r]++; used[r] > b.count {
+				added = append(added, i)
+			} else if rank > b.rank {
+				escalated = append(escalated, i)
+			}
+			if old && b.count > 0 && !slices.Contains(countedOnly, f.ID) {
+				countedOnly = append(countedOnly, f.ID)
 			}
 		}
-		f.Preexisting = !anyNew
+		if len(added) == 0 { // a new row that raises the severity is the news, not the old ones
+			added = escalated
+		}
+		f.Preexisting = len(added) == 0
+		for _, i := range added {
+			r := rows[i]
+			if len(f.Objects) == 0 && len(f.RowKeys) == 0 {
+				continue // the finding is its own only row
+			}
+			name := r.object
+			switch {
+			case len(f.Objects) == 0:
+				name = r.key
+			case r.key != "" && !(old && perObject[rowID{r.finding, r.object, ""}].count > 0): // which of them is new is unknown there
+				name += " (" + r.key + ")"
+			}
+			if len(f.Objects) > 0 {
+				f.NewObjects = append(f.NewObjects, r.object)
+			}
+			f.NewNames = append(f.NewNames, name)
+			if i < len(f.RowBytes) {
+				f.NewBytes += f.RowBytes[i]
+			}
+		}
 	}
+	return countedOnly
 }
 
-type findingKey struct{ id, object string }
+type rowID struct{ finding, object, key string }
 
-// expandKeys is the finding's identity set: one (id, object) per aggregate row, or
-// the single (id, object) for a non-aggregate finding.
-func expandKeys(f model.Finding) []findingKey {
-	if len(f.Objects) > 0 {
-		ks := make([]findingKey, 0, len(f.Objects))
-		for _, o := range f.Objects {
-			ks = append(ks, findingKey{f.ID, o})
+// findingRows are the identities in a finding, aligned with its rows: a finding
+// without rows is one.
+func findingRows(f model.Finding) []rowID {
+	rows := make([]rowID, max(len(f.Objects), len(f.RowKeys), 1))
+	for i := range rows {
+		rows[i] = rowID{finding: f.ID, object: f.Object}
+		if i < len(f.Objects) {
+			rows[i].object = f.Objects[i]
 		}
-		return ks
+		if i < len(f.RowKeys) {
+			rows[i].key = f.RowKeys[i]
+		}
 	}
-	return []findingKey{{f.ID, f.Object}}
+	return rows
 }

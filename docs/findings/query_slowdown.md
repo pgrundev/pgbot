@@ -18,7 +18,7 @@ related: [stale_statistics]
 
 Comparing this run against a stored **baseline snapshot**, a query's mean execution time
 regressed sharply. pgbot scans the `query.mean_ms` deltas and picks the worst one meeting
-both bars: the factor `After/Before` is **at least 2×** (`querySlowdownFactor = 2.0`) *and*
+both bars: the factor `After/Before` is **at least 2×** (`QuerySlowdownFactor = 2.0`) *and*
 the new mean is **at least 10 ms** (`querySlowdownMinMs = 10.0`), so trivially fast queries
 that double from 0.1 ms to 0.2 ms aren't flagged as noise. The mean itself is
 `total_exec_time / calls` from `pg_stat_statements` for that normalized query.

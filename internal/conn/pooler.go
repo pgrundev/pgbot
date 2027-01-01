@@ -20,6 +20,13 @@ type PoolerInfo struct {
 	Detected       bool
 	SimpleProtocol bool   // named prepared statements failed (a transaction-pooler signal)
 	Hint           string // provider-specific fix, for the error message
+	// SharedSessions: there is a pooler (it refused or dropped a startup
+	// parameter, or was recognised otherwise), so this
+	// client's server connections are shared with other clients. pgbot then
+	// never changes session state (a session SET would stay on a server
+	// connection the application gets next), and pins its timeouts per
+	// transaction instead.
+	SharedSessions bool
 }
 
 // detectPooler runs two probes on an already-open connection:
@@ -50,7 +57,7 @@ func detectPooler(ctx context.Context, c *pggo.Conn, cc *pggo.Config) PoolerInfo
 	want := fmt.Sprintf("pgbot_probe_%d", nonce())
 	if _, err := c.Exec(ctx, "SET application_name = '"+want+"'"); err == nil {
 		var got string
-		err := c.QueryRow(ctx, "SELECT current_setting('application_name')").Scan(&got)
+		err := c.QueryRow(ctx, Tag("SELECT current_setting('application_name') FROM "+OwnRow)).Scan(&got)
 		if err == nil && got != want {
 			info.Detected = true
 		}
@@ -99,7 +106,7 @@ func detectPgDog(ctx context.Context, c *pggo.Conn) bool {
 	}
 	var control, shard *string
 	err := c.QueryRow(ctx,
-		"SELECT current_setting('pgbot.probe', true), current_setting('pgdog.shard', true)").Scan(&control, &shard)
+		Tag("SELECT current_setting('pgbot.probe', true), current_setting('pgdog.shard', true) FROM "+OwnRow)).Scan(&control, &shard)
 	// Clean up with SET … TO DEFAULT, never RESET: SET of a dotted name is
 	// accepted even by a backend that never saw the parameter, while RESET
 	// errors there — and pgbot must not book server errors it would then report.

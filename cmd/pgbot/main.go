@@ -34,39 +34,7 @@ func main() {
 	// separate commands. No two pgbot commands differ only by case.
 	cobra.EnableCaseInsensitive = true
 
-	root := &cobra.Command{
-		Use:           "pgbot",
-		Short:         "In-database observability for PostgreSQL",
-		Long:          "pgbot connects read-only to a PostgreSQL database and reports its health,\nqueries, tables, indexes and what changed since last time — pure SQL, no agent required.",
-		SilenceUsage:  true,
-		SilenceErrors: true,
-		Version:       version,
-	}
-	root.AddCommand(newInspectCmd())
-	root.AddCommand(newBaselinesCmd())
-	root.AddCommand(newExplainCmd())
-	root.AddCommand(newAskCmd())
-	root.AddCommand(newIndexesCmd())
-	root.AddCommand(newQueriesCmd())
-	root.AddCommand(newVacuumCmd())
-	root.AddCommand(newTablesCmd())
-	root.AddCommand(newTuneCmd())
-	root.AddCommand(newMCPCmd())
-	root.AddCommand(newConfigCmd())
-	root.AddCommand(newAdviseCmd())
-	root.AddCommand(newExplainFindingCmd())
-	root.AddCommand(newDiffCmd())
-	root.AddCommand(newLintCmd())
-	root.AddCommand(newInitCmd())
-	root.AddCommand(newWhyCmd())
-	root.AddCommand(newLogsCmd())
-	root.AddCommand(newWaitsCmd())
-	root.AddCommand(newERDCmd())
-	root.AddCommand(newActivityCmd())
-	root.AddCommand(newReportCmd())
-	root.AddCommand(newSQLCmd())
-	root.AddCommand(newSchemaCmd())
-	root.AddCommand(newMonitorCmd())
+	root := newRootCmd()
 
 	// --ssh-tunnel is global: every command that takes a connection can need it,
 	// and it changes only HOW the DSN is reached, never what is inspected.
@@ -99,6 +67,47 @@ func main() {
 		}
 		os.Exit(exitFailure)
 	}
+}
+
+// newRootCmd is the whole command tree. docs/reference.md lists it.
+func newRootCmd() *cobra.Command {
+	root := &cobra.Command{
+		Use:           "pgbot",
+		Short:         "In-database observability for PostgreSQL",
+		Long:          "pgbot connects read-only to a PostgreSQL database and reports its health,\nqueries, tables, indexes and what changed since last time — pure SQL, no agent required.",
+		SilenceUsage:  true,
+		SilenceErrors: true,
+		Version:       version,
+	}
+	root.AddCommand(newInspectCmd())
+	root.AddCommand(newBaselinesCmd())
+	root.AddCommand(newExplainCmd())
+	root.AddCommand(newAskCmd())
+	root.AddCommand(newAICmd())
+	root.AddCommand(newIndexesCmd())
+	root.AddCommand(newQueriesCmd())
+	root.AddCommand(newVacuumCmd())
+	root.AddCommand(newTablesCmd())
+	root.AddCommand(newTuneCmd())
+	root.AddCommand(newMCPCmd())
+	root.AddCommand(newConfigCmd())
+	root.AddCommand(newAdviseCmd())
+	root.AddCommand(newExplainFindingCmd())
+	root.AddCommand(newDiffCmd())
+	root.AddCommand(newLintCmd())
+	root.AddCommand(newInitCmd())
+	root.AddCommand(newWhyCmd())
+	root.AddCommand(newLogsCmd())
+	root.AddCommand(newWaitsCmd())
+	root.AddCommand(newERDCmd())
+	root.AddCommand(newActivityCmd())
+	root.AddCommand(newReportCmd())
+	root.AddCommand(newSQLCmd())
+	root.AddCommand(newSchemaCmd())
+	root.AddCommand(newMonitorCmd())
+	root.AddCommand(newHistoryCmd(), newFixCmd())
+	root.AddCommand(newAnalyzeCmd(), newEvaluateCmd(), newPlanCmd(), newWorkbookCmd(), newVerifyCmd(), newPromptCmd())
+	return root
 }
 
 // usageError tags an error a handler raises for a bad flag VALUE (e.g.

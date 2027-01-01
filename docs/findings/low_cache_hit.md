@@ -16,7 +16,7 @@ related: [seq_scan_heavy, wait_io_bound]
 
 ## What pgbot observed
 
-The buffer-cache hit ratio over the sample window fell below `cacheHitWarn = 0.90` — i.e.
+The buffer-cache hit ratio over the sample window fell below `CacheHitWarn = 0.90` — i.e.
 **under 90%** of block reads were served from `shared_buffers` and more than 10% went to
 disk. pgbot computes it as `1 − blks_hit/(blks_hit + blks_read)` from `pg_stat_database`
 over the window between its two counter samples.

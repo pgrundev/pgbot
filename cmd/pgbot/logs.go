@@ -59,6 +59,7 @@ output shows log lines verbatim; --json scrubs literals (the machine contract).`
 	fl.BoolVar(&f.jsonOut, "json", false, "one JSON object per entry (literals scrubbed)")
 	fl.BoolVar(&f.noColor, "no-color", false, "disable ANSI color")
 	fl.DurationVar(&f.timeout, "timeout", 30*time.Second, "wall-clock budget (ignored with --live)")
+	cmd.AddCommand(newLogsImportCmd())
 	return cmd, f
 }
 
@@ -156,8 +157,9 @@ func runLogs(cmd *cobra.Command, args []string, f logsFlags) error {
 	return err
 }
 
-// logsErr turns the two expected failures into their fixes: no collector, and
-// the one missing GRANT.
+// logsErr turns the expected failures into their fixes: no collector, and the
+// missing GRANTs. Before PostgreSQL 17 pg_monitor may not ask for the log's name
+// either; then all of them are printed, so the next run does not fail again.
 func logsErr(err error, connString string) error {
 	var pgErr *pggo.PgError
 	if errors.As(err, &pgErr) && pgErr.Code == "42501" { // insufficient_privilege
@@ -165,7 +167,11 @@ func logsErr(err error, connString string) error {
 		if cfg, cerr := pggo.ParseConfig(connString); cerr == nil && cfg.User != "" {
 			user = cfg.User
 		}
-		return fmt.Errorf("reading the server log needs one grant beyond pg_monitor — run as an admin:\n\n  %s\n\n(%s)",
+		if errors.Is(err, pglog.ErrLogName) {
+			return fmt.Errorf("on this PostgreSQL version pg_monitor may not look up the server log's name — run as an admin, in this database:\n\n  %s\n  %s\n\n(%s)",
+				strings.ReplaceAll(pglog.NameGrantSQL(user), "\n", "\n  "), pglog.ReadGrantSQL(user), pgErr.Message)
+		}
+		return fmt.Errorf("reading the server log needs one grant beyond pg_monitor — run as an admin, in this database:\n\n  %s\n\n(%s)",
 			pglog.ReadGrantSQL(user), pgErr.Message)
 	}
 	return err
@@ -233,11 +239,11 @@ func parseLevels(s string) (map[pglog.Level]bool, error) {
 }
 
 // jsonLogLine renders one entry as a single scrubbed NDJSON line — the
-// machine contract. Message and detail pass through the same literal scrubber
-// as every other query text pgbot emits.
+// machine contract. Message and detail lose their literals, as all query text pgbot
+// emits, and the row values that server errors quote.
 func jsonLogLine(e pglog.Entry) string {
-	e.Message = conn.ScrubQueryText(e.Message)
-	e.Detail = conn.ScrubQueryText(e.Detail)
+	e.Message = conn.ScrubErrorText(e.Message)
+	e.Detail = conn.ScrubErrorText(e.Detail)
 	e.Detail = strings.ReplaceAll(e.Detail, "\n", " ")
 	b, err := json.Marshal(e)
 	if err != nil {

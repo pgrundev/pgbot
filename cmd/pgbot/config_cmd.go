@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"os"
 	"sort"
@@ -68,6 +69,17 @@ func runConfigCheck(path string) error {
 		sort.Strings(ids)
 		for _, id := range ids {
 			fmt.Printf("  %-32s → %s\n", id, cfg.Severity[id])
+		}
+	}
+
+	if len(cfg.Incidents) > 0 {
+		fmt.Println("\nincident rules:")
+		for _, o := range cfg.Incidents {
+			set, err := json.Marshal(o)
+			if err != nil {
+				return err
+			}
+			fmt.Printf("  %s\n", set)
 		}
 	}
 

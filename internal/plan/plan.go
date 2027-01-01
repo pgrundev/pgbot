@@ -2,9 +2,12 @@
 // is not a DBA can read: a parsed node tree, a one-line plain-English gloss per
 // node, and a short list of deterministic observations about the plan's shape.
 //
-// Everything here works on the planner's ESTIMATES. pgbot only ever runs the
-// plan-only form of EXPLAIN — the inspected query is never executed — so no
-// number in this package is a measurement, and callers must say so.
+// Node, Observe and Fetch work on the planner's ESTIMATES. pgbot only ever runs
+// the plan-only form of EXPLAIN — the inspected query is never executed — so no
+// number there is a measurement, and callers must say so.
+//
+// Document is a sanitized plan somebody else captured (auto_explain, a file, an
+// isolated branch). Only its "executed" mode carries measurements.
 package plan
 
 import (
@@ -45,6 +48,10 @@ type Node struct {
 	ParallelAware      bool     `json:"Parallel Aware"`
 	WorkersPlanned     int      `json:"Workers Planned"`
 	Plans              []Node   `json:"Plans"`
+
+	// TableRows is the size of the table a Seq Scan reads, from FillTableRows.
+	// It is not part of a plan; 0 means unknown.
+	TableRows float64 `json:"-"`
 }
 
 type explainRoot struct {

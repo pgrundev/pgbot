@@ -26,4 +26,17 @@ package model
 // increment, cycle and column_limited (direction- and column-aware bounds); a
 // collation mismatch gains `unreferenced` (nothing uses that collation). New keys
 // are omitted when unset, so a 1.5.0 consumer still parses 1.6.0 output.
-const SchemaVersion = "1.6.0"
+//
+// 1.7.0: additive only — evidence for the advisors: per-query blocks, spills and
+// I/O time; per-table vacuum inputs, ages and storage options, plus tables.watch;
+// indexes.catalog; usable connection capacity; deadlock total; blocking roots;
+// replication positions, slot horizons and subscription errors; the advice and
+// not_checked summaries. Every new key is omitted when unknown, so a missing
+// value is never a zero and a 1.6.0 consumer still parses 1.7.0 output.
+//
+// 1.8.0: additive only — health_score (the score, its state, categories and gaps),
+// outlook (trends of sequences, size and connections, and the shares of the
+// transaction-id limits), Finding.category and Finding.fix, and the exact column
+// names of an unindexed foreign key; active_peak and host_memory; security;
+// locks.totals (pg_stat_lock, PostgreSQL 19+). A 1.7.0 consumer still parses it.
+const SchemaVersion = "1.8.0"

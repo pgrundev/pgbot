@@ -23,6 +23,7 @@ import (
 	"sort"
 	"time"
 
+	"github.com/pgrundev/pgbot/internal/conn"
 	"github.com/pgrundev/pggo"
 )
 
@@ -218,7 +219,7 @@ func Take(ctx context.Context, q Querier) (*Snapshot, error) {
 }
 
 func scanAll(ctx context.Context, q Querier, sql string, each func(*pggo.Rows) error) error {
-	rows, err := q.Query(ctx, sql)
+	rows, err := q.Query(ctx, conn.Tag(sql))
 	if err != nil {
 		return err
 	}

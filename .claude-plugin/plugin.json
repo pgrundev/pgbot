@@ -2,7 +2,7 @@
   "name": "pgbot",
   "displayName": "pgbot — PostgreSQL diagnostics",
   "version": "0.1.0",
-  "description": "Read-only, deterministic PostgreSQL diagnostics as an agent tool: health, slow queries, unused indexes, bloat, vacuum, config — findings-first, never writes.",
+  "description": "Read-only, deterministic PostgreSQL diagnostics as an agent tool: health, slow queries, index, query, vacuum and plan advice, bloat, config — findings-first, never writes and never runs the SQL it proposes.",
   "author": {
     "name": "pgrundev",
     "url": "https://github.com/pgrundev/pgbot"

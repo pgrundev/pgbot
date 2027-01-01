@@ -27,7 +27,7 @@ var clusterWide = map[string]bool{
 	"connections_overprovisioned": true, "checksums_disabled": true, "ignore_checksum_failure_on": true,
 	// cluster activity (pg_stat_activity)
 	"blocking_chains": true, "idle_in_transaction": true, "long_running_transaction": true,
-	"connection_saturation": true, "prepared_xact_abandoned": true, "vacuum_horizon_blocked": true,
+	"connection_saturation": true, "idle_connections_high": true, "prepared_xact_abandoned": true, "vacuum_horizon_blocked": true,
 	"wait_lock_contention": true, "wait_io_bound": true, "wait_lwlock_pressure": true,
 	"autovacuum_saturated": true, "autovacuum_long_running": true,
 	// wraparound (max across pg_database)
@@ -36,6 +36,7 @@ var clusterWide = map[string]bool{
 	"archiving_failing": true, "archiving_stalled": true, "archiving_disabled": true,
 	"sync_rep_degraded": true, "replica_lag_time": true, "replica_disconnected": true,
 	"replication_slot_inactive": true, "subscription_worker_down": true,
+	"replica_behind": true, "subscription_errors": true,
 	// checksum failures read ALL of pg_stat_database (its own SQL says so), so the
 	// finding is identical from every database — report it once, not N times.
 	"checksum_failures": true,

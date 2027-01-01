@@ -157,3 +157,28 @@ made_up_key = 5
 		t.Errorf("unknown threshold key should warn, got %v", cfg.Warnings)
 	}
 }
+
+// A function is named with its argument types, and [] there is an array, not a pattern.
+func TestLoad_arrayTypeIsNoGlob(t *testing.T) {
+	p := writeCfg(t, t.TempDir(), ".pgbot.toml", `
+schema = 1
+[[ignore]]
+finding = "security_definer_search_path"
+object = "app.f(integer[])"
+reason = "reviewed"
+expires = "2099-01-01"
+[[ignore]]
+finding = "security_definer_search_path"
+object = "app.[x"
+`)
+	cfg, err := Load(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(cfg.Ignore) != 1 || cfg.Ignore[0].Object != "app.f(integer[])" {
+		t.Fatalf("%+v %v", cfg.Ignore, cfg.Warnings)
+	}
+	if _, ok := matchObject(cfg.Ignore[0].Object, "app.f(integer[])"); !ok {
+		t.Error("it must match the function it names")
+	}
+}

@@ -27,15 +27,22 @@ is oldest:
   `backend_xmin` (a long-running query or an idle-in-transaction session), named by
   pid.
 - **`replication_slot`** — a slot in `pg_replication_slots` whose `xmin` or
-  `catalog_xmin` is set, named by slot name.
+  `catalog_xmin` is set, named by slot name. A logical slot normally has only
+  `catalog_xmin`: it keeps dead rows in the **system catalogs**, not in your tables.
 - **`standby_feedback`** — a replica's `hot_standby_feedback`, which arrives on the
   primary as a `backend_xmin` in `pg_stat_replication`, named by client address.
 - **`prepared_xact`** — a prepared (2PC) transaction in `pg_prepared_xacts`, named
   by gid. This one is invisible in `pg_stat_activity` and never times out.
 
+A holder that keeps back your tables is named first, even when a slot with only
+`catalog_xmin` is older. If such a slot is all there is, the finding is `info`, says
+"system catalogs", and does not explain dead rows in your own tables. This matches what
+`pgbot advise --kind vacuum` says.
+
 The finding **escalates to `critical` and its dimension changes from `storage` to
 `risk`** once the oldest holder's `xmin` is **1,000,000,000** transactions behind
-(`xidWraparoundWarn`) — at that point the pinned horizon is no longer just a bloat
+(`XIDAgeWarn`), including a slot's `catalog_xmin`, which stops the catalogs from
+being frozen — at that point the pinned horizon is no longer just a bloat
 problem, it is actively feeding [txid_wraparound](txid_wraparound.md). Neither
 threshold is overridable in `[thresholds]`.
 
@@ -43,9 +50,9 @@ threshold is overridable in `[thresholds]`.
 
 VACUUM can only remove a dead row version that is invisible to **every** snapshot
 that might still need it. The oldest `xmin` in use defines that cutoff — the
-horizon — and vacuum reclaims nothing newer than it, on any table in the cluster, no
+horizon — and vacuum reclaims nothing newer than it, no
 matter how much dead tuple churn has piled up. So a single forgotten transaction or
-a disconnected replication slot can freeze reclamation database-wide: dead tuples
+a disconnected physical replication slot can freeze reclamation database-wide: dead tuples
 accumulate, tables and indexes bloat, and query plans degrade as heaps fill with
 invisible rows. Left long enough it stops being a storage problem and becomes a
 correctness deadline — because the same held-back horizon also prevents *freezing*,

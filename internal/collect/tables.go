@@ -3,6 +3,7 @@ package collect
 import (
 	"context"
 	_ "embed"
+	"strconv"
 	"strings"
 	"time"
 
@@ -11,15 +12,21 @@ import (
 )
 
 // relFalse reports whether a reloption boolean string means "off" (autovacuum_enabled=false).
-func relFalse(s *string) bool {
-	if s == nil {
-		return false
-	}
-	switch strings.ToLower(*s) {
+func relFalse(s string) bool {
+	switch strings.ToLower(s) {
 	case "false", "off", "0", "no":
 		return true
 	}
 	return false
+}
+
+// optFloat reads one numeric reloption; nil when it is not set on the table.
+func optFloat(opts map[string]string, name string) *float64 {
+	v, err := strconv.ParseFloat(opts[name], 64)
+	if err != nil {
+		return nil
+	}
+	return &v
 }
 
 //go:embed sql/tables.sql
@@ -32,26 +39,32 @@ var sqlPartitions string
 type tablesCollector struct{}
 
 type tableRow struct {
-	Schema              string     `db:"schema"`
-	Table               string     `db:"table"`
-	TotalBytes          int64      `db:"total_bytes"`
-	LiveTuples          int64      `db:"live_tuples"`
-	DeadTuples          int64      `db:"dead_tuples"`
-	SeqScans            int64      `db:"seq_scans"`
-	IndexScans          int64      `db:"index_scans"`
-	ModsSinceAnalyze    int64      `db:"mods_since_analyze"`
-	Updates             int64      `db:"updates"`
-	HotUpdates          int64      `db:"hot_updates"`
-	LastAnalyze         *time.Time `db:"last_analyze"`
-	LastAutoanalyze     *time.Time `db:"last_autoanalyze"`
-	LastVacuum          *time.Time `db:"last_vacuum"`
-	LastAutovacuum      *time.Time `db:"last_autovacuum"`
-	RelAnalyzeScale     *float64   `db:"rel_analyze_scale"`
-	RelAnalyzeThreshold *float64   `db:"rel_analyze_threshold"`
-	AutovacuumCount     int64      `db:"autovacuum_count"`
-	RelAutovacEnabled   *string    `db:"rel_autovacuum_enabled"`
-	RelVacuumScale      *float64   `db:"rel_vacuum_scale"`
-	RelVacuumThreshold  *float64   `db:"rel_vacuum_threshold"`
+	Schema             string     `db:"schema"`
+	Table              string     `db:"table"`
+	TotalBytes         int64      `db:"total_bytes"`
+	LiveTuples         int64      `db:"live_tuples"`
+	DeadTuples         int64      `db:"dead_tuples"`
+	SeqScans           int64      `db:"seq_scans"`
+	IndexScans         int64      `db:"index_scans"`
+	ModsSinceAnalyze   int64      `db:"mods_since_analyze"`
+	Updates            int64      `db:"updates"`
+	HotUpdates         int64      `db:"hot_updates"`
+	LastAnalyze        *time.Time `db:"last_analyze"`
+	LastAutoanalyze    *time.Time `db:"last_autoanalyze"`
+	LastVacuum         *time.Time `db:"last_vacuum"`
+	LastAutovacuum     *time.Time `db:"last_autovacuum"`
+	AutovacuumCount    int64      `db:"autovacuum_count"`
+	Inserts            int64      `db:"inserts"`
+	Deletes            int64      `db:"deletes"`
+	VacuumCount        int64      `db:"vacuum_count"`
+	RelTuples          float64    `db:"rel_tuples"`
+	RelPages           int64      `db:"rel_pages"`
+	XIDAge             *int64     `db:"xid_age"`
+	MXIDAge            *int64     `db:"mxid_age"`
+	InsertsSinceVacuum *int64     `db:"inserts_since_vacuum"`
+	RelAllFrozen       *int64     `db:"rel_all_frozen"`
+	StorageOptions     []string   `db:"storage_options"`
+	IsTop              bool       `db:"is_top"`
 }
 
 type partitionRow struct {
@@ -79,7 +92,7 @@ func (tablesCollector) Sample(ctx context.Context, t *conn.Target, _ conn.Capabi
 	if err != nil {
 		return nil, err
 	}
-	size, err := scalar[int64](ctx, t, `SELECT pg_database_size(current_database())`)
+	size, err := scalar[int64](ctx, t, `SELECT pg_database_size(current_database()) FROM (VALUES (0)) AS pgbot(probe)`)
 	if err != nil {
 		return nil, err
 	}
@@ -101,17 +114,36 @@ func (tablesCollector) Assemble(c *model.Context, _ conn.Capabilities, s sampled
 		if tot := r.LiveTuples + r.DeadTuples; tot > 0 {
 			dead = float64(r.DeadTuples) / float64(tot)
 		}
-		tbl.Top = append(tbl.Top, model.TableStat{
+		opts := map[string]string{}
+		for _, o := range r.StorageOptions {
+			if k, v, ok := strings.Cut(o, "="); ok {
+				opts[k] = v
+			}
+		}
+		st := model.TableStat{
 			Schema: r.Schema, Name: r.Table, TotalBytes: r.TotalBytes,
 			LiveTuples: r.LiveTuples, DeadTuples: r.DeadTuples, DeadRatio: round4(dead),
 			SeqScans: r.SeqScans, IndexScans: r.IndexScans, ModsSinceAnalyze: r.ModsSinceAnalyze,
 			Updates: r.Updates, HotUpdates: r.HotUpdates,
 			LastAnalyze: r.LastAnalyze, LastAutoanalyze: r.LastAutoanalyze,
 			LastVacuum: r.LastVacuum, LastAutovac: r.LastAutovacuum,
-			AnalyzeScaleOverride: r.RelAnalyzeScale, AnalyzeThresholdOverride: r.RelAnalyzeThreshold,
-			AutovacuumCount: r.AutovacuumCount, AutovacuumDisabled: relFalse(r.RelAutovacEnabled),
-			VacuumScaleOverride: r.RelVacuumScale, VacuumThresholdOverride: r.RelVacuumThreshold,
-		})
+			AnalyzeScaleOverride:     optFloat(opts, "autovacuum_analyze_scale_factor"),
+			AnalyzeThresholdOverride: optFloat(opts, "autovacuum_analyze_threshold"),
+			AutovacuumCount:          r.AutovacuumCount, AutovacuumDisabled: relFalse(opts["autovacuum_enabled"]),
+			VacuumScaleOverride:     optFloat(opts, "autovacuum_vacuum_scale_factor"),
+			VacuumThresholdOverride: optFloat(opts, "autovacuum_vacuum_threshold"),
+			Inserts:                 &r.Inserts, Deletes: &r.Deletes, VacuumCount: &r.VacuumCount,
+			RelTuples: &r.RelTuples, RelPages: &r.RelPages, RelAllFrozen: r.RelAllFrozen,
+			InsertsSinceVacuum: r.InsertsSinceVacuum, XIDAge: r.XIDAge, MXIDAge: r.MXIDAge,
+		}
+		if len(opts) > 0 {
+			st.StorageOptions = opts
+		}
+		if r.IsTop {
+			tbl.Top = append(tbl.Top, st)
+		} else {
+			tbl.Watch = append(tbl.Watch, st)
+		}
 	}
 	for _, p := range ts.Partitions {
 		tbl.Partitioned = append(tbl.Partitioned, model.PartitionRollup{

@@ -1,0 +1,490 @@
+{
+ "name": "critical_finding_gone",
+ "summary": "The counters were read, and they show no damage.",
+ "request": {
+  "evaluate_schema_version": "1.0.0",
+  "id": "critical_finding_gone",
+  "kind": "incidents",
+  "input": {
+   "now": "2026-01-15T12:04:01Z",
+   "batch": {
+    "telemetry_schema_version": "1.0.0",
+    "batch_id": "00000000-0000-4000-8000-000000000004",
+    "collector_id": "",
+    "epoch": "00000000-0000-4000-8000-000000000000",
+    "seq": 4,
+    "target": {
+     "fingerprint": "scenario00000001",
+     "database": "shop",
+     "version_num": 170002
+    },
+    "mode": "",
+    "start": "2026-01-15T12:03:00Z",
+    "end": "2026-01-15T12:04:00Z",
+    "sent_at": "2026-01-15T12:04:01Z",
+    "coverage": {
+     "wall_seconds": 60,
+     "covered_seconds": 60,
+     "expected_polls": 0,
+     "polls": 6
+    },
+    "collectors": [
+     {
+      "name": "activity",
+      "status": "ok"
+     }
+    ],
+    "metrics": [
+     {
+      "name": "pg_connections_max",
+      "kind": "gauge",
+      "unit": "connections",
+      "at": "2026-01-15T12:03:55Z",
+      "value": 200
+     },
+     {
+      "name": "pg_connections_usable",
+      "kind": "gauge",
+      "unit": "connections",
+      "at": "2026-01-15T12:03:55Z",
+      "value": 197
+     },
+     {
+      "name": "pg_connections_used",
+      "kind": "gauge",
+      "unit": "connections",
+      "at": "2026-01-15T12:03:55Z",
+      "value": 34
+     },
+     {
+      "name": "pg_deadlocks",
+      "kind": "delta",
+      "unit": "deadlocks",
+      "at": "2026-01-15T12:03:55Z",
+      "interval_seconds": 60,
+      "value": 0
+     },
+     {
+      "name": "pg_replication_lag",
+      "kind": "gauge",
+      "unit": "bytes",
+      "at": "2026-01-15T12:03:55Z",
+      "value": 4096
+     },
+     {
+      "name": "pg_up",
+      "kind": "gauge",
+      "unit": "bool",
+      "at": "2026-01-15T12:03:55Z",
+      "value": 1
+     }
+    ],
+    "snapshot": {
+     "schema_version": "1.8.0",
+     "collected_at": "2026-01-15T12:03:40Z",
+     "fingerprint": "scenario00000001",
+     "server": {
+      "version_num": 170002,
+      "version_text": "PostgreSQL 17.2",
+      "database": "shop",
+      "started_at": "2025-12-06T12:00:00Z",
+      "uptime_seconds": 3456000,
+      "extensions": [
+       "pg_stat_statements",
+       "plpgsql"
+      ],
+      "capabilities": [],
+      "has_pg_monitor": true
+     },
+     "window": {
+      "sample_seconds": 10,
+      "stats_reset_at": "2025-12-26T12:00:00Z",
+      "postmaster_start_at": "2025-12-06T12:00:00Z",
+      "window_age_seconds": 1728000,
+      "stats_window_days": 20
+     },
+     "health": {
+      "exactness": "scraped",
+      "connections": 34,
+      "tps": 420,
+      "commits_per_sec": 419,
+      "rollbacks_per_sec": 1,
+      "rollback_ratio": 0.0024,
+      "cache_hit_ratio": 0.997,
+      "cache_blocks_sampled": 2400000,
+      "deadlocks_per_min": 0,
+      "deadlocks_total": 0,
+      "temp_bytes_per_sec": 0,
+      "tuples_returned_per_sec": 52000,
+      "tuples_written_per_sec": 310
+     },
+     "activity": {
+      "exactness": "scraped",
+      "total": 34,
+      "active": 4,
+      "idle": 30,
+      "idle_in_transaction": 0,
+      "waiting": 0,
+      "by_state": {
+       "active": 4,
+       "idle": 30
+      },
+      "longest_xact_sec": 0.4,
+      "longest_idle_xact_sec": 0,
+      "longest_active_sec": 0.4
+     },
+     "locks": {
+      "exactness": "scraped",
+      "blocked_count": 0
+     },
+     "queries": {
+      "exactness": "scraped",
+      "enabled": true,
+      "total_exec_ms": 9000000,
+      "pgss_count": 900,
+      "pgss_max": 5000,
+      "pgss_stats_reset_at": "2025-12-26T12:00:00Z",
+      "top": [
+       {
+        "queryid": 1001,
+        "query": "SELECT * FROM orders WHERE id = $1",
+        "calls": 40000000,
+        "total_ms": 3200000,
+        "mean_ms": 0.08,
+        "max_ms": 40,
+        "rows": 40000000,
+        "cache_hit": 0.999,
+        "wal_bytes": 0
+       },
+       {
+        "queryid": 1002,
+        "query": "UPDATE orders SET status = $1 WHERE id = $2",
+        "calls": 900000,
+        "total_ms": 180000,
+        "mean_ms": 0.2,
+        "max_ms": 60,
+        "rows": 900000,
+        "cache_hit": 0.998,
+        "wal_bytes": 400000000
+       }
+      ]
+     },
+     "tables": {
+      "exactness": "scraped",
+      "db_size_bytes": 19327352832,
+      "top": [
+       {
+        "schema": "public",
+        "table": "orders",
+        "total_bytes": 9663676416,
+        "live_tuples": 20000000,
+        "dead_tuples": 400000,
+        "dead_ratio": 0.0196078431372549,
+        "seq_scans": 12,
+        "index_scans": 4800000,
+        "mods_since_analyze": 100000,
+        "updates": 900000,
+        "hot_updates": 780000,
+        "last_autoanalyze": "2026-01-15T07:00:00Z",
+        "autovacuum_count": 220,
+        "last_autovacuum": "2026-01-15T06:00:00Z",
+        "reltuples": 20000000,
+        "xid_age": 60000000,
+        "mxid_age": 1000000
+       },
+       {
+        "schema": "public",
+        "table": "customers",
+        "total_bytes": 1073741824,
+        "live_tuples": 2000000,
+        "dead_tuples": 20000,
+        "dead_ratio": 0.009900990099009901,
+        "seq_scans": 12,
+        "index_scans": 4800000,
+        "mods_since_analyze": 10000,
+        "updates": 900000,
+        "hot_updates": 780000,
+        "last_autoanalyze": "2026-01-15T07:00:00Z",
+        "autovacuum_count": 220,
+        "last_autovacuum": "2026-01-15T06:00:00Z",
+        "reltuples": 2000000,
+        "xid_age": 60000000,
+        "mxid_age": 1000000
+       }
+      ]
+     },
+     "indexes": {
+      "exactness": "scraped",
+      "total": 2,
+      "scanned": 2,
+      "catalog": [
+       {
+        "schema": "public",
+        "table": "orders",
+        "index": "orders_pkey",
+        "method": "btree",
+        "keys": [
+         "id"
+        ],
+        "unique": true,
+        "primary": true,
+        "valid": true,
+        "scans": 4800000,
+        "bytes": 471859200,
+        "definition": "CREATE UNIQUE INDEX orders_pkey ON public.orders USING btree (id)"
+       },
+       {
+        "schema": "public",
+        "table": "customers",
+        "index": "customers_pkey",
+        "method": "btree",
+        "keys": [
+         "id"
+        ],
+        "unique": true,
+        "primary": true,
+        "valid": true,
+        "scans": 4800000,
+        "bytes": 47185920,
+        "definition": "CREATE UNIQUE INDEX customers_pkey ON public.customers USING btree (id)"
+       }
+      ]
+     },
+     "wal": {
+      "exactness": "scraped",
+      "bytes_per_sec": 180000,
+      "records_per_sec": 900,
+      "buffers_full": 0,
+      "dir_bytes": 1073741824,
+      "dir_files": 64
+     },
+     "io": {
+      "exactness": "scraped",
+      "checkpoints_timed": 9800,
+      "checkpoints_requested": 12,
+      "buffers_written_per_sec": 20,
+      "backend_fsyncs": 0
+     },
+     "replication": {
+      "exactness": "scraped",
+      "is_replica": false
+     },
+     "settings": {
+      "exactness": "scraped",
+      "overrides": {},
+      "params": {
+       "autovacuum": "on",
+       "autovacuum_freeze_max_age": "200000000",
+       "fsync": "on",
+       "full_page_writes": "on",
+       "hash_mem_multiplier": "2",
+       "max_connections": "200",
+       "max_wal_size": "8192",
+       "shared_buffers": "8GB",
+       "synchronous_commit": "on",
+       "track_io_timing": "on",
+       "wal_level": "replica",
+       "work_mem": "16MB"
+      }
+     },
+     "limits": {
+      "exactness": "scraped",
+      "connections_used": 34,
+      "connections_max": 200,
+      "max_xid_age": 60000000,
+      "max_mxid_age": 1000000,
+      "connections_usable": 197,
+      "connections_reserved": 3
+     },
+     "horizon": {
+      "exactness": "scraped"
+     },
+     "sequences": {
+      "exactness": "scraped"
+     },
+     "archiver": {
+      "exactness": "scraped",
+      "archived_count": 0,
+      "failed_count": 0,
+      "has_archive_command": false
+     },
+     "checksums": {
+      "exactness": "scraped"
+     },
+     "collation": {
+      "exactness": "scraped"
+     },
+     "security": {
+      "exactness": "scraped",
+      "api_roles": [
+       "anon",
+       "authenticated"
+      ],
+      "checks": [
+       {
+        "finding": "table_exposed_without_rls",
+        "state": "checked"
+       },
+       {
+        "finding": "rls_without_policy",
+        "state": "checked"
+       },
+       {
+        "finding": "view_bypasses_rls",
+        "state": "checked"
+       },
+       {
+        "finding": "security_definer_search_path",
+        "state": "checked"
+       }
+      ]
+     },
+     "wait_profile": {
+      "available": true,
+      "samples": 400,
+      "window_seconds": 40,
+      "buckets": [
+       {
+        "type": "CPU",
+        "count": 340,
+        "share": 0.85
+       },
+       {
+        "type": "IO",
+        "count": 60,
+        "share": 0.15,
+        "events": [
+         {
+          "event": "DataFileRead",
+          "count": 60,
+          "share": 0.15
+         }
+        ]
+       }
+      ]
+     },
+     "active_peak": {
+      "sessions": 12,
+      "observed_seconds": 604800,
+      "source": "monitor_history"
+     },
+     "host_memory": {
+      "total_bytes": 34359738368,
+      "scope": "host",
+      "measured_at": "2026-01-15T11:59:00Z"
+     },
+     "findings": []
+    }
+   },
+   "follow_findings": true,
+   "state": {
+    "last_end": "2026-01-15T12:03:00Z",
+    "observed_seconds": 180,
+    "signals": [
+     {
+      "kind": "critical_finding",
+      "key": "checksum_failures",
+      "breach_seconds": 60,
+      "clear_seconds": 0,
+      "quiet_seconds": 0
+     }
+    ],
+    "incidents": [
+     {
+      "kind": "critical_finding",
+      "key": "checksum_failures",
+      "active": true,
+      "severity": "critical",
+      "episode": 1,
+      "title": "3 data-checksum failure(s) — likely corruption",
+      "opened_at": "2026-01-15T12:01:00Z",
+      "observed": 1,
+      "peak": 1,
+      "expected": 1,
+      "role": "independent",
+      "message": "critical_finding/checksum_failures@1768478460000",
+      "told": "critical",
+      "lead": "critical_finding/checksum_failures/1",
+      "told_next_step": "Read what was found in the evidence; `pgbot explain-finding \u003cid\u003e` says how to check and fix it. It ends with the next inspection that no longer finds it."
+     }
+    ],
+    "baselines": []
+   }
+  }
+ },
+ "result": {
+  "evaluated": true,
+  "transitions": [
+   {
+    "action": "resolved",
+    "kind": "critical_finding",
+    "key": "checksum_failures",
+    "episode": 1,
+    "severity": "critical",
+    "title": "3 data-checksum failure(s) — likely corruption",
+    "unit": "findings",
+    "observed": 0,
+    "peak": 1,
+    "expected": 1,
+    "at": "2026-01-15T12:04:00Z",
+    "opened_at": "2026-01-15T12:01:00Z",
+    "coverage": 1,
+    "reason": "recovered",
+    "next_step": "Read what was found in the evidence; `pgbot explain-finding \u003cid\u003e` says how to check and fix it. It ends with the next inspection that no longer finds it.",
+    "observed_text": "not found any more",
+    "expected_text": "not found",
+    "quality": "good: 100% of the interval observed",
+    "role": "independent",
+    "message": "critical_finding/checksum_failures@1768478460000"
+   }
+  ],
+  "notices": [
+   {
+    "action": "resolved",
+    "message": "critical_finding/checksum_failures@1768478460000",
+    "severity": "critical",
+    "lead": {
+     "kind": "critical_finding",
+     "key": "checksum_failures",
+     "episode": 1,
+     "title": "3 data-checksum failure(s) — likely corruption",
+     "role": "independent",
+     "severity": "critical",
+     "active": false,
+     "observed_text": "not found any more",
+     "expected_text": "not found",
+     "reason": "recovered"
+    },
+    "symptoms": [],
+    "next_step": "Read what was found in the evidence; `pgbot explain-finding \u003cid\u003e` says how to check and fix it. It ends with the next inspection that no longer finds it."
+   }
+  ],
+  "state": {
+   "last_end": "2026-01-15T12:04:00Z",
+   "observed_seconds": 240,
+   "signals": [],
+   "incidents": [
+    {
+     "kind": "critical_finding",
+     "key": "checksum_failures",
+     "active": false,
+     "severity": "critical",
+     "episode": 1,
+     "title": "3 data-checksum failure(s) — likely corruption",
+     "opened_at": "2026-01-15T12:01:00Z",
+     "resolved_at": "2026-01-15T12:04:00Z",
+     "observed": 0,
+     "peak": 1,
+     "expected": 1,
+     "role": "independent",
+     "resolved_reason": "recovered",
+     "message": "critical_finding/checksum_failures@1768478460000",
+     "told": "critical",
+     "lead": "critical_finding/checksum_failures/1",
+     "told_next_step": "Read what was found in the evidence; `pgbot explain-finding \u003cid\u003e` says how to check and fix it. It ends with the next inspection that no longer finds it."
+    }
+   ],
+   "baselines": []
+  }
+ }
+}

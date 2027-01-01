@@ -156,7 +156,7 @@ func Decide(policy Policy, dbName string, prev *State, out Outcome) Decision {
 	ch := Compare(base, cur.Findings)
 	d.Changes = ch
 	crit, warn := cur.Counts()
-	prevScore := -1
+	var prevScore *int
 	if !first {
 		prevScore = prev.LastSuccess.Score
 	}
@@ -257,7 +257,7 @@ func initialNotification(name string, r *RunRecord) *Notification {
 	return &Notification{
 		Kind:  "ok",
 		Title: fmt.Sprintf("🐘 PgBot · %s is healthy", name),
-		Body:  fmt.Sprintf("Health score: %d/100. All critical checks passed. No issues detected.", r.Score),
+		Body:  fmt.Sprintf("Health score: %s. All critical checks passed. No issues detected.", r.ScoreText()),
 	}
 }
 
@@ -267,14 +267,14 @@ func problemNotification(name string, r *RunRecord, highlight []FindingState) *N
 	if crit > 0 && hasSeverity(highlight, model.SeverityCritical) {
 		n.Kind, n.Title = "crit", "🚨 PgBot · Critical issue on "+name
 	}
-	n.Body = fmt.Sprintf("Health %d/100. %s", r.Score, findingList(highlight))
+	n.Body = fmt.Sprintf("Health %s. %s", r.ScoreText(), findingList(highlight))
 	if n.Kind == "crit" {
 		n.Body += " Review immediately."
 	}
 	return n
 }
 
-func recoveryNotification(name string, r *RunRecord, prevScore int, ch Changes) *Notification {
+func recoveryNotification(name string, r *RunRecord, prevScore *int, ch Changes) *Notification {
 	crit, warn := r.Counts()
 	n := &Notification{Kind: "ok"}
 	if crit+warn == 0 && len(r.Incomplete) == 0 {
@@ -285,10 +285,10 @@ func recoveryNotification(name string, r *RunRecord, prevScore int, ch Changes) 
 		n.Body = plural(len(ch.Resolved)+len(ch.Deescalated), "issue", "issues") + " improved; " +
 			plural(crit+warn, "issue remains", "issues remain") + "."
 	}
-	if prevScore >= 0 && r.Score > prevScore {
-		n.Body += fmt.Sprintf(" Health score improved from %d to %d.", prevScore, r.Score)
+	if prevScore != nil && r.Score != nil && *r.Score > *prevScore {
+		n.Body += fmt.Sprintf(" Health score improved from %d to %d.", *prevScore, *r.Score)
 	} else {
-		n.Body += fmt.Sprintf(" Health score: %d/100.", r.Score)
+		n.Body += fmt.Sprintf(" Health score: %s.", r.ScoreText())
 	}
 	return n
 }
@@ -296,7 +296,7 @@ func recoveryNotification(name string, r *RunRecord, prevScore int, ch Changes) 
 func restoredNotification(name string, r *RunRecord, ch Changes) *Notification {
 	crit, warn := r.Counts()
 	n := &Notification{Kind: "ok", Title: "✅ PgBot · Connection restored"}
-	n.Body = fmt.Sprintf("%s is reachable again. Health %d/100", name, r.Score)
+	n.Body = fmt.Sprintf("%s is reachable again. Health %s", name, r.ScoreText())
 	switch {
 	case crit+warn > 0:
 		n.Body += ", " + plural(crit+warn, "open issue", "open issues") + "."
@@ -325,7 +325,7 @@ func summaryNotification(name string, r *RunRecord) *Notification {
 	return &Notification{
 		Kind:  "ok",
 		Title: fmt.Sprintf("🐘 PgBot · %s is healthy", name),
-		Body:  fmt.Sprintf("Health score: %d/100. All critical checks passed. No new issues detected.", r.Score),
+		Body:  fmt.Sprintf("Health score: %s. All critical checks passed. No new issues detected.", r.ScoreText()),
 	}
 }
 
@@ -335,7 +335,7 @@ func incompleteNotification(name string, r *RunRecord) *Notification {
 	return &Notification{
 		Kind:  "info",
 		Title: "🐘 PgBot · " + name + " checked (partial data)",
-		Body:  fmt.Sprintf("No warnings found, but %s. Score %d/100 is not a full verdict.", r.Incomplete[0], r.Score),
+		Body:  fmt.Sprintf("No warnings found, but %s. Score %s is not a full verdict.", r.Incomplete[0], r.ScoreText()),
 	}
 }
 

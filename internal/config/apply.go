@@ -3,6 +3,7 @@ package config
 import (
 	"fmt"
 	"path"
+	"slices"
 	"strings"
 	"time"
 
@@ -62,7 +63,8 @@ func (c *Config) suppressRows(f *model.Finding, now time.Time) {
 		}
 	}
 	// Otherwise drop only the rows an object-scoped rule matches.
-	var keepEv, keepObj, cut []string
+	var keepEv, keepObj, keepKeys, keepSQL, keepSev, cut []string
+	var keepBytes []int64
 	var lastRule, lastReason string
 	for i, obj := range f.Objects {
 		rule, ok := c.matchIgnore(f.ID, obj, now)
@@ -79,11 +81,23 @@ func (c *Config) suppressRows(f *model.Finding, now time.Time) {
 		if i < len(f.Evidence) {
 			keepEv = append(keepEv, f.Evidence[i])
 		}
+		if i < len(f.RowKeys) {
+			keepKeys = append(keepKeys, f.RowKeys[i])
+		}
+		if i < len(f.RowBytes) {
+			keepBytes = append(keepBytes, f.RowBytes[i])
+		}
+		if i < len(f.RowSeverities) {
+			keepSev = append(keepSev, f.RowSeverities[i])
+		}
+		if f.Fix != nil && i < len(f.Fix.Rows) {
+			keepSQL = append(keepSQL, f.Fix.Rows[i])
+		}
 	}
 	switch {
 	case len(cut) == 0:
 		return // nothing matched
-	case len(keepObj) == 0:
+	case len(keepObj) == 0 && f.Unlisted == 0:
 		// Every row matched → suppress the whole finding.
 		f.Suppressed = true
 		f.SuppressionReason = lastReason
@@ -92,10 +106,29 @@ func (c *Config) suppressRows(f *model.Finding, now time.Time) {
 		// Partial: keep the survivors, correct the leading count, and note what
 		// was dropped so the suppression is never silent.
 		f.Evidence, f.Objects = keepEv, keepObj
-		f.Title = decrementLeadingCount(f.Title, len(keepObj))
+		f.RowKeys, f.RowBytes, f.RowSeverities = keepKeys, keepBytes, keepSev
+		if len(keepSev) > 0 && f.SeverityRemapped == "" { // a severity the user chose stays
+			f.Severity = worst(keepSev)
+		}
+		if f.Fix != nil {
+			f.Fix = model.NewFix(keepSQL, f.Fix.Risk, f.Fix.Notes)
+		}
+		f.Title = decrementLeadingCount(f.Title, len(keepObj)+int(f.Unlisted))
+		if len(keepObj) == 0 { // the rules say nothing about those the list left out
+			f.Evidence = []string{fmt.Sprintf("%d more, not listed because the list is limited", f.Unlisted)}
+		}
 		f.Caveats = append(f.Caveats, fmt.Sprintf("%d entr%s suppressed by config (%s): %s",
 			len(cut), plural(len(cut), "y", "ies"), lastRule, strings.Join(cut, ", ")))
 	}
+}
+
+func worst(severities []string) string {
+	for _, s := range []string{model.SeverityCritical, model.SeverityWarn} {
+		if slices.Contains(severities, s) {
+			return s
+		}
+	}
+	return model.SeverityInfo
 }
 
 // decrementLeadingCount rewrites the leading integer of an aggregate title to n

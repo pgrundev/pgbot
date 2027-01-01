@@ -1,0 +1,162 @@
+{
+ "name": "replica_disconnected",
+ "summary": "Two replicas were connected for hours, and for five minutes only one is.",
+ "request": {
+  "evaluate_schema_version": "1.0.0",
+  "id": "replica_disconnected",
+  "kind": "incidents",
+  "input": {
+   "now": "2026-01-15T12:05:01Z",
+   "batch": {
+    "telemetry_schema_version": "1.0.0",
+    "batch_id": "00000000-0000-4000-8000-000000000001",
+    "collector_id": "",
+    "epoch": "00000000-0000-4000-8000-000000000000",
+    "seq": 1,
+    "target": {
+     "fingerprint": "scenario00000001",
+     "database": "shop",
+     "version_num": 170002
+    },
+    "mode": "",
+    "start": "2026-01-15T12:00:00Z",
+    "end": "2026-01-15T12:05:00Z",
+    "sent_at": "2026-01-15T12:05:01Z",
+    "coverage": {
+     "wall_seconds": 300,
+     "covered_seconds": 300,
+     "expected_polls": 0,
+     "polls": 30
+    },
+    "collectors": [
+     {
+      "name": "activity",
+      "status": "ok"
+     }
+    ],
+    "metrics": [
+     {
+      "name": "pg_replicas",
+      "kind": "gauge",
+      "unit": "replicas",
+      "at": "2026-01-15T12:04:55Z",
+      "value": 1
+     },
+     {
+      "name": "pg_up",
+      "kind": "gauge",
+      "unit": "bool",
+      "at": "2026-01-15T12:04:55Z",
+      "value": 1
+     }
+    ]
+   },
+   "state": {
+    "last_end": "2026-01-15T12:00:00Z",
+    "observed_seconds": 7200,
+    "signals": null,
+    "incidents": null,
+    "baselines": [
+     {
+      "key": "replicas",
+      "calls": 2,
+      "total_ms": 0,
+      "seconds": 0,
+      "at": "2026-01-15T12:00:00Z"
+     }
+    ]
+   }
+  }
+ },
+ "result": {
+  "evaluated": true,
+  "transitions": [
+   {
+    "action": "opened",
+    "kind": "replica_disconnected",
+    "key": "",
+    "episode": 1,
+    "severity": "warn",
+    "title": "Replica disconnected",
+    "unit": "replicas",
+    "observed": 1,
+    "peak": 1,
+    "expected": 1,
+    "at": "2026-01-15T12:05:00Z",
+    "opened_at": "2026-01-15T12:05:00Z",
+    "coverage": 1,
+    "evidence": {
+     "replicas": 1,
+     "usual_replicas": 2
+    },
+    "next_step": "Check the replica's host, its log and the network. If it was removed on purpose, this ends by itself after a day.",
+    "observed_text": "1 replica fewer than usual",
+    "expected_text": "as many as usual",
+    "quality": "good: 100% of the interval observed",
+    "role": "independent",
+    "message": "replica_disconnected/@1768478700000"
+   }
+  ],
+  "notices": [
+   {
+    "action": "new",
+    "message": "replica_disconnected/@1768478700000",
+    "severity": "warn",
+    "lead": {
+     "kind": "replica_disconnected",
+     "key": "",
+     "episode": 1,
+     "title": "Replica disconnected",
+     "role": "independent",
+     "severity": "warn",
+     "active": true,
+     "observed_text": "1 replica fewer than usual",
+     "expected_text": "as many as usual"
+    },
+    "symptoms": [],
+    "next_step": "Check the replica's host, its log and the network. If it was removed on purpose, this ends by itself after a day."
+   }
+  ],
+  "state": {
+   "last_end": "2026-01-15T12:05:00Z",
+   "observed_seconds": 7500,
+   "signals": [
+    {
+     "kind": "replica_disconnected",
+     "key": "",
+     "breach_seconds": 300,
+     "clear_seconds": 0,
+     "quiet_seconds": 0
+    }
+   ],
+   "incidents": [
+    {
+     "kind": "replica_disconnected",
+     "key": "",
+     "active": true,
+     "severity": "warn",
+     "episode": 1,
+     "title": "Replica disconnected",
+     "opened_at": "2026-01-15T12:05:00Z",
+     "observed": 1,
+     "peak": 1,
+     "expected": 1,
+     "role": "independent",
+     "message": "replica_disconnected/@1768478700000",
+     "told": "warn",
+     "lead": "replica_disconnected//1",
+     "told_next_step": "Check the replica's host, its log and the network. If it was removed on purpose, this ends by itself after a day."
+    }
+   ],
+   "baselines": [
+    {
+     "key": "replicas",
+     "calls": 2,
+     "total_ms": 0,
+     "seconds": 0,
+     "at": "2026-01-15T12:05:00Z"
+    }
+   ]
+  }
+ }
+}

@@ -38,7 +38,7 @@ func runTune(cmd *cobra.Command, args []string, f inspectFlags) error {
 	if connString == "" {
 		return fmt.Errorf("no connection string (pass one or set $DATABASE_URL)")
 	}
-	f.ashHz = 0 // no wait sampling needed for tuning
+	f.ashHz, f.window = 10, f.interval // for the peak of active sessions; takes no extra time
 	f.noStore = true
 
 	ctx, cancel := context.WithTimeout(cmd.Context(), f.timeout)
@@ -61,6 +61,10 @@ func runTune(cmd *cobra.Command, args []string, f inspectFlags) error {
 	}
 
 	fmt.Printf("%s · %s · %d tuning recommendation(s)\n\n", st.Head(host), pgVersionShort(c.Server.VersionNum), len(tuning))
+	unchecked := findings.MemoryNotChecked(c)
+	if unchecked != "" {
+		defer fmt.Println(st.Dim("○ not checked: " + unchecked))
+	}
 	if len(tuning) == 0 {
 		fmt.Println(st.Good("✓ no configuration changes recommended for the observed workload"))
 		return nil
@@ -68,6 +72,11 @@ func runTune(cmd *cobra.Command, args []string, f inspectFlags) error {
 	for _, fd := range tuning {
 		fmt.Printf("%s %s\n", st.Warn("●"), st.Warn(fd.Title))
 		fmt.Printf("  %s\n", st.Dim(fd.Detail))
+		if fd.ID == "work_mem_overcommit" { // what was seen and what is assumed
+			for _, e := range fd.Evidence {
+				fmt.Printf("  %s\n", st.Dim("· "+e))
+			}
+		}
 		fmt.Printf("  %s %s\n\n", st.Good("→"), fd.Remediation)
 	}
 	fmt.Println(st.Dim("pgbot recommends; it never changes settings. Apply what fits your workload."))

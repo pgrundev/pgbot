@@ -18,9 +18,9 @@ related: [txid_wraparound]
 
 The oldest unfrozen **multixact-id** age in the cluster —
 `max(mxid_age(datminmxid))` taken across every row of `pg_database` — has reached
-at least **1,000,000,000** (the `xidWraparoundWarn` constant, shared with
+at least **1,000,000,000** (the `XIDAgeWarn` constant, shared with
 [txid_wraparound](txid_wraparound.md)), so the finding fires at `warn`. It
-escalates to `critical` at **1,800,000,000** (`xidWraparoundCrit`). The title's
+escalates to `critical` at **1,600,000,000** (`XIDAgeCrit`, where PostgreSQL itself switches to emergency vacuuming). The title's
 percentage is measured against the same wall, **2,147,483,647**
 (`xidWraparoundWall`). None of these are overridable in `[thresholds]`.
 

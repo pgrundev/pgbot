@@ -146,16 +146,16 @@ func (m *responsesModel) Generate(ctx context.Context, c Call) (*Response, error
 	var werr wireError
 	if err := json.Unmarshal(body, &werr); err == nil {
 		if msg := werr.message(); msg != "" {
-			return nil, fmt.Errorf("%s error (HTTP %d): %s", m.provider.Name(), resp.StatusCode, msg)
+			return nil, statusErr(resp.StatusCode, "%s error (HTTP %d): %s", m.provider.Name(), resp.StatusCode, msg)
 		}
 	}
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("%s HTTP %d", m.provider.Name(), resp.StatusCode)
+		return nil, statusErr(resp.StatusCode, "%s HTTP %d", m.provider.Name(), resp.StatusCode)
 	}
 
 	var rr responsesResponse
 	if err := json.Unmarshal(body, &rr); err != nil {
-		return nil, fmt.Errorf("%s returned unparseable response (HTTP %d)", m.provider.Name(), resp.StatusCode)
+		return nil, statusErr(resp.StatusCode, "%s returned unparseable response (HTTP %d)", m.provider.Name(), resp.StatusCode)
 	}
 
 	// The answer is one entry in `output` — the rest is reasoning, which we never

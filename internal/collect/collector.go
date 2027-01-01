@@ -41,6 +41,7 @@ var schemaCollectors = map[string]bool{
 	"sequences": true, // int4_identity_column
 	"tables":    true, // autovacuum_disabled_on_table (reloptions)
 	"replident": true, // replica_identity_missing (pg_publication + pg_class)
+	"security":  true, // the four about row level security and SECURITY DEFINER
 }
 
 func (o Options) interval() time.Duration {
@@ -108,6 +109,7 @@ var registry = []Collector{
 	collationCollector{},
 	standbyCollector{},
 	replidentCollector{},
+	securityCollector{},
 }
 
 func nowUTC() time.Time { return time.Now().UTC() }
@@ -159,7 +161,7 @@ func newContext(caps conn.Capabilities, tB time.Time, dt time.Duration) *model.C
 func queryOne[T any](ctx context.Context, t *conn.Target, sql string, args ...any) (T, error) {
 	var out T
 	err := t.ReadOnlyTx(ctx, func(tx *pggo.Tx) error {
-		rows, err := tx.Query(ctx, sql, args...)
+		rows, err := tx.Query(ctx, conn.Tag(sql), args...)
 		if err != nil {
 			return err
 		}
@@ -183,7 +185,7 @@ func queryManyLocal[T any](ctx context.Context, t *conn.Target, setLocal []strin
 				return err
 			}
 		}
-		rows, err := tx.Query(ctx, sql, args...)
+		rows, err := tx.Query(ctx, conn.Tag(sql), args...)
 		if err != nil {
 			return err
 		}
@@ -196,7 +198,7 @@ func queryManyLocal[T any](ctx context.Context, t *conn.Target, setLocal []strin
 func scalar[T any](ctx context.Context, t *conn.Target, sql string, args ...any) (T, error) {
 	var out T
 	err := t.ReadOnlyTx(ctx, func(tx *pggo.Tx) error {
-		return tx.QueryRow(ctx, sql, args...).Scan(&out)
+		return tx.QueryRow(ctx, conn.Tag(sql), args...).Scan(&out)
 	})
 	return out, err
 }

@@ -1,11 +1,13 @@
 package main
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/pgrundev/pgbot/internal/pglog"
+	"github.com/pgrundev/pggo"
 )
 
 // --follow and -f are aliases of --live: same variable, any spelling works.
@@ -136,5 +138,22 @@ func TestQueryLoggingNote(t *testing.T) {
 	}
 	if n := queryLoggingNote("", ""); n != "" {
 		t.Errorf("unknown settings (no permission) — stay quiet: %q", n)
+	}
+}
+
+// Before PostgreSQL 17 the first refusal is about the log's name, and granting
+// the read alone would not get any further.
+func TestLogsErrNamesTheMissingGrant(t *testing.T) {
+	denied := &pggo.PgError{Code: "42501", Message: "permission denied for function pg_x"}
+	const dsn = "postgres://mon:canary@h/db"
+	name := logsErr(fmt.Errorf("%w: %w", pglog.ErrLogName, denied), dsn).Error()
+	for _, want := range []string{`pg_current_logfile() TO mon`, `pg_current_logfile(text) TO mon`, "pg_read_binary_file(text, bigint, bigint, boolean)"} {
+		if !strings.Contains(name, want) {
+			t.Errorf("missing %q in %s", want, name)
+		}
+	}
+	read := logsErr(fmt.Errorf("pg_read_binary_file: %w", denied), dsn).Error()
+	if strings.Contains(read, "pg_current_logfile") || !strings.Contains(read, "pg_read_binary_file(") || strings.Contains(name+read, "canary") {
+		t.Error(read)
 	}
 }

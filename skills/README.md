@@ -5,7 +5,9 @@ judgment layer on top of the tools: respect caveats, never execute a user's
 query to diagnose it, prioritize by impact, never write to the database.
 
 A skill pairs naturally with the pgbot **MCP server** (`pgbot mcp`): MCP gives the
-agent the read-only tools, the skill gives it the playbook.
+agent the read-only tools, the skill gives it the playbook. The tools cover health,
+recommendations (`advise`), stored plans, review briefs and workbooks. None of them
+runs a query under review or the SQL it proposes.
 
 ## `postgres-diagnostics`
 

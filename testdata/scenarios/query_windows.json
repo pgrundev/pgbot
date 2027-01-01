@@ -1,0 +1,765 @@
+{
+ "name": "query_windows",
+ "summary": "The recent quarter of an hour against the hour before it: ten minutes missing, counters read less often than activity, records dropped, one statement also called inside a function.",
+ "request": {
+  "evaluate_schema_version": "1.0.0",
+  "id": "query_windows",
+  "kind": "query_windows",
+  "input": {
+   "now": "2026-01-15T12:00:00Z",
+   "kept": {
+    "started_at": "2026-01-05T11:45:00Z",
+    "last_end": "2026-01-15T12:00:00Z"
+   },
+   "baseline": {
+    "observed": {
+     "rows": [
+      {
+       "at": "2026-01-15T10:55:00Z",
+       "covered": 60,
+       "polls": 6,
+       "failed": 0,
+       "missed": 0,
+       "dropped": 0,
+       "reason": ""
+      },
+      {
+       "at": "2026-01-15T10:56:00Z",
+       "covered": 60,
+       "polls": 6,
+       "failed": 0,
+       "missed": 0,
+       "dropped": 0,
+       "reason": ""
+      },
+      {
+       "at": "2026-01-15T10:57:00Z",
+       "covered": 60,
+       "polls": 6,
+       "failed": 0,
+       "missed": 0,
+       "dropped": 0,
+       "reason": ""
+      },
+      {
+       "at": "2026-01-15T10:58:00Z",
+       "covered": 60,
+       "polls": 6,
+       "failed": 0,
+       "missed": 0,
+       "dropped": 0,
+       "reason": ""
+      },
+      {
+       "at": "2026-01-15T10:59:00Z",
+       "covered": 60,
+       "polls": 6,
+       "failed": 0,
+       "missed": 0,
+       "dropped": 0,
+       "reason": ""
+      },
+      {
+       "at": "2026-01-15T11:00:00Z",
+       "covered": 60,
+       "polls": 6,
+       "failed": 0,
+       "missed": 0,
+       "dropped": 0,
+       "reason": ""
+      },
+      {
+       "at": "2026-01-15T11:01:00Z",
+       "covered": 60,
+       "polls": 6,
+       "failed": 0,
+       "missed": 0,
+       "dropped": 0,
+       "reason": ""
+      },
+      {
+       "at": "2026-01-15T11:02:00Z",
+       "covered": 60,
+       "polls": 6,
+       "failed": 0,
+       "missed": 0,
+       "dropped": 0,
+       "reason": ""
+      },
+      {
+       "at": "2026-01-15T11:03:00Z",
+       "covered": 60,
+       "polls": 6,
+       "failed": 0,
+       "missed": 0,
+       "dropped": 0,
+       "reason": ""
+      },
+      {
+       "at": "2026-01-15T11:04:00Z",
+       "covered": 60,
+       "polls": 6,
+       "failed": 0,
+       "missed": 0,
+       "dropped": 0,
+       "reason": ""
+      },
+      {
+       "at": "2026-01-15T11:05:00Z",
+       "covered": 60,
+       "polls": 6,
+       "failed": 0,
+       "missed": 0,
+       "dropped": 0,
+       "reason": ""
+      },
+      {
+       "at": "2026-01-15T11:06:00Z",
+       "covered": 60,
+       "polls": 6,
+       "failed": 0,
+       "missed": 0,
+       "dropped": 0,
+       "reason": ""
+      },
+      {
+       "at": "2026-01-15T11:07:00Z",
+       "covered": 60,
+       "polls": 6,
+       "failed": 0,
+       "missed": 0,
+       "dropped": 0,
+       "reason": ""
+      },
+      {
+       "at": "2026-01-15T11:08:00Z",
+       "covered": 60,
+       "polls": 6,
+       "failed": 0,
+       "missed": 0,
+       "dropped": 0,
+       "reason": ""
+      },
+      {
+       "at": "2026-01-15T11:09:00Z",
+       "covered": 60,
+       "polls": 6,
+       "failed": 0,
+       "missed": 0,
+       "dropped": 0,
+       "reason": ""
+      },
+      {
+       "at": "2026-01-15T11:10:00Z",
+       "covered": 60,
+       "polls": 6,
+       "failed": 0,
+       "missed": 0,
+       "dropped": 0,
+       "reason": ""
+      },
+      {
+       "at": "2026-01-15T11:11:00Z",
+       "covered": 60,
+       "polls": 6,
+       "failed": 0,
+       "missed": 0,
+       "dropped": 0,
+       "reason": ""
+      },
+      {
+       "at": "2026-01-15T11:12:00Z",
+       "covered": 60,
+       "polls": 6,
+       "failed": 0,
+       "missed": 0,
+       "dropped": 0,
+       "reason": ""
+      },
+      {
+       "at": "2026-01-15T11:13:00Z",
+       "covered": 60,
+       "polls": 6,
+       "failed": 0,
+       "missed": 0,
+       "dropped": 0,
+       "reason": ""
+      },
+      {
+       "at": "2026-01-15T11:14:00Z",
+       "covered": 60,
+       "polls": 6,
+       "failed": 0,
+       "missed": 0,
+       "dropped": 0,
+       "reason": ""
+      },
+      {
+       "at": "2026-01-15T11:15:00Z",
+       "covered": 60,
+       "polls": 6,
+       "failed": 0,
+       "missed": 0,
+       "dropped": 0,
+       "reason": ""
+      },
+      {
+       "at": "2026-01-15T11:16:00Z",
+       "covered": 60,
+       "polls": 6,
+       "failed": 0,
+       "missed": 0,
+       "dropped": 0,
+       "reason": ""
+      },
+      {
+       "at": "2026-01-15T11:17:00Z",
+       "covered": 60,
+       "polls": 6,
+       "failed": 0,
+       "missed": 0,
+       "dropped": 0,
+       "reason": ""
+      },
+      {
+       "at": "2026-01-15T11:18:00Z",
+       "covered": 60,
+       "polls": 6,
+       "failed": 0,
+       "missed": 0,
+       "dropped": 0,
+       "reason": ""
+      },
+      {
+       "at": "2026-01-15T11:19:00Z",
+       "covered": 60,
+       "polls": 6,
+       "failed": 0,
+       "missed": 0,
+       "dropped": 0,
+       "reason": ""
+      },
+      {
+       "at": "2026-01-15T11:20:00Z",
+       "covered": 60,
+       "polls": 6,
+       "failed": 0,
+       "missed": 0,
+       "dropped": 0,
+       "reason": ""
+      },
+      {
+       "at": "2026-01-15T11:21:00Z",
+       "covered": 60,
+       "polls": 6,
+       "failed": 0,
+       "missed": 0,
+       "dropped": 0,
+       "reason": ""
+      },
+      {
+       "at": "2026-01-15T11:22:00Z",
+       "covered": 60,
+       "polls": 6,
+       "failed": 0,
+       "missed": 0,
+       "dropped": 0,
+       "reason": ""
+      },
+      {
+       "at": "2026-01-15T11:23:00Z",
+       "covered": 60,
+       "polls": 6,
+       "failed": 0,
+       "missed": 0,
+       "dropped": 0,
+       "reason": ""
+      },
+      {
+       "at": "2026-01-15T11:24:00Z",
+       "covered": 60,
+       "polls": 6,
+       "failed": 0,
+       "missed": 0,
+       "dropped": 0,
+       "reason": ""
+      },
+      {
+       "at": "2026-01-15T11:25:00Z",
+       "covered": 60,
+       "polls": 6,
+       "failed": 0,
+       "missed": 0,
+       "dropped": 0,
+       "reason": ""
+      },
+      {
+       "at": "2026-01-15T11:26:00Z",
+       "covered": 60,
+       "polls": 6,
+       "failed": 0,
+       "missed": 0,
+       "dropped": 0,
+       "reason": ""
+      },
+      {
+       "at": "2026-01-15T11:27:00Z",
+       "covered": 60,
+       "polls": 6,
+       "failed": 0,
+       "missed": 0,
+       "dropped": 0,
+       "reason": ""
+      },
+      {
+       "at": "2026-01-15T11:28:00Z",
+       "covered": 60,
+       "polls": 6,
+       "failed": 0,
+       "missed": 0,
+       "dropped": 0,
+       "reason": ""
+      },
+      {
+       "at": "2026-01-15T11:29:00Z",
+       "covered": 60,
+       "polls": 6,
+       "failed": 0,
+       "missed": 0,
+       "dropped": 0,
+       "reason": ""
+      },
+      {
+       "at": "2026-01-15T11:30:00Z",
+       "covered": 60,
+       "polls": 6,
+       "failed": 0,
+       "missed": 0,
+       "dropped": 0,
+       "reason": ""
+      },
+      {
+       "at": "2026-01-15T11:31:00Z",
+       "covered": 60,
+       "polls": 6,
+       "failed": 0,
+       "missed": 0,
+       "dropped": 0,
+       "reason": ""
+      },
+      {
+       "at": "2026-01-15T11:32:00Z",
+       "covered": 60,
+       "polls": 6,
+       "failed": 0,
+       "missed": 0,
+       "dropped": 0,
+       "reason": ""
+      },
+      {
+       "at": "2026-01-15T11:33:00Z",
+       "covered": 60,
+       "polls": 6,
+       "failed": 0,
+       "missed": 0,
+       "dropped": 0,
+       "reason": ""
+      },
+      {
+       "at": "2026-01-15T11:34:00Z",
+       "covered": 60,
+       "polls": 6,
+       "failed": 0,
+       "missed": 0,
+       "dropped": 0,
+       "reason": ""
+      },
+      {
+       "at": "2026-01-15T11:35:00Z",
+       "covered": 60,
+       "polls": 6,
+       "failed": 0,
+       "missed": 0,
+       "dropped": 0,
+       "reason": ""
+      },
+      {
+       "at": "2026-01-15T11:36:00Z",
+       "covered": 60,
+       "polls": 6,
+       "failed": 0,
+       "missed": 0,
+       "dropped": 0,
+       "reason": ""
+      },
+      {
+       "at": "2026-01-15T11:37:00Z",
+       "covered": 60,
+       "polls": 6,
+       "failed": 0,
+       "missed": 0,
+       "dropped": 0,
+       "reason": ""
+      },
+      {
+       "at": "2026-01-15T11:38:00Z",
+       "covered": 60,
+       "polls": 6,
+       "failed": 0,
+       "missed": 0,
+       "dropped": 0,
+       "reason": ""
+      },
+      {
+       "at": "2026-01-15T11:39:00Z",
+       "covered": 60,
+       "polls": 6,
+       "failed": 0,
+       "missed": 0,
+       "dropped": 0,
+       "reason": ""
+      },
+      {
+       "at": "2026-01-15T11:40:00Z",
+       "covered": 60,
+       "polls": 6,
+       "failed": 0,
+       "missed": 0,
+       "dropped": 0,
+       "reason": ""
+      },
+      {
+       "at": "2026-01-15T11:41:00Z",
+       "covered": 60,
+       "polls": 6,
+       "failed": 0,
+       "missed": 0,
+       "dropped": 0,
+       "reason": ""
+      },
+      {
+       "at": "2026-01-15T11:42:00Z",
+       "covered": 60,
+       "polls": 6,
+       "failed": 0,
+       "missed": 0,
+       "dropped": 0,
+       "reason": ""
+      },
+      {
+       "at": "2026-01-15T11:43:00Z",
+       "covered": 60,
+       "polls": 6,
+       "failed": 0,
+       "missed": 0,
+       "dropped": 0,
+       "reason": ""
+      },
+      {
+       "at": "2026-01-15T11:44:00Z",
+       "covered": 60,
+       "polls": 6,
+       "failed": 0,
+       "missed": 0,
+       "dropped": 0,
+       "reason": ""
+      }
+     ]
+    },
+    "statement_seconds": 3000,
+    "counters": [
+     {
+      "step": 0,
+      "query_id": "1001",
+      "top_level": true,
+      "calls": 50000,
+      "total_ms": 50000,
+      "rows": 50000,
+      "shared_blks_hit": 0,
+      "shared_blks_read": 0,
+      "temp_blks": 0,
+      "wal_bytes": 0,
+      "partial": false
+     },
+     {
+      "step": 0,
+      "query_id": "1001",
+      "top_level": false,
+      "calls": 400,
+      "total_ms": 800,
+      "rows": 400,
+      "shared_blks_hit": 0,
+      "shared_blks_read": 0,
+      "temp_blks": 0,
+      "wal_bytes": 0,
+      "partial": false
+     }
+    ],
+    "load": null,
+    "texts": {
+     "1001": "SELECT * FROM orders WHERE id = $1"
+    }
+   },
+   "current": {
+    "observed": {
+     "rows": [
+      {
+       "at": "2026-01-15T11:45:00Z",
+       "covered": 60,
+       "polls": 6,
+       "failed": 0,
+       "missed": 0,
+       "dropped": 0,
+       "reason": ""
+      },
+      {
+       "at": "2026-01-15T11:46:00Z",
+       "covered": 60,
+       "polls": 6,
+       "failed": 0,
+       "missed": 0,
+       "dropped": 0,
+       "reason": ""
+      },
+      {
+       "at": "2026-01-15T11:47:00Z",
+       "covered": 60,
+       "polls": 6,
+       "failed": 0,
+       "missed": 0,
+       "dropped": 0,
+       "reason": ""
+      },
+      {
+       "at": "2026-01-15T11:48:00Z",
+       "covered": 60,
+       "polls": 6,
+       "failed": 0,
+       "missed": 0,
+       "dropped": 7,
+       "reason": ""
+      },
+      {
+       "at": "2026-01-15T11:49:00Z",
+       "covered": 60,
+       "polls": 6,
+       "failed": 0,
+       "missed": 0,
+       "dropped": 0,
+       "reason": ""
+      },
+      {
+       "at": "2026-01-15T11:50:00Z",
+       "covered": 60,
+       "polls": 6,
+       "failed": 0,
+       "missed": 0,
+       "dropped": 0,
+       "reason": ""
+      },
+      {
+       "at": "2026-01-15T11:51:00Z",
+       "covered": 60,
+       "polls": 6,
+       "failed": 0,
+       "missed": 0,
+       "dropped": 0,
+       "reason": ""
+      },
+      {
+       "at": "2026-01-15T11:52:00Z",
+       "covered": 60,
+       "polls": 6,
+       "failed": 0,
+       "missed": 0,
+       "dropped": 0,
+       "reason": ""
+      },
+      {
+       "at": "2026-01-15T11:53:00Z",
+       "covered": 60,
+       "polls": 6,
+       "failed": 0,
+       "missed": 0,
+       "dropped": 0,
+       "reason": ""
+      },
+      {
+       "at": "2026-01-15T11:54:00Z",
+       "covered": 60,
+       "polls": 6,
+       "failed": 0,
+       "missed": 0,
+       "dropped": 0,
+       "reason": ""
+      },
+      {
+       "at": "2026-01-15T11:55:00Z",
+       "covered": 60,
+       "polls": 6,
+       "failed": 0,
+       "missed": 0,
+       "dropped": 0,
+       "reason": ""
+      },
+      {
+       "at": "2026-01-15T11:56:00Z",
+       "covered": 60,
+       "polls": 6,
+       "failed": 0,
+       "missed": 0,
+       "dropped": 0,
+       "reason": ""
+      },
+      {
+       "at": "2026-01-15T11:57:00Z",
+       "covered": 60,
+       "polls": 6,
+       "failed": 0,
+       "missed": 0,
+       "dropped": 0,
+       "reason": ""
+      },
+      {
+       "at": "2026-01-15T11:58:00Z",
+       "covered": 60,
+       "polls": 6,
+       "failed": 0,
+       "missed": 0,
+       "dropped": 0,
+       "reason": ""
+      },
+      {
+       "at": "2026-01-15T11:59:00Z",
+       "covered": 60,
+       "polls": 6,
+       "failed": 0,
+       "missed": 0,
+       "dropped": 0,
+       "reason": ""
+      }
+     ]
+    },
+    "statement_seconds": 720,
+    "counters": [
+     {
+      "step": 0,
+      "query_id": "1001",
+      "top_level": true,
+      "calls": 12000,
+      "total_ms": 60000,
+      "rows": 12000,
+      "shared_blks_hit": 0,
+      "shared_blks_read": 0,
+      "temp_blks": 0,
+      "wal_bytes": 0,
+      "partial": false
+     }
+    ],
+    "load": [
+     {
+      "step": 0,
+      "wait_class": "IO",
+      "wait_event": "IO:DataFileRead",
+      "query_id": "1001",
+      "seconds": 60,
+      "samples": 12
+     }
+    ],
+    "texts": {
+     "1001": "SELECT * FROM orders WHERE id = $1"
+    }
+   }
+  }
+ },
+ "result": {
+  "baseline": {
+   "from": "2026-01-15T10:45:00Z",
+   "to": "2026-01-15T11:45:00Z",
+   "read": {
+    "from": "2026-01-15T10:45:00Z",
+    "to": "2026-01-15T11:45:00Z"
+   },
+   "resolution_seconds": 60
+  },
+  "current": {
+   "from": "2026-01-15T11:45:00Z",
+   "to": "2026-01-15T12:00:00Z",
+   "read": {
+    "from": "2026-01-15T11:45:00Z",
+    "to": "2026-01-15T12:00:00Z"
+   },
+   "resolution_seconds": 60
+  },
+  "query_windows": {
+   "source": "monitor_history",
+   "baseline": {
+    "from": "2026-01-15T10:45:00Z",
+    "to": "2026-01-15T11:45:00Z",
+    "covered_seconds": 3000,
+    "queries": [
+     {
+      "query_id": "1001",
+      "top_level": true,
+      "text": "SELECT * FROM orders WHERE id = $1",
+      "calls": 50000,
+      "total_ms": 50000,
+      "rows": 50000,
+      "shared_blks_hit": 0,
+      "shared_blks_read": 0,
+      "temp_blks": 0,
+      "wal_bytes": 0
+     },
+     {
+      "query_id": "1001",
+      "top_level": false,
+      "text": "SELECT * FROM orders WHERE id = $1",
+      "calls": 400,
+      "total_ms": 800,
+      "rows": 400,
+      "shared_blks_hit": 0,
+      "shared_blks_read": 0,
+      "temp_blks": 0,
+      "wal_bytes": 0
+     }
+    ],
+    "weak": [
+     "83% of the period was observed (1 gap(s), the first: the collector was not running)"
+    ]
+   },
+   "current": {
+    "from": "2026-01-15T11:45:00Z",
+    "to": "2026-01-15T12:00:00Z",
+    "covered_seconds": 720,
+    "queries": [
+     {
+      "query_id": "1001",
+      "top_level": true,
+      "text": "SELECT * FROM orders WHERE id = $1",
+      "calls": 12000,
+      "total_ms": 60000,
+      "rows": 12000,
+      "shared_blks_hit": 0,
+      "shared_blks_read": 0,
+      "temp_blks": 0,
+      "wal_bytes": 0
+     }
+    ],
+    "load": [
+     {
+      "wait_class": "IO",
+      "wait_event": "IO:DataFileRead",
+      "query_id": "1001",
+      "seconds": 60,
+      "samples": 12
+     }
+    ],
+    "floor_total_ms": 0,
+    "weak": [
+     "80% of the period was observed (statement counters were not read all the time)",
+     "the collector dropped records at its limits, so small queries can be missing"
+    ]
+   }
+  }
+ }
+}

@@ -69,6 +69,17 @@
           },
           "locations": [
             {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": ".pgbot.toml"
+                },
+                "region": {
+                  "startLine": 1,
+                  "startColumn": 1,
+                  "endLine": 1,
+                  "endColumn": 2
+                }
+              },
               "logicalLocations": [
                 {
                   "fullyQualifiedName": "setting:fsync",
@@ -76,25 +87,46 @@
                 }
               ]
             }
-          ]
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "68e92225dadf5901:1"
+          }
         },
         {
           "ruleId": "unused_indexes",
           "ruleIndex": 1,
           "level": "warning",
           "message": {
-            "text": "2 unused index(es) — Drop with DROP INDEX CONCURRENTLY."
+            "text": "2 unused index(es): public.idx_a, public.idx_b — Drop with DROP INDEX CONCURRENTLY."
           },
           "locations": [
             {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": ".pgbot.toml"
+                },
+                "region": {
+                  "startLine": 1,
+                  "startColumn": 1,
+                  "endLine": 1,
+                  "endColumn": 2
+                }
+              },
               "logicalLocations": [
                 {
-                  "fullyQualifiedName": "cluster",
+                  "fullyQualifiedName": "public.idx_a",
+                  "kind": "resource"
+                },
+                {
+                  "fullyQualifiedName": "public.idx_b",
                   "kind": "resource"
                 }
               ]
             }
-          ]
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "81042454fc013b68:1"
+          }
         },
         {
           "ruleId": "io_timing_off",
@@ -105,6 +137,17 @@
           },
           "locations": [
             {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": ".pgbot.toml"
+                },
+                "region": {
+                  "startLine": 1,
+                  "startColumn": 1,
+                  "endLine": 1,
+                  "endColumn": 2
+                }
+              },
               "logicalLocations": [
                 {
                   "fullyQualifiedName": "setting:track_io_timing",
@@ -112,7 +155,10 @@
                 }
               ]
             }
-          ]
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "4c8f55886d3771d8:1"
+          }
         },
         {
           "ruleId": "checksums_disabled",
@@ -123,6 +169,17 @@
           },
           "locations": [
             {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": ".pgbot.toml"
+                },
+                "region": {
+                  "startLine": 1,
+                  "startColumn": 1,
+                  "endLine": 1,
+                  "endColumn": 2
+                }
+              },
               "logicalLocations": [
                 {
                   "fullyQualifiedName": "setting:data_checksums",
@@ -131,12 +188,12 @@
               ]
             }
           ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "29d310c048a34f3f:1"
+          },
           "suppressions": [
             {
               "kind": "external",
-              "status": null,
-              "location": null,
-              "guid": null,
               "justification": "managed provider"
             }
           ]

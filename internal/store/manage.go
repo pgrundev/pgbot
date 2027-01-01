@@ -92,6 +92,12 @@ func (s *Store) Prune(fingerprint string) (int64, error) {
 		return 0, err
 	}
 	n, _ := res.RowsAffected()
+	// Forgetting a target means all of it, not only its snapshots.
+	for _, table := range []string{"advice", "plans"} {
+		if _, err := s.db.Exec(`DELETE FROM `+table+` WHERE fingerprint = ?`, fingerprint); err != nil {
+			return n, err
+		}
+	}
 	_, _ = s.db.Exec(`VACUUM`)
 	return n, nil
 }

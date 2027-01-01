@@ -23,10 +23,11 @@ func TestSelfPIDs_addRemoveList(t *testing.T) {
 func TestExcludeSelf_rewrite(t *testing.T) {
 	sql := "SELECT 1 FROM pg_stat_activity WHERE pid <> pg_backend_pid() AND state='active'"
 
-	// No tracked PIDs (e.g. before the pool warms) -> unchanged, so we never
-	// over-exclude: the fallback is exactly the old querying-backend filter.
-	if got := (&Target{}).ExcludeSelf(sql); got != sql {
-		t.Errorf("empty set must leave SQL unchanged, got:\n%s", got)
+	// No tracked PIDs (e.g. before the pool warms) -> the querying-backend
+	// filter plus other PGBots (by application_name / marker), and no PID list.
+	want := strings.Replace(sql, "pid <> pg_backend_pid()", "pid <> pg_backend_pid()"+otherPGBots, 1)
+	if got := (&Target{}).ExcludeSelf(sql); got != want {
+		t.Errorf("empty set: want only the backend and other-PGBot filters, got:\n%s", got)
 	}
 
 	// Populated -> the querying-backend filter is widened to the whole pool, PIDs

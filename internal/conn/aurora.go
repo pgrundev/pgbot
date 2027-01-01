@@ -43,7 +43,7 @@ func AuroraInstances(ctx context.Context, t *Target) ([]AuroraInstance, error) {
 	if t.Caps.Provider != ProviderAurora {
 		return nil, errors.New("not an Aurora cluster (aurora_version() is missing) — --all-instances needs a native Aurora endpoint")
 	}
-	rows, err := t.Pool.Query(ctx, `SELECT server_id, coalesce(session_id, '') FROM aurora_replica_status() ORDER BY server_id`)
+	rows, err := t.Pool.Query(ctx, Tag(`SELECT server_id, coalesce(session_id, '') FROM aurora_replica_status() ORDER BY server_id`))
 	if err != nil {
 		return nil, fmt.Errorf("aurora_replica_status(): %w", err)
 	}
@@ -99,7 +99,7 @@ func auroraInstancesFromStatus(status []auroraStatusRow) ([]AuroraInstance, erro
 // connected to — the check that a derived endpoint reached the member it names.
 func AuroraInstanceIdentifier(ctx context.Context, t *Target) (string, error) {
 	var id string
-	if err := t.Pool.QueryRow(ctx, `SELECT aurora_db_instance_identifier()`).Scan(&id); err != nil {
+	if err := t.Pool.QueryRow(ctx, Tag(`SELECT aurora_db_instance_identifier()`)).Scan(&id); err != nil {
 		return "", fmt.Errorf("cannot verify the instance identity (aurora_db_instance_identifier()): %w", err)
 	}
 	return id, nil

@@ -16,6 +16,7 @@ import (
 
 	"github.com/BurntSushi/toml"
 	"github.com/pgrundev/pgbot/internal/findings"
+	"github.com/pgrundev/pgbot/internal/incident"
 )
 
 // CurrentSchema is the config schema this binary understands.
@@ -56,10 +57,11 @@ func (r IgnoreRule) String() string {
 
 // raw mirrors the on-disk TOML before validation.
 type raw struct {
-	Schema     int               `toml:"schema"`
-	Thresholds map[string]any    `toml:"thresholds"`
-	Severity   map[string]string `toml:"severity"`
-	Ignore     []IgnoreRule      `toml:"ignore"`
+	Schema     int                       `toml:"schema"`
+	Thresholds map[string]any            `toml:"thresholds"`
+	Severity   map[string]string         `toml:"severity"`
+	Ignore     []IgnoreRule              `toml:"ignore"`
+	Incidents  map[string]toml.Primitive `toml:"incidents"`
 }
 
 // Config is the validated, ready-to-apply configuration.
@@ -69,9 +71,10 @@ type Config struct {
 	ThresholdOverrides map[string]float64 // config-key → value, only those the file set
 	Severity           map[string]string  // finding id → remapped severity
 	Ignore             []IgnoreRule
-	Source             string          // path loaded from; "" means built-in defaults
-	Warnings           []string        // non-fatal problems → Context.ConfigWarnings
-	matched            map[string]bool // rules that fired this run (set by Apply, for B2-3 rot)
+	Incidents          []incident.Override // limits of `monitor run`, only those the file set and that can be used
+	Source             string              // path loaded from; "" means built-in defaults
+	Warnings           []string            // non-fatal problems → Context.ConfigWarnings
+	matched            map[string]bool     // rules that fired this run (set by Apply, for B2-3 rot)
 }
 
 // MatchedRuleStrings returns the ignore rules that actually fired during the last
@@ -164,7 +167,8 @@ func Load(explicit string) (*Config, error) {
 			cfg.Warnings = append(cfg.Warnings, fmt.Sprintf("[[ignore]] finding %q is not a known finding id (typo?) — kept but it will never match", ig.Finding))
 		}
 		if ig.Object != "" {
-			if _, err := path.Match(ig.Object, "x"); err != nil {
+			// An array type in a function's name is no pattern; it matches as it stands.
+			if _, err := path.Match(strings.ReplaceAll(ig.Object, "[]", ""), "x"); err != nil {
 				cfg.Warnings = append(cfg.Warnings, fmt.Sprintf("[[ignore]] finding %s: object %q is not a valid glob (%v) — ignored", ig.Finding, ig.Object, err))
 				continue
 			}
@@ -177,6 +181,25 @@ func Load(explicit string) (*Config, error) {
 		}
 		cfg.Ignore = append(cfg.Ignore, ig)
 	}
+
+	for kind, v := range r.Incidents {
+		o := incident.Override{Kind: kind}
+		if err := md.PrimitiveDecode(v, &o); err != nil {
+			cfg.Warnings = append(cfg.Warnings, fmt.Sprintf("[incidents.%s] %v — ignored", kind, err))
+			continue
+		}
+		if _, problems := incident.Effective([]incident.Override{o}); len(problems) > 0 {
+			cfg.Warnings = append(cfg.Warnings, fmt.Sprintf("[incidents.%s] %s — ignored", kind, problems[0].Message))
+			continue
+		}
+		cfg.Incidents = append(cfg.Incidents, o)
+	}
+	for _, k := range md.Undecoded() {
+		if len(k) > 1 && k[0] == "incidents" {
+			cfg.Warnings = append(cfg.Warnings, fmt.Sprintf("[incidents] unknown key %q — ignored", k.String()))
+		}
+	}
+	sort.Slice(cfg.Incidents, func(i, j int) bool { return cfg.Incidents[i].Kind < cfg.Incidents[j].Kind })
 
 	sort.Strings(cfg.Warnings) // deterministic output (map iteration is not)
 	return cfg, nil

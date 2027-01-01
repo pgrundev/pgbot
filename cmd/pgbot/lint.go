@@ -3,6 +3,7 @@ package main
 import (
 	"time"
 
+	"github.com/pgrundev/pgbot/internal/render"
 	"github.com/spf13/cobra"
 )
 
@@ -32,6 +33,7 @@ func newLintCmd() *cobra.Command {
 	fl := cmd.Flags()
 	fl.StringVar(&f.failOn, "fail-on", "warn", "exit non-zero on findings at/above this severity: critical|warn|info|none")
 	fl.StringVar(&f.format, "format", "text", "output format: text|json|sarif|junit|prometheus")
+	fl.StringVar(&f.sarifFile, "sarif-file", "", "with --format=sarif: the repository file the alerts point to, e.g. a schema or migration file (default "+render.DefaultSARIFFile+")")
 	fl.StringVar(&f.config, "config", "", "path to .pgbot.toml (default: discover)")
 	fl.StringArrayVar(&f.ignore, "ignore", nil, "suppress a finding for this run: finding[:object] (repeatable)")
 	fl.StringVar(&f.failOnNew, "fail-on-new", "", "path to a base report (JSON); act only on findings new vs it")

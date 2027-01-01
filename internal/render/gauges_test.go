@@ -22,7 +22,7 @@ func gaugeContext() *model.Context {
 		Buckets: []model.WaitBucket{{Type: "Lock", Count: 61, Share: 0.61}, {Type: "CPU", Count: 39, Share: 0.39}},
 		ByQuery: []model.QueryWaits{
 			{QueryID: 0x1111000000000000, Count: 30, Share: 0.3, LockShare: 0.2},
-			{QueryID: 0x4f2a000000000000, Count: 40, Share: 0.4, LockShare: 0.9},
+			{QueryID: 4711, Count: 40, Share: 0.4, LockShare: 0.9},
 		},
 	}
 	c.Tables = &model.Tables{DBSizeBytes: 100 << 30}
@@ -76,7 +76,7 @@ func TestGauge_cacheHit(t *testing.T) {
 func TestGauge_lockWait(t *testing.T) {
 	c := gaugeContext()
 	g := lockWaitGauge(c)
-	if g.value != "61.0%" || g.share != 0.61 || g.status != "query 4f2a" || g.kind != kBad {
+	if g.value != "61.0%" || g.share != 0.61 || g.status != "query 4711" || g.kind != kBad {
 		t.Errorf("blocked with attribution should name the culprit: %+v", g)
 	}
 	c.WaitProfile.ByQuery = nil
@@ -84,8 +84,17 @@ func TestGauge_lockWait(t *testing.T) {
 		t.Errorf("blocked without attribution falls back to the count: %+v", g)
 	}
 	c.Locks.BlockedCount = 0
-	if g := lockWaitGauge(c); g.status != "ok" || g.kind != kOK || g.value != "61.0%" {
-		t.Errorf("no blocked sessions is ok even with lock samples: %+v", g)
+	if g := lockWaitGauge(c); g.status != "none blocked now" || g.kind != kWatch || g.value != "61.0%" {
+		t.Errorf("a high sampled lock share is not ok because the waits just ended: %+v", g)
+	}
+	c.Findings = append(c.Findings, model.Finding{ID: "wait_lock_contention"})
+	if g := lockWaitGauge(c); g.status != "contention" || g.kind != kBad {
+		t.Errorf("the gauge must agree with its finding: %+v", g)
+	}
+	c.Findings = nil
+	c.WaitProfile.Buckets = []model.WaitBucket{{Type: "Lock", Share: 0.02}}
+	if g := lockWaitGauge(c); g.status != "ok" || g.kind != kOK {
+		t.Errorf("hardly any lock waits is ok: %+v", g)
 	}
 	c.WaitProfile = nil
 	if g := lockWaitGauge(c); g.value != "—" || g.status != "ok" || g.share != 0 {
@@ -95,10 +104,10 @@ func TestGauge_lockWait(t *testing.T) {
 	if g := lockWaitGauge(c); g.measurable {
 		t.Errorf("neither profile nor locks is not measurable: %+v", g)
 	}
-	// A negative query_id (int64 hash) still renders as 4 hex digits.
+	// A query_id is a signed hash; it is printed as pg_stat_statements prints it.
 	c = gaugeContext()
 	c.WaitProfile.ByQuery = []model.QueryWaits{{QueryID: -1, Count: 1, Share: 1, LockShare: 1}}
-	if g := lockWaitGauge(c); g.status != "query ffff" {
+	if g := lockWaitGauge(c); g.status != "query -1" {
 		t.Errorf("negative query id: %+v", g)
 	}
 }
@@ -158,7 +167,7 @@ func TestGaugeStrip_layoutNoColorAndWidth(t *testing.T) {
 	}
 	want := []string{
 		"  cache hit  [████████████████████]  99.4%     ok",
-		"  lock wait  [████████████░░░░░░░░]  61.0%     query 4f2a",
+		"  lock wait  [████████████░░░░░░░░]  61.0%     query 4711",
 		"  rollbacks  [██░░░░░░░░░░░░░░░░░░]  12.0%     watch",
 		"  idle idx   [█████████░░░░░░░░░░░]  43.0 GiB  review",
 	}
@@ -177,7 +186,7 @@ func TestGaugeStrip_layoutNoColorAndWidth(t *testing.T) {
 	// Colour on: the block characters survive so the bar reads with color stripped.
 	b.Reset()
 	renderGauges(&b, styler{on: true}, gaugeContext(), 80)
-	if !strings.Contains(b.String(), "█") || !strings.Contains(b.String(), "query 4f2a") {
+	if !strings.Contains(b.String(), "█") || !strings.Contains(b.String(), "query 4711") {
 		t.Error("colored strip lost its bar or status")
 	}
 }
@@ -194,11 +203,29 @@ func TestGaugeStrip_notMeasurableRowsAreDim(t *testing.T) {
 	}
 }
 
+// Refused is not clean, and neither is a deadlock from before the sample.
+func TestChecked_claimsOnlyWhatWasSeen(t *testing.T) {
+	c := gaugeContext()
+	no := model.Section{Exactness: model.ExactnessUnavailable, Reason: "permission denied"}
+	c.Queries, c.Replication, c.WAL, c.Settings = &model.Queries{Enabled: true, Section: no}, &model.Replication{Unavailable: []string{"slots"}}, &model.WAL{Section: no}, &model.Settings{Section: no}
+	total := int64(3)
+	c.Health.DeadlocksPerMin, c.Health.DeadlocksTotal = f64(0), &total
+	for _, s := range buildChecked(c) {
+		if s != "vacuum" {
+			t.Errorf("%q is called clean", s)
+		}
+	}
+	c.Baseline = &model.Context{}
+	if got := buildChecked(c); len(got) != 2 || got[1] != "deadlocks" {
+		t.Errorf("no deadlock since the earlier run: %v", got)
+	}
+}
+
 func TestChecked_orderExclusionAndWrap(t *testing.T) {
 	c := gaugeContext()
 	c.Queries = &model.Queries{Enabled: true}
 	c.Replication = &model.Replication{}
-	c.WAL = &model.WAL{}
+	c.WAL, c.IO = &model.WAL{}, &model.IO{}
 	c.Limits = &model.Limits{ConnectionsMax: 100, ConnectionsUsed: 10, MaxXIDAge: 1000}
 	c.Settings = &model.Settings{}
 	c.Health.DeadlocksPerMin = f64(0)

@@ -47,7 +47,7 @@ func (healthCollector) Sample(ctx context.Context, t *conn.Target, _ conn.Capabi
 	// window is bracketed by two of these serially (runner.go), so the round trips
 	// are on the critical path; the saved transactions are also two fewer of
 	// pgbot's own commits per run (PR#1).
-	rows, err := t.Pool.Query(ctx, sqlHealth)
+	rows, err := t.Pool.Query(ctx, conn.Tag(sqlHealth))
 	if err != nil {
 		return healthSample{}, err
 	}
@@ -61,7 +61,7 @@ func (healthCollector) Assemble(c *model.Context, _ conn.Capabilities, s sampled
 		c.Health = &model.Health{Section: unavail(s.Err, "pg_stat_database unavailable")}
 		return
 	}
-	h := &model.Health{Connections: int(b.Numbackends)}
+	h := &model.Health{Connections: int(b.Numbackends), DeadlocksTotal: &b.Deadlocks}
 	// pgbot's own commits inside the window (the wait sampler's polls) are not the
 	// database's throughput: take them off sample B's commit counter before
 	// computing rates. Clamped so a reset (b < a) is still detected as such (PR#1).

@@ -1,0 +1,502 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pgbot.dev/schema/pgbot-query-analysis-1.0.0.json",
+  "$ref": "#/$defs/TopReport",
+  "$defs": {
+    "Advice": {
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "rule": {
+          "type": "string"
+        },
+        "advisor": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "severity": {
+          "type": "string"
+        },
+        "object": {
+          "type": "string"
+        },
+        "query_id": {
+          "type": "string"
+        },
+        "window": {
+          "$ref": "#/$defs/Window"
+        },
+        "comparison": {
+          "$ref": "#/$defs/Window"
+        },
+        "basis": {
+          "type": "string"
+        },
+        "confidence": {
+          "type": "number"
+        },
+        "evidence": {
+          "items": {
+            "$ref": "#/$defs/Evidence"
+          },
+          "type": "array"
+        },
+        "assumptions": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "limitations": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "action": {
+          "type": "string"
+        },
+        "command": {
+          "type": "string"
+        },
+        "sql": {
+          "type": "string"
+        },
+        "risks": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "rollback": {
+          "type": "string"
+        },
+        "verify": {
+          "$ref": "#/$defs/Verify"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "id",
+        "rule",
+        "advisor",
+        "title",
+        "severity",
+        "basis",
+        "confidence",
+        "evidence",
+        "action",
+        "verify"
+      ]
+    },
+    "Evidence": {
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "value": {
+          "type": "number"
+        },
+        "baseline": {
+          "type": "number"
+        },
+        "unit": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        },
+        "exactness": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "name",
+        "exactness"
+      ]
+    },
+    "FixStep": {
+      "properties": {
+        "result": {
+          "type": "string"
+        },
+        "root_blocker": {
+          "$ref": "#/$defs/RootBlocker"
+        },
+        "advice": {
+          "items": {
+            "$ref": "#/$defs/Advice"
+          },
+          "type": "array"
+        },
+        "not_checked": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "comment": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "result",
+        "advice",
+        "comment"
+      ]
+    },
+    "LoadStep": {
+      "properties": {
+        "share": {
+          "type": "number"
+        },
+        "calls": {
+          "type": "integer"
+        },
+        "mean_ms": {
+          "type": "number"
+        },
+        "total_ms": {
+          "type": "number"
+        },
+        "comment": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "calls",
+        "mean_ms",
+        "total_ms",
+        "comment"
+      ]
+    },
+    "PlanStep": {
+      "properties": {
+        "source": {
+          "type": "string"
+        },
+        "unavailable": {
+          "type": "string"
+        },
+        "observed_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "generic_plan": {
+          "type": "boolean"
+        },
+        "step": {
+          "type": "string"
+        },
+        "measured": {
+          "type": "boolean"
+        },
+        "share": {
+          "type": "number"
+        },
+        "own_ms": {
+          "type": "number"
+        },
+        "table": {
+          "type": "string"
+        },
+        "filter": {
+          "type": "string"
+        },
+        "table_rows": {
+          "type": "number"
+        },
+        "table_bytes": {
+          "type": "integer"
+        },
+        "rows_read": {
+          "type": "number"
+        },
+        "rows_returned": {
+          "type": "number"
+        },
+        "may_stop_early": {
+          "type": "boolean"
+        },
+        "comment": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "measured",
+        "comment"
+      ]
+    },
+    "RootBlocker": {
+      "properties": {
+        "pid": {
+          "type": "integer"
+        },
+        "state": {
+          "type": "string"
+        },
+        "xact_seconds": {
+          "type": "number"
+        },
+        "last_query": {
+          "type": "string"
+        },
+        "user": {
+          "type": "string"
+        },
+        "app": {
+          "type": "string"
+        },
+        "other_database": {
+          "type": "boolean"
+        },
+        "cycle": {
+          "type": "boolean"
+        },
+        "source": {
+          "type": "string"
+        },
+        "seen_at": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "pid",
+        "source",
+        "seen_at"
+      ]
+    },
+    "Target": {
+      "properties": {
+        "database": {
+          "type": "string"
+        },
+        "fingerprint": {
+          "type": "string"
+        },
+        "version_num": {
+          "type": "integer"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "database",
+        "version_num"
+      ]
+    },
+    "TopQuery": {
+      "properties": {
+        "rank": {
+          "type": "integer"
+        },
+        "query_id": {
+          "type": "string"
+        },
+        "query": {
+          "type": "string"
+        },
+        "load": {
+          "$ref": "#/$defs/LoadStep"
+        },
+        "waits": {
+          "$ref": "#/$defs/WaitStep"
+        },
+        "plan": {
+          "$ref": "#/$defs/PlanStep"
+        },
+        "fix": {
+          "$ref": "#/$defs/FixStep"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "rank",
+        "query_id",
+        "query",
+        "load",
+        "waits",
+        "plan",
+        "fix"
+      ]
+    },
+    "TopReport": {
+      "properties": {
+        "query_analysis_schema_version": {
+          "type": "string"
+        },
+        "collected_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "target": {
+          "$ref": "#/$defs/Target"
+        },
+        "available": {
+          "type": "boolean"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "headline": {
+          "type": "string"
+        },
+        "covered_share": {
+          "type": "number"
+        },
+        "covered_ms": {
+          "type": "number"
+        },
+        "total_exec_ms": {
+          "type": "number"
+        },
+        "stats_since": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "queries": {
+          "items": {
+            "$ref": "#/$defs/TopQuery"
+          },
+          "type": "array"
+        },
+        "notes": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "query_analysis_schema_version",
+        "collected_at",
+        "target",
+        "available",
+        "headline",
+        "covered_ms",
+        "total_exec_ms",
+        "queries"
+      ]
+    },
+    "Verify": {
+      "properties": {
+        "eligible": {
+          "type": "boolean"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "eligible"
+      ]
+    },
+    "WaitClass": {
+      "properties": {
+        "class": {
+          "type": "string",
+          "description": "wait class; CPU means no reported wait, not measured CPU"
+        },
+        "top_event": {
+          "type": "string"
+        },
+        "samples": {
+          "type": "integer"
+        },
+        "share": {
+          "type": "number"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "class",
+        "samples",
+        "share"
+      ]
+    },
+    "WaitStep": {
+      "properties": {
+        "source": {
+          "type": "string"
+        },
+        "from": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "to": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "samples": {
+          "type": "integer"
+        },
+        "enough": {
+          "type": "boolean"
+        },
+        "classes": {
+          "items": {
+            "$ref": "#/$defs/WaitClass"
+          },
+          "type": "array"
+        },
+        "comment": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "samples",
+        "enough",
+        "classes",
+        "comment"
+      ]
+    },
+    "Window": {
+      "properties": {
+        "from": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "to": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "coverage": {
+          "type": "number"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "from",
+        "to"
+      ]
+    }
+  },
+  "description": "The queries that take the most time, explained: pgbot queries --analyze --json."
+}

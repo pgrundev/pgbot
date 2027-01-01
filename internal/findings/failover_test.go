@@ -30,6 +30,12 @@ func TestSyncRepDegraded(t *testing.T) {
 	if has(Compute(ok), "sync_rep_degraded") != nil {
 		t.Error("enough sync standbys must not fire")
 	}
+	for name, r := range map[string]*model.Replication{"not collected": nil, "not read": {Section: model.Section{Exactness: model.ExactnessUnavailable}},
+		"positions hidden": {Unavailable: []string{"standby positions (needs pg_monitor)"}}} {
+		if has(Compute(&model.Context{Settings: degraded.Settings, Replication: r}), "sync_rep_degraded") != nil {
+			t.Errorf("%s: missing standbys were concluded from a list nobody read", name)
+		}
+	}
 	local := &model.Context{Settings: &model.Settings{Params: map[string]string{"synchronous_standby_names": "ANY 2 (s1,s2)", "synchronous_commit": "local"}}}
 	if has(Compute(local), "sync_rep_degraded") != nil {
 		t.Error("synchronous_commit=local must not fire (sync rep not enforced)")

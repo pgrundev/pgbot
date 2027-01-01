@@ -65,6 +65,60 @@ Only these keys are wired; any other `[thresholds]` key is a warning.
 A raised threshold is applied **before** the finding is computed, so the finding
 is never produced at all — it won't appear anywhere, suppressed or not.
 
+### Incident rules
+
+`pgbot monitor run` opens an incident when a condition lasts. Each rule has a table of its own;
+write only what you want to change:
+
+```toml
+[incidents.connection_saturation]
+threshold = 0.90
+for_seconds = 300
+
+[incidents.query_call_spike]
+enabled = false
+```
+
+| Key | Meaning |
+|---|---|
+| `enabled` | `false` turns the rule off and ends its open incidents |
+| `severity` | `info`, `warn` or `critical`, below the critical value |
+| `threshold` / `critical` | value that opens an incident / makes it critical |
+| `recover` | value at or below which it counts as calm; must be below `threshold` |
+| `for_seconds` / `recover_for_seconds` | how long either must have been **observed** |
+| `min_calls` | calls in a batch before a statement is judged (query rules) |
+
+| Rule | Value | Warns at | Critical at | For |
+|---|---|---|---|---|
+| `signal_loss` | No live batch arrived for this long | - | 180 s | at once |
+| `source_unreachable` | The collector runs but cannot connect to the database | - | yes | 30 s |
+| `connection_saturation` | Client connections as a share of the slots open to ordinary roles | 85% | 95% | 60 s |
+| `sustained_blocking` | The longest wait behind one root blocker | 30 s | 300 s | at once |
+| `long_idle_transaction` | The longest time a session has been idle inside a transaction | 300 s | 3600 s | at once |
+| `long_transaction` | The oldest client transaction. One that is mostly idle counts as left idle instead | 300 s | - | at once |
+| `query_regression` | Time per call against the query's own baseline | 2 times | 10 times | 120 s |
+| `slow_query` | Time per call of a statement that runs often | 500 ms | 5000 ms | 300 s |
+| `query_call_spike` | Calls per second against the query's own baseline, after the growth of the other statements is taken out | 5 times (info) | - | 300 s |
+| `low_cache_hit` | Share of block reads that shared_buffers did not serve | 10% | - | 600 s |
+| `temp_file_spill` | Temporary files written by sorts and hashes | 10 MB/s | - | 600 s |
+| `wal_spike` | WAL written against its own average of about a day | 3 times (info) | - | 300 s |
+| `deadlocks` | Deadlocks the server counted in one interval | 1 | - | at once |
+| `replication_lag` | WAL that the furthest-behind replica has not replayed | 256 MB | 4 GB | 120 s |
+| `freeze_risk` | Age of the oldest unfrozen transaction or multixact ID | 1 billion | 1.6 billion | at once |
+| `low_disk_space` | Used share of the file system with the data directory, and of the one with WAL | 90% | 95% | 60 s |
+| `wal_archiving_failed` | Failed attempts to archive a WAL file | - | 1 | 90 s |
+| `slot_retains_wal` | WAL that the furthest-behind inactive replication slot keeps on disk | 512 MB | 8 GB | 120 s |
+| `replica_disconnected` | Connected replicas fewer than usual; usual is a number that held for an hour | 1 | - | 300 s |
+| `critical_finding` | A critical finding of the periodic inspection that no other rule covers | - | yes | at once |
+
+`low_disk_space` needs host metrics (`pgbot monitor run --host`). `wal_archiving_failed` opens at once
+when an inspection sees that nothing was archived since the last failure, and is not judged on a
+managed provider. A finding whose own rule is turned off does not come back as `critical_finding`.
+A finding that an `[[ignore]]` rule suppresses opens no `critical_finding`, and ends one that is open.
+
+`signal_loss` is for programs that receive batches from elsewhere; a collector cannot notice
+its own silence. Use `pgbot monitor health` for that.
+
 ## Suppression semantics
 
 Precedence, applied in order:

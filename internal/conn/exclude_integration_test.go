@@ -8,12 +8,14 @@ import (
 	"github.com/pgrundev/pggo"
 )
 
-// Self-exclusion must key on backend PID, not the 'pgbot' application_name: a
-// stranger's session that sets application_name='pgbot' stays visible
-// (unspoofable), while every one of pgbot's own pool backends is dropped. The
-// test checks specific PIDs, so it is immune to any other activity on the
-// database (e.g. CI's concurrent write load).
-func TestIntegration_excludeSelf_byPIDNotLabel(t *testing.T) {
+// Self-exclusion drops every one of pgbot's own pool backends by PID, and every
+// OTHER PGBot (the macOS app's collector, another pgbot run) by its exact
+// application_name — so one PGBot never reports another's monitoring as load.
+// Exact names only: an application merely named like pgbot ('pgbot-worker')
+// stays visible. (A session that takes the exact name 'pgbot' is hidden — the
+// accepted cost, documented on otherPGBots.) The test checks specific PIDs, so
+// it is immune to any other activity on the database (e.g. CI's write load).
+func TestIntegration_excludeSelf_ownPIDsAndOtherPGBots(t *testing.T) {
 	d := os.Getenv("PGBOT_TEST_DSN")
 	if d == "" {
 		t.Skip("set PGBOT_TEST_DSN to run integration tests")
@@ -31,21 +33,26 @@ func TestIntegration_excludeSelf_byPIDNotLabel(t *testing.T) {
 		t.Fatal("pool warmed but no own PIDs were captured")
 	}
 
-	// An impostor: an external connection labelled application_name='pgbot'.
-	cfg, err := pggo.ParseConfig(d)
-	if err != nil {
-		t.Fatalf("parse dsn: %v", err)
+	session := func(app string) uint32 {
+		cfg, err := pggo.ParseConfig(d)
+		if err != nil {
+			t.Fatalf("parse dsn: %v", err)
+		}
+		cfg.RuntimeParams["application_name"] = app
+		c, err := pggo.ConnectConfig(ctx, cfg)
+		if err != nil {
+			t.Fatalf("connect as %q: %v", app, err)
+		}
+		t.Cleanup(func() { c.Close() })
+		var pid uint32
+		if err := c.QueryRow(ctx, "SELECT pg_backend_pid()").Scan(&pid); err != nil {
+			t.Fatalf("pid: %v", err)
+		}
+		return pid
 	}
-	cfg.RuntimeParams["application_name"] = "pgbot"
-	imp, err := pggo.ConnectConfig(ctx, cfg)
-	if err != nil {
-		t.Fatalf("impostor connect: %v", err)
-	}
-	defer imp.Close()
-	var impPID uint32
-	if err := imp.QueryRow(ctx, "SELECT pg_backend_pid()").Scan(&impPID); err != nil {
-		t.Fatalf("impostor pid: %v", err)
-	}
+	otherPGBot := session("PGBot for Mac (collector)")
+	cli := session("pgbot")
+	lookalike := session("pgbot-worker")
 
 	// Run the exact predicate the collectors use.
 	sql := target.ExcludeSelf("SELECT pid FROM pg_stat_activity WHERE pid <> pg_backend_pid()")
@@ -65,8 +72,11 @@ func TestIntegration_excludeSelf_byPIDNotLabel(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if !visible[impPID] {
-		t.Errorf("external session labelled application_name='pgbot' (pid %d) must stay visible — exclude by PID, not label", impPID)
+	if visible[otherPGBot] || visible[cli] {
+		t.Errorf("other PGBot sessions must be excluded (app %d visible=%v, cli %d visible=%v)", otherPGBot, visible[otherPGBot], cli, visible[cli])
+	}
+	if !visible[lookalike] {
+		t.Errorf("an application merely named like pgbot (pid %d) must stay visible", lookalike)
 	}
 	for _, p := range own {
 		if visible[p] {

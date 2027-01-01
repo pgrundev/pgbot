@@ -37,6 +37,18 @@ func TestReadWaitSharesRoundtrip(t *testing.T) {
 		t.Errorf("shares wrong: %v", shares)
 	}
 
+	// A profile saved by an older pgbot has waits for a block under PostgreSQL's class.
+	older := &model.WaitProfile{Available: true, Samples: 100, Buckets: []model.WaitBucket{
+		{Type: "IPC", Count: 60, Events: []model.WaitEvent{{Event: "BufferIo", Count: 50}, {Event: "ParallelFinish", Count: 10}}},
+		{Type: "IO", Count: 40, Events: []model.WaitEvent{{Event: "DataFileRead", Count: 40}}},
+	}}
+	if err := st.SaveWaitProfile("older", at, older); err != nil {
+		t.Fatal(err)
+	}
+	if shares, total, err := ReadWaitShares(st, "older", at.Add(-time.Hour), at.Add(time.Hour)); err != nil || total != 100 || shares["IO"] != 0.9 || shares["IPC"] != 0.1 {
+		t.Errorf("older rows: %v %d %v", shares, total, err)
+	}
+
 	// Outside the window: empty, not an error.
 	shares, total, err = ReadWaitShares(st, "fp1", at.Add(24*time.Hour), at.Add(48*time.Hour))
 	if err != nil || total != 0 || len(shares) != 0 {

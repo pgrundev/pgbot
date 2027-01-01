@@ -38,7 +38,7 @@ const (
 	liveLockShareBar   = 0.40
 	liveIOShareBar     = 0.40
 	liveClientShareBar = 0.50
-	liveCPUShareBar    = 0.60
+	liveNoWaitShareBar = 0.60
 	histMinSamples     = 100
 	histRatioBar       = 2.0
 	ioQueryShareBar    = 0.3 // one query's share of all samples...
@@ -126,19 +126,20 @@ func ClassifyLive(s *model.WaitStudy, hist *HistShares) *LiveReport {
 		r.Headline = "waiting on the client/application"
 		r.Evidence = append(r.Evidence,
 			fmt.Sprintf("%.0f%% of sampled time waiting for the application to send or receive — this is not a PostgreSQL performance problem.", share["Client"]*100))
-	case share["CPU"] >= liveCPUShareBar:
-		r.Cause = "cpu_saturated"
+	case share[model.NoWait] >= liveNoWaitShareBar:
+		r.Cause = "cpu_saturated" // an old name; nothing measured the CPU
 		r.Confidence = 0.6
-		r.Headline = "saturated with active work"
+		r.Headline = "sessions are busy without a reported wait"
 		r.Evidence = append(r.Evidence,
-			fmt.Sprintf("%.0f%% of samples on CPU with %.1f sessions averaged active — the server is executing, not waiting.", share["CPU"]*100, s.AAS))
+			fmt.Sprintf("%.0f%% of samples had no reported wait, with %.1f sessions averaged active. Such sessions usually compute, but the CPU was not measured.", share[model.NoWait]*100, s.AAS))
+		r.NextCheck = "look at the CPU of the server, and at the statements with the most time: `pgbot queries`"
 	default:
 		r.Cause = "mixed"
 		r.Confidence = 0.35
 		r.Headline = "no single dominant wait class"
 		var tops []string
 		for _, b := range s.Profile.Buckets {
-			tops = append(tops, fmt.Sprintf("%s %.0f%%", b.Type, b.Share*100))
+			tops = append(tops, fmt.Sprintf("%s %.0f%%", model.WaitText(b.Type), b.Share*100))
 			if len(tops) == 3 {
 				break
 			}
@@ -150,13 +151,17 @@ func ClassifyLive(s *model.WaitStudy, hist *HistShares) *LiveReport {
 	// when the baseline is substantial. Windows are compared, never blended.
 	if hist != nil && hist.Samples >= histMinSamples && len(s.Profile.Buckets) > 0 {
 		top := s.Profile.Buckets[0]
+		label := top.Type + " waits"
+		if top.Type == model.NoWait {
+			label = "Time without a reported wait"
+		}
 		if base := hist.Shares[top.Type]; base > 0 {
 			ratio := top.Share / base
 			if ratio >= histRatioBar {
-				r.HistoryNote = fmt.Sprintf("%s waits %.0f× vs %s.", top.Type, ratio, hist.Desc)
+				r.HistoryNote = fmt.Sprintf("%s %.0f× vs %s.", label, ratio, hist.Desc)
 				r.Confidence = min(0.95, r.Confidence+0.1)
 			} else if ratio <= 1/histRatioBar {
-				r.HistoryNote = fmt.Sprintf("%s waits %.0f× LOWER than %s — this window may not represent the incident.", top.Type, 1/ratio, hist.Desc)
+				r.HistoryNote = fmt.Sprintf("%s %.0f× LOWER than %s — this window may not represent the incident.", label, 1/ratio, hist.Desc)
 			}
 		}
 	}

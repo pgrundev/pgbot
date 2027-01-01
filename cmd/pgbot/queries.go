@@ -23,19 +23,44 @@ const queryStatsReadFailed = "pg_stat_statements read failed"
 // call count with --by-calls (a cheap query run a million times). Read-only.
 func newQueriesCmd() *cobra.Command {
 	var f inspectFlags
-	var byCalls bool
+	var byCalls, analyze, asJSON bool
+	var historyPath string
 	cmd := &cobra.Command{
 		Use:   "queries <connection-string>",
 		Short: "Top queries by total execution time (or --by-calls), from pg_stat_statements",
-		Args:  cobra.MaximumNArgs(1),
+		Long: "Lists the statements that take the most time, from pg_stat_statements.\n\n" +
+			"--analyze explains the top 5 in four steps, each with its facts and a comment that\n" +
+			"follows from a rule: load, waits (from the history of `pgbot monitor run` if it has\n" +
+			"the query, else from a live sample of a few seconds), the largest step of the plan,\n" +
+			"and what the advisors propose. A query that is blocked gets its root blocker named\n" +
+			"instead. No query is ever executed: the planner is asked, or a captured plan read.",
+		Args: cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
+			if analyze {
+				if byCalls {
+					return usageErrf("--analyze explains the queries with the most time; it cannot be combined with --by-calls")
+				}
+				if !cmd.Flags().Changed("timeout") {
+					f.timeout = time.Minute
+				}
+				f.historyPath = historyPath
+				return runQueriesAnalyze(cmd, args, f, asJSON)
+			}
+			for _, name := range []string{"json", "history"} {
+				if cmd.Flags().Changed(name) {
+					return usageErrf("--%s only applies together with --analyze", name)
+				}
+			}
 			return runQueries(cmd, args, f, byCalls)
 		},
 	}
 	fl := cmd.Flags()
 	fl.BoolVar(&f.noColor, "no-color", false, "disable ANSI color")
 	fl.BoolVar(&byCalls, "by-calls", false, "rank by call count instead of total execution time")
-	fl.DurationVar(&f.timeout, "timeout", 30*time.Second, "total wall-clock budget for the run (raise it for slow or remote databases)")
+	fl.BoolVar(&analyze, "analyze", false, "explain the top 5 by total time: load, waits, plan and fix")
+	fl.BoolVar(&asJSON, "json", false, "with --analyze: emit JSON")
+	fl.StringVar(&historyPath, "history", "", "with --analyze: history file of `pgbot monitor run` (default ~/.local/state/pgbot/history.db)")
+	fl.DurationVar(&f.timeout, "timeout", 30*time.Second, "total wall-clock budget for the run (raise it for slow or remote databases); 1m with --analyze")
 	return cmd
 }
 

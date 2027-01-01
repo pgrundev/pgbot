@@ -5,7 +5,7 @@
       <failure message="fsync is OFF — a crash can corrupt the database" type="critical">Set fsync = on.</failure>
     </testcase>
     <testcase name="unused_indexes" classname="storage">
-      <failure message="2 unused index(es)" type="warn">Drop with DROP INDEX CONCURRENTLY.</failure>
+      <failure message="2 unused index(es)" type="warn">public.idx_a, public.idx_b&#xA;&#xA;Drop with DROP INDEX CONCURRENTLY.</failure>
     </testcase>
     <testcase name="io_timing_off setting:track_io_timing" classname="throughput"></testcase>
     <testcase name="checksums_disabled setting:data_checksums" classname="risk">

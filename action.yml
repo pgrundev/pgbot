@@ -36,6 +36,10 @@ inputs:
     description: "Upload the SARIF report to the Security tab (only when format=sarif). Needs security-events: write."
     required: false
     default: "true"
+  sarif-file:
+    description: "File in the repository the alerts point to, e.g. db/schema.sql (default: .pgbot.toml). Needs a pgbot release with --sarif-file."
+    required: false
+    default: ""
 
 runs:
   using: composite
@@ -68,6 +72,7 @@ runs:
         PGBOT_CONFIG_PATH: ${{ inputs.config }}
         PGBOT_PROFILE: ${{ inputs.profile }}
         PGBOT_BASE_REPORT: ${{ inputs.base-report }}
+        PGBOT_SARIF_FILE: ${{ inputs.sarif-file }}
       run: |
         out="pgbot-report.${PGBOT_FORMAT}"
         args=(inspect "$PGBOT_DSN" --no-store --no-color --format="$PGBOT_FORMAT" --fail-on="$PGBOT_FAIL_ON")
@@ -77,6 +82,7 @@ runs:
         # installs the binary; --profile/--fail-on-new need pgbot >= 0.3).
         if [ -n "$PGBOT_PROFILE" ] && [ "$PGBOT_PROFILE" != "full" ]; then args+=(--profile="$PGBOT_PROFILE"); fi
         if [ -n "$PGBOT_BASE_REPORT" ]; then args+=(--fail-on-new "$PGBOT_BASE_REPORT"); fi
+        if [ -n "$PGBOT_SARIF_FILE" ] && [ "$PGBOT_FORMAT" = "sarif" ]; then args+=(--sarif-file "$PGBOT_SARIF_FILE"); fi
         set +e
         pgbot "${args[@]}" > "$out"
         code=$?

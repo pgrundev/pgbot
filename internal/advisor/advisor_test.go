@@ -2,8 +2,11 @@ package advisor
 
 import (
 	"context"
+	"fmt"
 	"strings"
 	"testing"
+
+	"github.com/pgrundev/pggo"
 )
 
 func TestFilterColumns_equalityFirstThenRange(t *testing.T) {
@@ -83,15 +86,6 @@ func TestUsesIndex(t *testing.T) {
 	}
 	if usesIndex(root, "some_other_index") {
 		t.Error("must not match a different index name")
-	}
-}
-
-func TestQuoteIdent(t *testing.T) {
-	if quoteIdent("customer_id") != "customer_id" {
-		t.Error("safe identifier should not be quoted")
-	}
-	if quoteIdent("Weird Col") != `"Weird Col"` {
-		t.Errorf("unsafe identifier should be quoted, got %s", quoteIdent("Weird Col"))
 	}
 }
 
@@ -180,3 +174,100 @@ func (s *staticPlanner) CreateHypoIndex(context.Context, string) (string, int64,
 	return "<1>btree_orders", 0, nil
 }
 func (s *staticPlanner) ResetHypo(context.Context) error { return nil }
+
+func planOf(t *testing.T, js string) planNode {
+	t.Helper()
+	root, err := parsePlan([]byte(js))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return root
+}
+
+func TestCandidatesFromPlan_filterOnTopOfAnIndexScan(t *testing.T) {
+	c := candidatesFromPlan(planOf(t, `[{"Plan":{"Node Type":"Limit","Total Cost":2662,"Plans":[
+		{"Node Type":"Index Scan","Scan Direction":"Backward","Index Name":"orders_created","Relation Name":"orders",
+		 "Schema":"public","Alias":"orders","Filter":"(orders.customer_id = $1)","Total Cost":26619}]}}]`))
+	if len(c) != 1 || c[0].DDL() != "CREATE INDEX ON public.orders (customer_id)" {
+		t.Fatalf("got %+v", c)
+	}
+	after := planOf(t, `[{"Plan":{"Node Type":"Sort","Sort Key":["orders.created_at DESC"],"Plans":[
+		{"Node Type":"Index Scan","Relation Name":"orders","Schema":"public","Alias":"orders","Index Name":"<1>x","Index Cond":"(orders.customer_id = $1)"}]}}]`)
+	w, ok := c[0].withSortKey(after)
+	if !ok || w.DDL() != "CREATE INDEX ON public.orders (customer_id, created_at DESC)" {
+		t.Fatalf("wider: %v %s", ok, w.DDL())
+	}
+	// A sort on another table's column, or on an expression, adds nothing.
+	for _, key := range []string{"customers.region", "(lower(orders.note))"} {
+		after.SortKey = []string{key}
+		if _, ok := c[0].withSortKey(after); ok {
+			t.Errorf("sort key %q must not extend the index", key)
+		}
+	}
+}
+
+func TestCandidatesFromPlan_joinColumnOfFullyReadTable(t *testing.T) {
+	c := candidatesFromPlan(planOf(t, `[{"Plan":{"Node Type":"Hash Join","Hash Cond":"(o.customer_id = c.id)","Plans":[
+		{"Node Type":"Seq Scan","Relation Name":"orders","Schema":"public","Alias":"o"},
+		{"Node Type":"Hash","Plans":[{"Node Type":"Index Scan","Relation Name":"customers","Schema":"public","Alias":"c","Index Cond":"(c.email = $1)"}]}]}}]`))
+	if len(c) != 1 || c[0].DDL() != "CREATE INDEX ON public.orders (customer_id)" {
+		t.Fatalf("got %+v", c)
+	}
+}
+
+func TestFilterColumns_forms(t *testing.T) {
+	for in, want := range map[string]string{
+		`((o.status)::text = $1)`:               "status",
+		`(o."customerId" = $1)`:                 "customerId",
+		`(o.id = ANY ($1))`:                     "id",
+		`((o.a > $1) AND (o.a <= $2))`:          "a",
+		`((o.ts)::date = $1)`:                   "",
+		`((o.a + 1) = $1)`:                      "",
+		`(o.a <> $1)`:                           "",
+		`((lower(o.a) = $1) AND (o.b >= $2))`:   "b",
+		`((o.a = $1) AND (o.b IS NOT NULL))`:    "a",
+		`((o.email)::text = lower(($1)::text))`: "",
+	} {
+		if got := strings.Join(filterColumns(in), ","); got != want {
+			t.Errorf("%s: got %q, want %q", in, got, want)
+		}
+	}
+}
+
+type failingPlanner struct {
+	staticPlanner
+	errs map[string]error
+}
+
+func (f *failingPlanner) GenericPlan(_ context.Context, q string) ([]byte, error) {
+	if err := f.errs[q]; err != nil {
+		return nil, err
+	}
+	return []byte(f.plan), nil
+}
+
+// A query that could not be planned is counted with its reason; the server's
+// text never comes along, because it can quote literals.
+func TestAdvise_countsWhatItCouldNotPlan(t *testing.T) {
+	p := &failingPlanner{staticPlanner: staticPlanner{plan: `[{"Plan":{"Node Type":"Result","Total Cost":1}}]`}, errs: map[string]error{
+		"SELECT 1 FROM a": &pggo.PgError{Code: "42501", Message: "permission denied for table a"},
+		"SELECT 2 FROM b": fmt.Errorf("wrapped: %w", &pggo.PgError{Code: "42501", Message: "Zugriff verweigert: 'secret'"}),
+		"SELECT 3 FROM c": &pggo.PgError{Code: "22P02", Message: `invalid input syntax for type integer: "secret"`},
+	}}
+	_, st := Advise(context.Background(), p, []QueryInput{
+		{QueryID: 1, Text: "SELECT 1 FROM a", SharePct: 50}, {QueryID: 2, Text: "SELECT 2 FROM b", SharePct: 20},
+		{QueryID: 3, Text: "SELECT 3 FROM c", SharePct: 10}, {QueryID: 4, Text: "WITH x AS (SELECT 1) SELECT 1", SharePct: 5},
+		{QueryID: 5, Text: "SELECT 5", SharePct: 15},
+	}, Options{})
+	n := st.NotPlanned()
+	if n == nil || n.Queries != 4 || n.PermissionDenied != 2 || n.OtherError != 1 || n.NotPlainSelect != 1 || n.SelectTimePct != 85 || st.QueriesPlanned != 1 {
+		t.Fatalf("not planned = %+v, stats %+v", n, st)
+	}
+	all := n.Summary() + n.Next + strings.Join(n.Reasons, "")
+	if strings.Contains(all, "secret") || !strings.Contains(all, "permission denied for table a (SQLSTATE 42501)") || strings.Contains(all, "pg_read_all_data") {
+		t.Errorf("wording: %s", all)
+	}
+	if (Stats{QueriesConsidered: 3, QueriesPlanned: 3}).NotPlanned() != nil {
+		t.Error("nothing failed, nothing to report")
+	}
+}
