@@ -16,7 +16,7 @@ import (
 //
 // Precedence:
 //
-//	PGBOT_AI_PROVIDER          explicit: gemini | openai | anthropic | xai | bedrock
+//	PGBOT_AI_PROVIDER          explicit: gemini | openai | anthropic | xai | bedrock | infron
 //	                           otherwise auto-detected from whichever key is set,
 //	                           OpenAI first to preserve existing behavior
 //	PGBOT_AI_MODEL             model id (else the provider's default)
@@ -113,7 +113,7 @@ func Resolve() (LanguageModel, error) {
 			ReasoningEffort: envOr("PGBOT_AI_REASONING_EFFORT", ""),
 		}
 
-	case "openai", "openrouter", "requesty", "opper", "ollama", "openai-compatible":
+	case "openai", "openrouter", "requesty", "infron", "opper", "ollama", "openai-compatible":
 		// One /chat/completions client serves them all; only the endpoint and the
 		// conventional key variable differ.
 		if key == "" {
@@ -122,6 +122,8 @@ func Resolve() (LanguageModel, error) {
 				// Requesty only takes its own key, so an OpenAI or OpenRouter key
 				// is never sent to it.
 				key = firstEnv("REQUESTY_API_KEY")
+			case "infron":
+				key = firstEnv("INFRON_API_KEY")
 			case "opper":
 				// Same for Opper.
 				key = firstEnv("OPPER_API_KEY")
@@ -129,7 +131,8 @@ func Resolve() (LanguageModel, error) {
 				key = firstEnv("OPENAI_API_KEY", "OPENROUTER_API_KEY")
 			}
 		}
-		if base == "" {
+		// An OpenAI-scoped override must not redirect an Infron key.
+		if base == "" && name != "infron" {
 			base = envOr("PGBOT_OPENAI_URL", "")
 		}
 		if base == "" {
@@ -141,6 +144,8 @@ func Resolve() (LanguageModel, error) {
 				base = defaultOpenRouterURL
 			case "requesty":
 				base = defaultRequestyURL
+			case "infron":
+				base = defaultInfronURL
 			case "opper":
 				base = defaultOpperURL
 			case "ollama":
@@ -154,6 +159,9 @@ func Resolve() (LanguageModel, error) {
 				}
 			}
 		}
+		if model == "" && name == "infron" {
+			model = defaultInfronModel
+		}
 		if model == "" {
 			model = envOr("PGBOT_OPENAI_MODEL", "")
 		}
@@ -165,7 +173,7 @@ func Resolve() (LanguageModel, error) {
 		}
 
 	default:
-		return nil, fmt.Errorf("unknown PGBOT_AI_PROVIDER %q (want gemini, openai, anthropic, xai, responses, bedrock, or mantle)", name)
+		return nil, fmt.Errorf("unknown PGBOT_AI_PROVIDER %q (want gemini, openai, anthropic, xai, responses, infron, bedrock, or mantle)", name)
 	}
 
 	// A local endpoint (Ollama, vLLM, LM Studio) usually has no key at all, and
@@ -208,6 +216,8 @@ func keyVarsFor(name string) string {
 		return "XAI_API_KEY / GROK_API_KEY"
 	case "requesty":
 		return "REQUESTY_API_KEY"
+	case "infron":
+		return "INFRON_API_KEY"
 	case "opper":
 		return "OPPER_API_KEY"
 	default:
