@@ -12,7 +12,7 @@ func clearEnv(t *testing.T) {
 	for _, k := range []string{
 		"PGBOT_AI_PROVIDER", "PGBOT_AI_MODEL", "PGBOT_AI_BASE_URL", "PGBOT_AI_API_KEY",
 		"PGBOT_AI_REASONING_EFFORT", "GEMINI_API_KEY", "GOOGLE_API_KEY", "ANTHROPIC_API_KEY",
-		"OPENAI_API_KEY", "OPENROUTER_API_KEY", "REQUESTY_API_KEY", "OPPER_API_KEY", "XAI_API_KEY", "GROK_API_KEY",
+		"OPENAI_API_KEY", "OPENROUTER_API_KEY", "REQUESTY_API_KEY", "INFRON_API_KEY", "OPPER_API_KEY", "XAI_API_KEY", "GROK_API_KEY",
 		"AWS_BEARER_TOKEN_BEDROCK", "AWS_REGION", "AWS_DEFAULT_REGION",
 		"PGBOT_GEMINI_MODEL", "PGBOT_GEMINI_URL", "PGBOT_OPENAI_MODEL", "PGBOT_OPENAI_URL",
 	} {
@@ -279,6 +279,49 @@ func TestResolve_requesty(t *testing.T) {
 	t.Setenv("REQUESTY_API_KEY", "k")
 	if _, err := Resolve(); err == nil {
 		t.Error("REQUESTY_API_KEY alone must not be auto-detected")
+	}
+}
+
+func TestResolve_infron(t *testing.T) {
+	clearEnv(t)
+	t.Setenv("INFRON_API_KEY", "infron-key")
+	if _, err := Resolve(); err == nil {
+		t.Fatal("INFRON_API_KEY alone must not be auto-detected")
+	}
+
+	t.Setenv("PGBOT_AI_PROVIDER", "infron")
+	t.Setenv("PGBOT_OPENAI_URL", "https://legacy.example/v1")
+	t.Setenv("PGBOT_OPENAI_MODEL", "other-model")
+	t.Setenv("OPENAI_API_KEY", "openai-key")
+	t.Setenv("OPENROUTER_API_KEY", "openrouter-key")
+	m, err := Resolve()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m.Provider() != "openai" || m.Endpoint() != "https://llm.onerouter.pro/v1" || m.Model() != "openai/gpt-4o-mini" {
+		t.Errorf("infron defaults: got %q %q %q", m.Provider(), m.Endpoint(), m.Model())
+	}
+	if chat, ok := m.(*openaiModel); !ok || chat.provider.APIKey != "infron-key" {
+		t.Error("infron must use its own key")
+	}
+
+	t.Setenv("INFRON_API_KEY", "")
+	if _, err := Resolve(); err == nil || !strings.Contains(err.Error(), "INFRON_API_KEY") {
+		t.Errorf("infron must request its own key when only unrelated keys are set, got %v", err)
+	}
+
+	t.Setenv("PGBOT_AI_API_KEY", "explicit-key")
+	t.Setenv("PGBOT_AI_BASE_URL", "https://gateway.example/v1/")
+	t.Setenv("PGBOT_AI_MODEL", "openai/gpt-5-mini")
+	m, err = Resolve()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m.Endpoint() != "https://gateway.example/v1" || m.Model() != "openai/gpt-5-mini" {
+		t.Errorf("infron overrides: got %q %q", m.Endpoint(), m.Model())
+	}
+	if chat, ok := m.(*openaiModel); !ok || chat.provider.APIKey != "explicit-key" {
+		t.Error("infron must honor the explicit key")
 	}
 }
 

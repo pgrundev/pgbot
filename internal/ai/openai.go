@@ -17,6 +17,8 @@ const (
 	// Endpoints the explicit PGBOT_AI_PROVIDER aliases stand for.
 	defaultOpenRouterURL = "https://openrouter.ai/api/v1"
 	defaultRequestyURL   = "https://router.requesty.ai/v1"
+	defaultInfronURL     = "https://llm.onerouter.pro/v1"
+	defaultInfronModel   = "openai/gpt-4o-mini"
 	defaultOpperURL      = "https://api.opper.ai/v3/compat"
 	defaultOllamaURL     = "http://localhost:11434/v1"
 
