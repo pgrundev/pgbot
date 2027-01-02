@@ -23,9 +23,9 @@ const aiCheckSchemaVersion = "1.0.0"
 func newAICmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "ai",
-		Short: "Check the configured AI provider",
+		Short: "The AI provider on its own: check it, name statements",
 	}
-	cmd.AddCommand(newAICheckCmd())
+	cmd.AddCommand(newAICheckCmd(), newAITitleCmd())
 	return cmd
 }
 
