@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -113,5 +114,66 @@ func TestRunAITitleNeedsConsentForARemoteProvider(t *testing.T) {
 	_, err := runAITitle(context.Background(), titleInput("a", "SELECT * FROM t"), time.Second, false)
 	if err == nil || !strings.Contains(err.Error(), "--yes") {
 		t.Fatalf("want a consent error, got %v", err)
+	}
+}
+
+func TestAITitleUsesTheSmallModelAndFallsBackWhenItIsRefused(t *testing.T) {
+	var models []string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var req struct {
+			Model           string `json:"model"`
+			ReasoningEffort string `json:"reasoning_effort"`
+		}
+		b, _ := io.ReadAll(r.Body)
+		_ = json.Unmarshal(b, &req)
+		models = append(models, req.Model)
+		if req.Model == "tiny-model" {
+			w.WriteHeader(404)
+			fmt.Fprint(w, `{"error":{"message":"The model tiny-model does not exist"}}`)
+			return
+		}
+		fmt.Fprint(w, `{"choices":[{"message":{"content":"{\"titles\":[{\"id\":\"a\",\"title\":\"List t\"}]}"},"finish_reason":"stop"}]}`)
+	}))
+	t.Cleanup(srv.Close)
+	setAIEnv(t, srv.URL, "test-key-123456")
+	t.Setenv("PGBOT_AI_PROVIDER", "openai")
+	t.Setenv("PGBOT_AI_REASONING_EFFORT", "xhigh")
+	host := strings.TrimPrefix(srv.URL, "http://")
+	aiTitleSmallModels["openai|"+host] = "tiny-model"
+	t.Cleanup(func() { delete(aiTitleSmallModels, "openai|"+host) })
+
+	out, err := runAITitle(context.Background(), titleInput("a", "SELECT * FROM t"), 5*time.Second, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if fmt.Sprint(models) != "[tiny-model test-model]" || out.Model != "test-model" || len(out.Titles) != 1 {
+		t.Fatalf("models tried %v, out %+v", models, out)
+	}
+	if os.Getenv("PGBOT_AI_REASONING_EFFORT") != "xhigh" || os.Getenv("PGBOT_AI_MODEL") != "test-model" {
+		t.Fatal("the ask settings must be restored")
+	}
+
+	// PGBOT_AI_TITLE_MODEL wins over the table.
+	models = nil
+	t.Setenv("PGBOT_AI_TITLE_MODEL", "chosen-model")
+	if _, err := runAITitle(context.Background(), titleInput("a", "SELECT * FROM t"), 5*time.Second, true); err != nil {
+		t.Fatal(err)
+	}
+	if fmt.Sprint(models) != "[chosen-model]" {
+		t.Fatalf("models tried %v", models)
+	}
+}
+
+func TestAITitleSmallModelTable(t *testing.T) {
+	for key, want := range map[string]string{
+		"anthropic|api.anthropic.com":              "claude-haiku-5-5",
+		"openai|api.openai.com":                    "gpt-5-mini",
+		"gemini|generativelanguage.googleapis.com": "gemini-flash-latest",
+		"openai|openrouter.ai":                     "",
+		"openai|localhost:11434":                   "",
+	} {
+		if got := aiTitleSmallModels[key]; got != want {
+			t.Errorf("%s: %q, want %q", key, got, want)
+		}
 	}
 }

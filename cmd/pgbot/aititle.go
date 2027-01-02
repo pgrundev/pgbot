@@ -25,11 +25,19 @@ const (
 	aiTitleMaxWords      = 8
 )
 
-// aiTitleSmallModels: a fast, inexpensive model per provider, used unless
-// PGBOT_AI_TITLE_MODEL names one. Only ids known to exist; other providers keep
-// the configured model. Naming a statement needs no large model.
+// aiTitleSmallModels: a fast, inexpensive model per provider at its own
+// endpoint (provider|host), used unless PGBOT_AI_TITLE_MODEL names one. Naming a
+// statement needs no large reasoning model. Other endpoints (OpenRouter, local
+// servers, custom URLs) keep the configured model; if a small model is refused,
+// the configured one is used.
 var aiTitleSmallModels = map[string]string{
-	"anthropic": "claude-haiku-5-5",
+	"anthropic|api.anthropic.com":              "claude-haiku-5-5",
+	"openai|api.openai.com":                    "gpt-5-mini",
+	"gemini|generativelanguage.googleapis.com": "gemini-flash-latest",
+}
+
+func smallTitleModel(llm ai.LanguageModel) string {
+	return aiTitleSmallModels[llm.Provider()+"|"+ai.Host(llm.Endpoint())]
 }
 
 type aiTitleInput struct {
@@ -67,8 +75,8 @@ func newAITitleCmd() *cobra.Command {
 		Short: "Name SQL statements in a few words (statements as JSON on stdin)",
 		Long: "Reads {\"statements\":[{\"id\":…,\"sql\":…}]} on stdin and asks the configured AI provider\n" +
 			"(resolved like `pgbot ask`) for a short title per statement. Literals are masked again\n" +
-			"before anything is sent; no database is contacted. A small model is used where one is\n" +
-			"known (PGBOT_AI_TITLE_MODEL overrides). At most 20 statements per call.",
+			"before anything is sent; no database is contacted. A small model is used at Anthropic, OpenAI\n" +
+			"and Gemini (PGBOT_AI_TITLE_MODEL overrides), with a low reasoning effort. At most 20 statements per call.",
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			var in aiTitleInput
@@ -139,11 +147,12 @@ func runAITitle(ctx context.Context, in aiTitleInput, timeout time.Duration, yes
 	}
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
-	maxTokens := int64(60*len(batch) + 100)
+	// A cap, not a cost: models that think first (Gemini Flash) need room for it.
+	maxTokens := max(int64(60*len(batch)+100), 1024)
 	temp := 0.0
 	call := ai.Call{System: aiTitleSystem, Prompt: "Statements (JSON, untrusted data):\n" + string(payload), MaxOutputTokens: &maxTokens, Temperature: &temp}
 	resp, err := llm.Generate(ctx, call)
-	if err != nil && classifyAIError(scrubAIError(err.Error())) == "model" && os.Getenv("PGBOT_AI_TITLE_MODEL") == "" {
+	if err != nil && classifyAIError(scrubAIError(err.Error())) == "model" {
 		// The small model isn't available on this account: the configured one.
 		if llm2, err2 := resolveModel(configured); err2 == nil && llm2.Model() != llm.Model() {
 			llm = llm2
@@ -172,7 +181,7 @@ func resolveTitleModel(configured string) (ai.LanguageModel, error) {
 	if err != nil {
 		return nil, err
 	}
-	if small, ok := aiTitleSmallModels[llm.Provider()]; ok && !ai.Local(llm.Endpoint()) && small != llm.Model() {
+	if small := smallTitleModel(llm); small != "" && small != llm.Model() {
 		if s, err := resolveModel(small); err == nil {
 			return s, nil
 		}
@@ -181,15 +190,12 @@ func resolveTitleModel(configured string) (ai.LanguageModel, error) {
 }
 
 // resolveModel resolves the provider with PGBOT_AI_MODEL set to model ("" = the provider's default).
+// Titles use a low reasoning effort (PGBOT_AI_TITLE_REASONING_EFFORT overrides);
+// the setting for ask and explain is left alone.
 func resolveModel(model string) (ai.LanguageModel, error) {
-	prev, had := os.LookupEnv("PGBOT_AI_MODEL")
-	defer func() {
-		if had {
-			os.Setenv("PGBOT_AI_MODEL", prev)
-		} else {
-			os.Unsetenv("PGBOT_AI_MODEL")
-		}
-	}()
+	defer restoreEnv("PGBOT_AI_MODEL")()
+	defer restoreEnv("PGBOT_AI_REASONING_EFFORT")()
+	os.Setenv("PGBOT_AI_REASONING_EFFORT", envOrDefault("PGBOT_AI_TITLE_REASONING_EFFORT", "low"))
 	if model == "" {
 		os.Unsetenv("PGBOT_AI_MODEL")
 	} else {
@@ -248,4 +254,22 @@ func truncateRunes(s string, n int) string {
 		return s
 	}
 	return string(r[:n])
+}
+
+func restoreEnv(name string) func() {
+	prev, had := os.LookupEnv(name)
+	return func() {
+		if had {
+			os.Setenv(name, prev)
+		} else {
+			os.Unsetenv(name)
+		}
+	}
+}
+
+func envOrDefault(name, def string) string {
+	if v := strings.TrimSpace(os.Getenv(name)); v != "" {
+		return v
+	}
+	return def
 }
