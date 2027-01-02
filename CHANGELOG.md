@@ -7,6 +7,13 @@ separately by `model.SchemaVersion` (currently 1.8.0).
 
 ## [Unreleased]
 
+### Added
+- **QuickSilver Pro as an `explain` / `ask` provider.** `PGBOT_AI_PROVIDER=quicksilverpro`
+  sends `/chat/completions` to `https://api.quicksilverpro.io/v1` with
+  `QUICKSILVERPRO_API_KEY` (or `PGBOT_AI_API_KEY`), the same way the `requesty` and
+  `opper` aliases work. It is never auto-detected, and it never picks up an OpenAI or
+  OpenRouter key. Set `PGBOT_AI_MODEL` to a QuickSilver Pro model id.
+
 ## [0.13.1] - 2026-12-31
 
 ### Security
