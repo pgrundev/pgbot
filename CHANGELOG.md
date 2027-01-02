@@ -7,6 +7,13 @@ separately by `model.SchemaVersion` (currently 1.8.0).
 
 ## [Unreleased]
 
+### Added
+- `pgbot ai title --json`: short titles (3–8 words) for SQL statements given as JSON on
+  stdin, for front ends that name queries. Literals are masked again before sending, at
+  most 20 statements go in one request, no database is contacted, and a remote provider
+  needs `--yes`. Anthropic uses a small model (`claude-haiku-5-5`) unless
+  `PGBOT_AI_TITLE_MODEL` names another; other providers use the configured model.
+
 ## [0.13.1] - 2026-12-31
 
 ### Security

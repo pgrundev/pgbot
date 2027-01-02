@@ -2,7 +2,7 @@
 
 Written by a test from the code itself; do not edit.
 
-## Commands (70)
+## Commands (71)
 
 `pgbot <command> --help` explains each. `help` and `completion` come on top.
 
@@ -15,6 +15,7 @@ Written by a test from the code itself; do not edit.
 | `pgbot advise reopen` | Bring a dismissed recommendation back |
 | `pgbot advise show` | Show one stored recommendation in full |
 | `pgbot ai check` | Send a one-word test prompt to verify the AI key, model and endpoint |
+| `pgbot ai title` | Name SQL statements in a few words (statements as JSON on stdin) |
 | `pgbot analyze` | Run the analyzers on an evidence document (no database, no local store) |
 | `pgbot ask` | Ask an AI about your database, grounded on pgbot's findings |
 | `pgbot baselines export` | Write all stored snapshots for one database as JSON to stdout |
