@@ -195,11 +195,11 @@ func resolveTitleModel(configured string) (ai.LanguageModel, error) {
 func resolveModel(model string) (ai.LanguageModel, error) {
 	defer restoreEnv("PGBOT_AI_MODEL")()
 	defer restoreEnv("PGBOT_AI_REASONING_EFFORT")()
-	os.Setenv("PGBOT_AI_REASONING_EFFORT", envOrDefault("PGBOT_AI_TITLE_REASONING_EFFORT", "low"))
+	_ = os.Setenv("PGBOT_AI_REASONING_EFFORT", envOrDefault("PGBOT_AI_TITLE_REASONING_EFFORT", "low"))
 	if model == "" {
-		os.Unsetenv("PGBOT_AI_MODEL")
+		_ = os.Unsetenv("PGBOT_AI_MODEL")
 	} else {
-		os.Setenv("PGBOT_AI_MODEL", model)
+		_ = os.Setenv("PGBOT_AI_MODEL", model)
 	}
 	return ai.Resolve()
 }
@@ -260,9 +260,9 @@ func restoreEnv(name string) func() {
 	prev, had := os.LookupEnv(name)
 	return func() {
 		if had {
-			os.Setenv(name, prev)
+			_ = os.Setenv(name, prev)
 		} else {
-			os.Unsetenv(name)
+			_ = os.Unsetenv(name)
 		}
 	}
 }
